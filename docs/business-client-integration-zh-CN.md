@@ -461,6 +461,17 @@ event/record/fingerprint 材料不会进入 RAG。
 [测试指南](testing-guide-zh-CN.md#业务服务接入就绪验收门禁)。该输入只是测试客户端夹具，
 不意味着 RAG 服务依赖外部项目、采用示例 envelope 协议或负责外部 outbox 的编译逻辑。
 
+### 业务客户端 HTTP 契约夹具
+
+`SCENEMILL_CONTRACT_FIXTURE_DIR=<fixture-dir>` 启用星幕专属的 `SCENEMILL` 模式。该模式直接
+读取客户端生成器签出的 `requests/*.json`，校验三元身份、revision、`payloadContains` 与响应；
+它不复用通用协议的 `assert_projection_is_sanitized()`，而是显式允许星幕生产编译器输出的
+`sourceFingerprint` / `documentFingerprint`，同时拒绝凭据、URL、`privateAttachment`、
+`mediaRef`、`managedStorageObjectId`、`signedUrl` 和 `publicUrl`。
+
+这些外部夹具只用于验证客户端输入契约，不构成 RAG 服务端 API 依赖。未设置
+`SCENEMILL_CONTRACT_FIXTURE_DIR` 时，默认 `GENERIC` 模式及既有就绪门禁保持原语义。
+
 脚本默认使用隔离端口 `18084`、`18085`、`15184`、`15185` 和一次性
 `pgvector/pgvector:pg16`。证据写入
 `.verification/business-client-readiness/<run-id>/`；private credential 文件由退出 trap
