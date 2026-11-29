@@ -83,6 +83,12 @@
   `docs/drafts/material-rag/Spring-AI-RAG升级后真实HTTP契约缺陷清单-2026-11-29.md`：真实
   STRICT HTTP 已暴露 RLS/GUC 未绑定、DELETE tombstone 与 strict CAS 冲突、stale CAS
   快路径漏判；这些是 RAG 团队待修复契约问题，不能以 SINGLE 诊断或 MockMvc seam 替代。
+- **Scenemill 全量真实 HTTP 契约修复**：对应规划
+  [`SCENEMILL_FULL_CONTRACT_REMEDIATION_PLAN_2026-11-29.md`](SCENEMILL_FULL_CONTRACT_REMEDIATION_PLAN_2026-11-29.md)
+  与唯一进度账本
+  [`SCENEMILL_FULL_CONTRACT_REMEDIATION_PROGRESS_2026-11-29.md`](SCENEMILL_FULL_CONTRACT_REMEDIATION_PROGRESS_2026-11-29.md)，
+  用于收口 STRICT app 角色 DataSource/GUC 装配、stale expected CAS 与 DELETE 严格 CAS。
+  星幕夹具只验证外部客户端输入契约，不构成 RAG 服务端 API 依赖；默认 `GENERIC` 门禁不得回归。
 
 前三批文档处理恢复、引用/流式安全、分块正确性与诊断、默认启用与自动升级、故障后无人值守恢复，以及补充真实 LLM 验收已归档至
 [历史规划归档](archive/README-zh-CN.md)。
