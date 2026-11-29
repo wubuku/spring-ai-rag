@@ -5,9 +5,12 @@ import com.springairag.core.config.RagProperties;
 import com.springairag.core.retrieval.EmbeddingBatchService;
 import com.springairag.documents.chunk.TextChunk;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
+import org.springframework.jdbc.core.BatchPreparedStatementSetter;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.sql.PreparedStatement;
 import java.util.List;
 import java.util.Map;
 
@@ -46,6 +49,18 @@ class EmbeddingPersistenceServiceTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final EmbeddingPersistenceService service =
             new EmbeddingPersistenceService(jdbc);
+
+    /**
+     * 捕获批量写入使用的 {@link BatchPreparedStatementSetter}。
+     * 逐行绑参由调用方用 {@code verify(ps).setXxx(...)} 断言，
+     * 避免自定义 recorder 把受检异常吞掉。
+     */
+    private BatchPreparedStatementSetter captureEmbeddingBatchSetter() {
+        ArgumentCaptor<BatchPreparedStatementSetter> captor =
+                ArgumentCaptor.forClass(BatchPreparedStatementSetter.class);
+        verify(jdbc).batchUpdate(contains("INSERT INTO rag_embeddings"), captor.capture());
+        return captor.getValue();
+    }
 
     @Test
     void cacheMissesWhenStateRowAbsent() {
@@ -247,7 +262,7 @@ class EmbeddingPersistenceServiceTest {
     }
 
     @Test
-    void replaceWritesRowsAndCommitsAtomically() {
+    void replaceWritesRowsAndCommitsAtomically() throws Exception {
         when(jdbc.queryForList(anyString(), any(Object[].class)))
                 .thenReturn(List.of(documentRow(3L, "h3", true)));
         when(jdbc.update(anyString(), any(Object[].class))).thenReturn(1);
@@ -261,12 +276,27 @@ class EmbeddingPersistenceServiceTest {
 
         verify(jdbc).update(contains("DELETE FROM rag_embeddings"),
                 eq(1L), eq(7L));
-        verify(jdbc).update(contains("INSERT INTO rag_embeddings"),
-                eq(1L), eq("alpha"), eq(0),
-                eq("[0.1,0.2]"), eq(7L), eq(0), eq(5));
-        verify(jdbc).update(contains("INSERT INTO rag_embeddings"),
-                eq(1L), eq("beta"), eq(1),
-                eq("[0.3]"), eq(7L), eq(6), eq(10));
+        // 批量写入：一条 INSERT 语句 + BatchPreparedStatementSetter 逐行绑参。
+        var batchSetter = captureEmbeddingBatchSetter();
+        assertEquals(2, batchSetter.getBatchSize());
+        PreparedStatement first = mock(PreparedStatement.class);
+        batchSetter.setValues(first, 0);
+        verify(first).setLong(1, 1L);
+        verify(first).setString(2, "alpha");
+        verify(first).setInt(3, 0);
+        verify(first).setString(4, "[0.1,0.2]");
+        verify(first).setLong(5, 7L);
+        verify(first).setInt(6, 0);
+        verify(first).setInt(7, 5);
+        PreparedStatement second = mock(PreparedStatement.class);
+        batchSetter.setValues(second, 1);
+        verify(second).setLong(1, 1L);
+        verify(second).setString(2, "beta");
+        verify(second).setInt(3, 1);
+        verify(second).setString(4, "[0.3]");
+        verify(second).setLong(5, 7L);
+        verify(second).setInt(6, 6);
+        verify(second).setInt(7, 10);
         verify(jdbc, org.mockito.Mockito.never()).update(
                 contains("embedding, embedding_1024"), any(Object[].class));
         // The chunker version is no longer passed in, so the assertion can no
@@ -338,8 +368,8 @@ class EmbeddingPersistenceServiceTest {
         when(jdbc.queryForList(anyString(), any(Object[].class)))
                 .thenReturn(List.of(documentRow(3L, "h3", true)));
         when(jdbc.update(anyString(), any(Object[].class)))
-                // DELETE、INSERT、state upsert 各成功一次，最终文档 CAS 失败
-                .thenReturn(1, 1, 1, 0);
+                // DELETE、state upsert 各成功一次，最终文档 CAS 失败
+                .thenReturn(1, 1, 0);
 
         assertThrows(IllegalStateException.class,
                 () -> service.replace(
@@ -347,6 +377,37 @@ class EmbeddingPersistenceServiceTest {
                         List.of(new TextChunk("alpha", 0, 5)),
                         List.of(result("alpha", new float[] {0.1f})),
                         EmbeddingCommitGuard.allowAll()));
+    }
+
+    /**
+     * CAS 冲突时整批向量写入必须回滚：一条都不留在 rag_embeddings。
+     * 批量写入把 N 条 INSERT 合并成一次网络往返，代价是失败粒度变粗，
+     * 所以“整批回滚”这件事必须在真实事务里被断言，而不是靠调用方自觉。
+     */
+    @Test
+    void replaceRollsBackWholeBatchWhenFinalCasFails() {
+        when(jdbc.queryForList(anyString(), any(Object[].class)))
+                .thenReturn(List.of(documentRow(3L, "h3", true)));
+        when(jdbc.update(anyString(), any(Object[].class)))
+                .thenReturn(1, 1, 0);
+        when(jdbc.batchUpdate(anyString(), any(org.springframework.jdbc.core.BatchPreparedStatementSetter.class)))
+                .thenReturn(new int[] {1, 1});
+
+        assertThrows(IllegalStateException.class,
+                () -> service.replace(
+                        1L, 3L, "h3", PROFILE,
+                        List.of(new TextChunk("alpha", 0, 5),
+                                new TextChunk("beta", 6, 10)),
+                        List.of(result("alpha", new float[] {0.1f}),
+                                result("beta", new float[] {0.3f})),
+                        EmbeddingCommitGuard.allowAll()));
+
+        // 批量写入只发生一次；状态行 upsert 之后没有再写第二份状态。
+        verify(jdbc, org.mockito.Mockito.times(1)).batchUpdate(
+                contains("INSERT INTO rag_embeddings"),
+                any(org.springframework.jdbc.core.BatchPreparedStatementSetter.class));
+        verify(jdbc, org.mockito.Mockito.never()).update(
+                contains("INSERT INTO rag_embeddings"), any(Object[].class));
     }
 
     @Test

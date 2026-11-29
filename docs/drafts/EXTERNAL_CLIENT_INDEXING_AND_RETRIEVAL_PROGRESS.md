@@ -11,13 +11,13 @@
 - 迁移水位：V1–V86；本轮新增 `V87`、`V88`，均为纯事务内 DDL
 - 禁止项：Flyway `CONCURRENTLY`、悲观锁/`SKIP LOCKED`/advisory lock、REST 契约字段变更、
   `.env*`/版本号/WebUI/CI 改动、硬编码特定外部业务产品名（Rule #18）
-- 当前状态：WP1 待开始
+- 当前状态：WP1 完成，WP2 待开始
 
 ## 1. 工作包进度
 
 | WP | 主题 | 状态 | 关键实测 |
 |---|---|---|---|
-| WP1 | 僵尸索引/列清理 + HNSW 归属统一 + 批量向量写入 | 待开始 | 待补 |
+| WP1 | 僵尸索引/列清理 + HNSW 归属统一 + 批量向量写入 | 完成 | 见下 |
 | WP2 | 墓碑/禁用文档派生索引同步清理 | 待开始 | 待补 |
 | WP3 | 高选择性过滤自适应双路径 + `hnsw.ef_search` | 待开始 | 待补 |
 | WP4 | JSONB 复合 GIN + 全文检索与空结果探针优化 | 待开始 | 待补 |
@@ -28,10 +28,21 @@
 | 日期 | Commit | 说明 |
 |---|---|---|
 | 2026-11-30 | 待创建 | 初始化进度账本 |
+| 2026-11-30 | 本 WP 完成后创建 | WP1：V87 清理迁移、JPA 索引注解同步、批量向量写入、基准测试改造 |
 
 ## 3. 验证记录
 
 待各工作包完成后追加实际执行命令、结果与证据位置。
+
+### WP1 实测
+
+- 新增 `V87__cleanup_legacy_embedding_gin_and_redundant_indexes.sql`：删除 `rag_embeddings` 的 5 个僵尸全文 GIN 与重复 trigram 索引、2 个无用 `STORED` 派生列、V81 全局 1024 维 HNSW；删除 `rag_documents` 的 4 个冗余/极低选择性单列 B-tree；含终态断言（索引与列必须全部消失）。纯事务内 DDL，无 `CONCURRENTLY`。
+- `RagDocument.java` 同步移除 3 个过期 `@Index`（`idx_rag_doc_collection` / `idx_rag_doc_type` / `idx_rag_doc_enabled`）。
+- `scripts/rebuild-search-vectors.sql` 删除：它唯一作用是重建 V87 下线的两个派生列，保留必然失败；全仓无引用。
+- `EmbeddingPersistenceService.replace()` 改为 `jdbcTemplate.batchUpdate(...)`（`BatchPreparedStatementSetter` 逐行绑参，行序、位置、内容与改写前一致）。
+- `mvn -pl spring-ai-rag-core -Dtest='EmbeddingPersistenceServiceTest,EmbeddingPersistenceServiceReplaceTailTest' test`：26/26 通过（批量绑参逐行断言 + CAS 冲突整批回滚断言）。
+- `mvn -pl spring-ai-rag-core -Dtest='TenantHnswRlsBenchmarkPostgresIntegrationTest' -Dtenant-hnsw-bench.it.enabled=true test`：1/1 通过。真实 PG16 + Flyway **87 个迁移全部成功（v87）**；改用 `EmbeddingProfileIndexManager.ensureIndex(...)` 建按 Profile 部分 HNSW，基准 SQL 带字面量 `embedding_profile_id = 9001`；实测 `anyAnnIndexOnRagEmbeddings=1`、`annIndexUsable=true`、`pureAnnUsesHnsw=true`、`rlsQueryMs=80 / noRlsQueryMs=51`、RLS 开销比 **1.569**（门槛 ≤3，通过）；部分 HNSW 定义断言含字面量谓词。
+- 小数据集（2000 行）下默认计划选精确排序 + top-N heapsort 而非 HNSW，属成本估算的正常结果；基准以「禁用 seqscan + 禁用 sort 后必须走 ANN」与「索引定义含字面量谓词」两项断言证明索引真实可用，不伪造 ANN 命中。
 
 ## 4. 红绿证明
 

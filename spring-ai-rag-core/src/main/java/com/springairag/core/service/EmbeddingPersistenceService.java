@@ -212,22 +212,35 @@ public class EmbeddingPersistenceService {
                 "DELETE FROM rag_embeddings WHERE document_id = ? AND embedding_profile_id = ?",
                 documentId,
                 profile.id());
-        for (int i = 0; i < chunks.size(); i++) {
-            TextChunk chunk = chunks.get(i);
-            String vector = RetrievalUtils.vectorToString(results.get(i).getEmbedding());
+        if (!chunks.isEmpty()) {
             String sql = "INSERT INTO rag_embeddings "
                     + "(document_id, chunk_text, chunk_index, " + column + ", "
                     + "embedding_profile_id, chunk_start_pos, chunk_end_pos, created_at) "
                     + "VALUES (?, ?, ?, ?::vector, ?, ?, ?, NOW())";
-            jdbcTemplate.update(
-                    sql,
-                    documentId,
-                    chunk.text(),
-                    i,
-                    vector,
-                    profile.id(),
-                    chunk.startPos(),
-                    chunk.endPos());
+            long profileId = profile.id();
+            List<TextChunk> batchChunks = chunks;
+            List<EmbeddingBatchService.EmbeddingResult> batchResults = results;
+            jdbcTemplate.batchUpdate(sql, new org.springframework.jdbc.core.BatchPreparedStatementSetter() {
+                @Override
+                public void setValues(
+                        java.sql.PreparedStatement ps, int i) throws java.sql.SQLException {
+                    TextChunk chunk = batchChunks.get(i);
+                    String vector = RetrievalUtils.vectorToString(
+                            batchResults.get(i).getEmbedding());
+                    ps.setLong(1, documentId);
+                    ps.setString(2, chunk.text());
+                    ps.setInt(3, i);
+                    ps.setString(4, vector);
+                    ps.setLong(5, profileId);
+                    ps.setInt(6, chunk.startPos());
+                    ps.setInt(7, chunk.endPos());
+                }
+
+                @Override
+                public int getBatchSize() {
+                    return batchChunks.size();
+                }
+            });
         }
 
         jdbcTemplate.update(
