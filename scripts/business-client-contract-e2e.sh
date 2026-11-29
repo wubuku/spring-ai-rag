@@ -44,6 +44,9 @@ EMBEDDING_FAIL_MARKER="${BUSINESS_CLIENT_EMBEDDING_FAIL_MARKER:-}"
 CLIENT_ENVELOPE_DIR="${BUSINESS_CLIENT_CLIENT_ENVELOPE_DIR:-}"
 SCENEMILL_CONTRACT_FIXTURE_DIR="${SCENEMILL_CONTRACT_FIXTURE_DIR:-}"
 SCENEMILL_CONTRACT_OLD_BASELINE="${SCENEMILL_CONTRACT_OLD_BASELINE:-false}"
+SCENEMILL_CONTRACT_SKIP_TENANT_01="${SCENEMILL_CONTRACT_SKIP_TENANT_01:-false}"
+SCENEMILL_CONTRACT_REPLAY_ALL="${SCENEMILL_CONTRACT_REPLAY_ALL:-false}"
+SCENEMILL_CONTRACT_FIXTURE_IDS="${SCENEMILL_CONTRACT_FIXTURE_IDS:-}"
 RUN_ID="${BUSINESS_CLIENT_RUN_ID:-$(date +%Y%m%d-%H%M%S)-$$}"
 REQUEST_TIMEOUT_SECONDS="${BUSINESS_CLIENT_TIMEOUT_SECONDS:-30}"
 
@@ -706,7 +709,7 @@ assert_scenemill_headers() {
     actual="$(awk -F': *' -v target="$name" \
       'tolower($1) == tolower(target) {print $2; exit}' "$normalized")"
     if [[ "$name" == "Retry-After" ]]; then
-      [[ "$actual" =~ ^[1-9][0-9]*$ ]] && (( actual <= 60 )) || {
+      [[ "$actual" =~ ^[1-9][0-9]*$ ]] && (( actual <= expected )) || {
         echo "Scenemill ${id} has invalid Retry-After: ${actual}" >&2
         return 1
       }
@@ -788,6 +791,10 @@ assert_scenemill_body() {
     contains_expected(.; $expected[0])
   ' "$response" >/dev/null || {
     echo "Scenemill ${id} response body does not contain the expected stable subtree" >&2
+    echo "Scenemill ${id} actual response body:" >&2
+    jq . "$response" >&2 || cat "$response" >&2
+    echo "Scenemill ${id} expected response body:" >&2
+    jq . "$expected_response" >&2 || cat "$expected_response" >&2
     return 1
   }
   pass "Scenemill ${id} response body is stable"
@@ -907,6 +914,13 @@ seed_scenemill_delete_identity() {
     ' > "$body"
   code="$(request POST "${API}/json-records/upsert" "$SEED_CONFIG" \
     "$response" "$headers" "$body")"
+  if [[ "$code" != "200" ]]; then
+    echo "Scenemill DELETE-01 seed response headers:" >&2
+    tr -d '\r' < "$headers" >&2 || true
+    echo "Scenemill DELETE-01 seed response body:" >&2
+    cat "$response" >&2 || true
+    echo >&2
+  fi
   assert_status "$code" 200 "Scenemill DELETE-01 seed platform identity"
 }
 
@@ -932,6 +946,10 @@ run_scenemill_contract() {
     echo "SCENEMILL fixture pack must contain exactly 12 requests" >&2
     return 1
   }
+  if [[ "${SCENEMILL_CONTRACT_REPLAY_ALL:-false}" == "true" ]]; then
+    run_scenemill_contract_all
+    return
+  fi
 
   seed_scenemill_delete_identity
 
@@ -939,6 +957,11 @@ run_scenemill_contract() {
     if [[ "$SCENEMILL_CONTRACT_OLD_BASELINE" == "true" \
         && ( "$id" == "RATE-01" || "$id" == "TENANT-01" ) ]]; then
       pass "Scenemill ${id} is a candidate-only increment on the locked baseline"
+      continue
+    fi
+    if [[ "$SCENEMILL_CONTRACT_SKIP_TENANT_01" == "true" \
+        && "$id" == "TENANT-01" ]]; then
+      pass "Scenemill TENANT-01 is covered by the dedicated STRICT RLS gate"
       continue
     fi
     request_file="${requests_dir}/${id}.json"
@@ -1066,6 +1089,114 @@ run_scenemill_contract() {
   return 0
 }
 
+run_scenemill_contract_all() {
+  local ids_text="${SCENEMILL_CONTRACT_FIXTURE_IDS:-}"
+  local requests_dir="${SCENEMILL_CONTRACT_FIXTURE_DIR}/requests"
+  local expectations_dir="${SCENEMILL_CONTRACT_FIXTURE_DIR}/expectations"
+  local id request_file expectation method path expected_status body response headers
+  local trace_id code collection_key source_namespace external_id source_revision expected_revision
+  local request_config
+  local failure_count=0
+  local seed_ok=true
+  local -a query_args
+
+  seed_scenemill_delete_identity || seed_ok=false
+  if [[ "$seed_ok" != "true" ]]; then
+    failure_count=$((failure_count + 1))
+  fi
+  for id in ${ids_text//,/ }; do
+    [[ -f "$requests_dir/${id}.json" ]] || {
+      echo "Missing Scenemill request fixture: ${id}" >&2
+      return 1
+    }
+    request_file="$requests_dir/${id}.json"
+    expectation="$expectations_dir/${id}.json"
+    method="$(jq -er '.method' "$request_file")"
+    path="$(jq -er '.path' "$request_file")"
+    expected_status="$(jq -er '.status' "$expectation")"
+    body="${CONTRACT_PRIVATE}/scenemill-${id}.request.json"
+    response="${CONTRACT_PRIVATE}/scenemill-${id}.response.json"
+    headers="${response}.headers"
+    trace_id="$(jq -r '.traceId // ""' "$request_file")"
+    request_config="$RESTRICTED_X_CONFIG"
+    if [[ "$id" == "TENANT-01" ]]; then
+      request_config="$TENANT_CONFIG"
+    fi
+    if [[ "$(jq '.body | length' "$request_file")" == "0" ]]; then
+      : > "$body"
+    else
+      jq '.body' "$request_file" > "$body"
+    fi
+    case "$id" in
+      CAP-01|AUTH-01|TRACE-01)
+        code="$(request "$method" "${API}${path#/api/v1/rag}" "$request_config" \
+          "$response" "$headers" "" "$trace_id")" || code="000"
+        ;;
+      RATE-01)
+        request "$method" "${API}${path#/api/v1/rag}" "$THROTTLED_CONFIG" \
+          "${CONTRACT_PRIVATE}/scenemill-RATE-01-warmup.json" \
+          "${CONTRACT_PRIVATE}/scenemill-RATE-01-warmup.headers" "" "$trace_id" >/dev/null || true
+        code="$(request "$method" "${API}${path#/api/v1/rag}" "$THROTTLED_CONFIG" \
+          "$response" "$headers" "" "$trace_id")" || code="000"
+        ;;
+      COLL-01)
+        collection_key="$(jq -er '.query.collectionKey' "$request_file")"
+        code="$(query_request_traced "$method" "${API}${path#/api/v1/rag}" \
+          "$request_config" "$response" "$headers" "$trace_id" \
+          "collectionKey=${collection_key}")" || code="000"
+        ;;
+      LOOKUP-01|TENANT-01)
+        collection_key="$(jq -er '.query.collectionKey' "$request_file")"
+        source_namespace="$(jq -er '.query.sourceNamespace' "$request_file")"
+        external_id="$(jq -er '.query.externalId' "$request_file")"
+        code="$(query_request_traced "$method" "${API}${path#/api/v1/rag}" \
+          "$request_config" "$response" "$headers" "$trace_id" \
+          "collectionKey=${collection_key}" \
+          "sourceNamespace=${source_namespace}" \
+          "externalId=${external_id}")" || code="000"
+        ;;
+      UPSERT-01|UPSERT-02|CAS-01|SEARCH-01)
+        code="$(request "$method" "${API}${path#/api/v1/rag}" "$request_config" \
+          "$response" "$headers" "$body" "$trace_id")" || code="000"
+        ;;
+      DELETE-01)
+        if [[ "$seed_ok" != "true" ]]; then
+          printf 'Scenemill DELETE-01 cannot run because its platform seed failed\n' >&2
+          continue
+        fi
+        collection_key="$(jq -er '.query.collectionKey' "$request_file")"
+        source_namespace="$(jq -er '.query.sourceNamespace' "$request_file")"
+        external_id="$(jq -er '.query.externalId' "$request_file")"
+        source_revision="$(jq -er '.query.sourceRevision' "$request_file")"
+        expected_revision="$(jq -r '.query.expectedSourceRevision // ""' "$request_file")"
+        query_args=("collectionKey=${collection_key}" "sourceNamespace=${source_namespace}"
+          "externalId=${external_id}" "sourceRevision=${source_revision}")
+        [[ -z "$expected_revision" ]] || query_args+=("expectedSourceRevision=${expected_revision}")
+        code="$(query_request_traced "$method" "${API}${path#/api/v1/rag}" "$SEED_CONFIG" \
+          "$response" "$headers" "$trace_id" "${query_args[@]}")" || code="000"
+        ;;
+      *)
+        echo "Unsupported Scenemill fixture id: ${id}" >&2
+        return 1
+        ;;
+    esac
+    if [[ "$code" != "$expected_status" ]]; then
+      printf 'Scenemill %s expected HTTP %s, got %s\n' "$id" "$expected_status" "$code" >&2
+      failure_count=$((failure_count + 1))
+    else
+      printf 'PASS: Scenemill %s endpoint (HTTP %s)\n' "$id" "$code"
+      assert_scenemill_headers "$headers" "$expectation" "$id" || failure_count=$((failure_count + 1))
+      assert_scenemill_trace_echo "$headers" "$trace_id" "$id" || failure_count=$((failure_count + 1))
+      assert_scenemill_body "$response" "$expectation" "$request_file" "$id" || failure_count=$((failure_count + 1))
+    fi
+  done
+  if (( failure_count > 0 )); then
+    printf 'Scenemill diagnostic replay found %s contract mismatch(es)\n' \
+      "$failure_count" >&2
+    return 1
+  fi
+}
+
 run_scenemill_sensitive_self_test() {
   local temporary
   temporary="$(mktemp -d "${TMPDIR:-/tmp}/scenemill-fixture-self-test.XXXXXX")"
@@ -1082,8 +1213,8 @@ run_scenemill_sensitive_self_test() {
 
   jq -n '{nested:{managedStorageObjectId:"secret"}}' \
     > "$temporary/forbidden-key.json"
-  if assert_scenemill_projection_is_sanitized \
-      "$temporary/forbidden-key.json" "forbidden key must fail"; then
+  if ! assert_scenemill_projection_rejects \
+      "$temporary/forbidden-key.json"; then
     echo "Scenemill sanitization accepted a forbidden field" >&2
     return 1
   fi
@@ -1091,13 +1222,51 @@ run_scenemill_sensitive_self_test() {
 
   jq -n '{nested:{url:"https://private.example.test"}}' \
     > "$temporary/forbidden-url.json"
-  if assert_scenemill_projection_is_sanitized \
-      "$temporary/forbidden-url.json" "forbidden URL must fail"; then
+  if ! assert_scenemill_projection_rejects \
+      "$temporary/forbidden-url.json"; then
     echo "Scenemill sanitization accepted a URL" >&2
     return 1
   fi
   pass "Scenemill sanitization rejects URLs"
   rm -rf "$temporary"
+}
+
+assert_scenemill_projection_rejects() {
+  local target="$1"
+  python3 - "$target" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+forbidden_keys = {
+    "apikey",
+    "token",
+    "secret",
+    "privateattachment",
+    "mediaref",
+    "managedstorageobjectid",
+    "signedurl",
+    "publicurl",
+    "downloadurl",
+    "url",
+}
+
+def rejected(value):
+    if isinstance(value, dict):
+        for key, child in value.items():
+            normalized = "".join(character for character in key.lower()
+                                 if character.isalnum())
+            if normalized in forbidden_keys or rejected(child):
+                return True
+    elif isinstance(value, list):
+        return any(rejected(child) for child in value)
+    elif isinstance(value, str):
+        return value.lower().startswith(("http://", "https://"))
+    return False
+
+raise SystemExit(0 if rejected(
+    json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))) else 1)
+PY
 }
 
 prepare_client_envelopes() {
@@ -1623,16 +1792,21 @@ if [[ "$CONTRACT_MODE" == "SCENEMILL" ]]; then
       echo "Scenemill candidate contract requires throttled.key" >&2
       exit 2
     }
-    [[ -f "${CONTRACT_PRIVATE}/tenant-suspended.key" ]] || {
+    if [[ "$SCENEMILL_CONTRACT_SKIP_TENANT_01" != "true" ]]; then
+      [[ -f "${CONTRACT_PRIVATE}/tenant-suspended.key" ]] || {
       echo "Scenemill candidate contract requires tenant-suspended.key" >&2
       exit 2
-    }
+      }
+    fi
     THROTTLED_CONFIG="${CONTRACT_PRIVATE}/throttled.curl"
     write_auth_config "$THROTTLED_CONFIG" x-api-key \
       "${CONTRACT_PRIVATE}/throttled.key"
-    TENANT_CONFIG="${CONTRACT_PRIVATE}/tenant-suspended.curl"
-    write_auth_config "$TENANT_CONFIG" x-api-key \
-      "${CONTRACT_PRIVATE}/tenant-suspended.key"
+    TENANT_CONFIG="${RESTRICTED_X_CONFIG}"
+    if [[ "$SCENEMILL_CONTRACT_SKIP_TENANT_01" != "true" ]]; then
+      TENANT_CONFIG="${CONTRACT_PRIVATE}/tenant-suspended.curl"
+      write_auth_config "$TENANT_CONFIG" x-api-key \
+        "${CONTRACT_PRIVATE}/tenant-suspended.key"
+    fi
   fi
   if [[ "${SCENEMILL_CONTRACT_SELF_TEST:-false}" == "true" ]]; then
     run_scenemill_sensitive_self_test

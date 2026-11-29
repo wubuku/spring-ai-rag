@@ -79,6 +79,10 @@
   `SCENEMILL_CONTRACT_FIXTURE_DIR=<path> scripts/business-client-contract-e2e.sh` 在真实 HTTP
   下消费同一套 `requests/*.json`。外部夹具仅用于验证客户端输入契约，不构成 RAG 服务端 API
   依赖；默认 `GENERIC` 模式与既有内联基线保持零回归。
+  2026-11-29 的升级回归清单记录在星幕父仓
+  `docs/drafts/material-rag/Spring-AI-RAG升级后真实HTTP契约缺陷清单-2026-11-29.md`：真实
+  STRICT HTTP 已暴露 RLS/GUC 未绑定、DELETE tombstone 与 strict CAS 冲突、stale CAS
+  快路径漏判；这些是 RAG 团队待修复契约问题，不能以 SINGLE 诊断或 MockMvc seam 替代。
 
 前三批文档处理恢复、引用/流式安全、分块正确性与诊断、默认启用与自动升级、故障后无人值守恢复，以及补充真实 LLM 验收已归档至
 [历史规划归档](archive/README-zh-CN.md)。
