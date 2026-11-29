@@ -1189,6 +1189,28 @@ run_scenemill_contract_all() {
       assert_scenemill_headers "$headers" "$expectation" "$id" || failure_count=$((failure_count + 1))
       assert_scenemill_trace_echo "$headers" "$trace_id" "$id" || failure_count=$((failure_count + 1))
       assert_scenemill_body "$response" "$expectation" "$request_file" "$id" || failure_count=$((failure_count + 1))
+      if [[ "$id" == "DELETE-01" ]]; then
+        local lookup_response="${CONTRACT_PRIVATE}/scenemill-DELETE-01.lookup.json"
+        local lookup_headers="${lookup_response}.headers" lookup_code
+        lookup_code="$(query_request GET "${API}/json-records/by-external-id" \
+          "$SEED_CONFIG" "$lookup_response" "$lookup_headers" \
+          "collectionKey=${collection_key}" "sourceNamespace=${source_namespace}" \
+          "externalId=${external_id}")" || lookup_code="000"
+        if [[ "$lookup_code" != "200" ]]; then
+          printf 'Scenemill DELETE-01 lookup expected HTTP 200, got %s\n' \
+            "$lookup_code" >&2
+          failure_count=$((failure_count + 1))
+        elif ! jq -e '
+          .enabled == false and
+          (.sourceRevision == $revision) and
+          (.lifecycle.documentState == "TOMBSTONED")
+        ' --arg revision "$source_revision" "$lookup_response" >/dev/null; then
+          printf 'Scenemill DELETE-01 lookup is inconsistent with tombstone receipt\n' >&2
+          failure_count=$((failure_count + 1))
+        else
+          pass "Scenemill DELETE-01 tombstone receipt matches by-external-id lookup"
+        fi
+      fi
     fi
   done
   if (( failure_count > 0 )); then
