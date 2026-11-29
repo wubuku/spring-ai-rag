@@ -149,7 +149,7 @@ class DocumentMutationServiceExternalHelpersTest {
     }
 
     @Test
-    void externalTxForJsonRecordThrowsStructuredConflictAfterExhaustion() {
+    void externalTxForJsonRecordThrowsDocumentRevisionConflictAfterExhaustion() {
         when(transactionManager.getTransaction(any()))
                 .thenThrow(new ConcurrencyFailureException("serialized"));
 
@@ -157,7 +157,7 @@ class DocumentMutationServiceExternalHelpersTest {
                 new Class<?>[]{boolean.class, java.util.function.Supplier.class},
                 true, (java.util.function.Supplier<String>) () -> "unused");
 
-        assertTrue(cause instanceof StructuredRecordConflictException);
+        assertTrue(cause instanceof DocumentRevisionConflictException);
     }
 
     @Test

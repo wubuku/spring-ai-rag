@@ -3,6 +3,7 @@ package com.springairag.core.controller;
 import com.springairag.api.dto.JsonRecordSearchResponse;
 import com.springairag.api.dto.JsonRecordUpsertResponse;
 import com.springairag.core.config.RagProperties;
+import com.springairag.core.exception.DocumentRevisionConflictException;
 import com.springairag.core.service.JsonRecordService;
 import com.springairag.core.versioning.ApiVersionConfig;
 import org.junit.jupiter.api.Test;
@@ -86,6 +87,30 @@ class RagJsonRecordControllerWebTest {
                                 }
                                 """))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void revisionConflictUsesStableDocumentRevisionErrorCode() throws Exception {
+        when(jsonRecordService.upsert(any()))
+                .thenThrow(new DocumentRevisionConflictException(
+                        "expectedSourceRevision does not match"));
+
+        mockMvc.perform(post("/api/v1/rag/json-records/upsert")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "collectionKey": "customer-42:records:v1",
+                                  "externalId": "external-1",
+                                  "sourceRevision": "rev-1",
+                                  "expectedSourceRevision": "stale",
+                                  "title": "Record",
+                                  "retrievalText": "A natural language description.",
+                                  "jsonbPayload": {"id": 1}
+                                }
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error")
+                        .value("DOCUMENT_REVISION_CONFLICT"));
     }
 
     @Test

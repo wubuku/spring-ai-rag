@@ -320,16 +320,15 @@ class DocumentMutationReconciliationRecoveryGuardTest {
         tombstone.setJsonbPayload(stored);
         stubExisting(tombstone);
 
-        // 结构化记录走的是 StructuredRecordConflictException（两者都继承
-        // RagException，但不是彼此的子类），所以这里断言共同基类再校验文案，
-        // 免得把"抛错了某个异常"误当成"抛对了那个异常"。
+        // Revision/CAS 冲突统一走 DocumentRevisionConflictException，不能因
+        // 文档种类为 json-record 就漂移成 STRUCTURED_RECORD_CONFLICT。
         RagException error =
                 assertThrows(RagException.class,
                         () -> service.upsertSyncRunItemInCurrentTransaction(
                                 COLLECTION_ID, NAMESPACE, NAMESPACE,
                                 jsonRequest(incoming), 0L));
 
-        assertEquals(ErrorCode.STRUCTURED_RECORD_CONFLICT,
+        assertEquals(ErrorCode.DOCUMENT_REVISION_CONFLICT,
                 error.getErrorCodeEnum());
         assertTrue(error.getMessage().contains("different managed fields"),
                 () -> "unexpected message: " + error.getMessage());

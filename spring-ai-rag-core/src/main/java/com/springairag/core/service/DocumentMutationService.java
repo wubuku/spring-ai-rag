@@ -1415,9 +1415,10 @@ public class DocumentMutationService {
     private RuntimeException revisionConflict(
             boolean jsonRecord,
             String message) {
-        return jsonRecord
-                ? new StructuredRecordConflictException(message)
-                : new DocumentRevisionConflictException(message);
+        // Revision/CAS conflicts have one stable wire error across document
+        // kinds. StructuredRecordConflictException remains reserved for true
+        // structured-record identity/kind conflicts.
+        return new DocumentRevisionConflictException(message);
     }
 
     private <T> T executeExternalInTransaction(
@@ -1451,9 +1452,6 @@ public class DocumentMutationService {
             boolean jsonRecord,
             String message,
             RuntimeException cause) {
-        if (jsonRecord) {
-            throw new StructuredRecordConflictException(message, cause);
-        }
         throw new DocumentRevisionConflictException(message, cause);
     }
 
@@ -1463,9 +1461,10 @@ public class DocumentMutationService {
         boolean actualJson = RagDocument.JSON_RECORD.equals(
                 document.getDocumentType());
         if (actualJson != jsonRecord) {
-            throw revisionConflict(
-                    jsonRecord,
-                    "External identity belongs to another document kind");
+            String message = "External identity belongs to another document kind";
+            throw jsonRecord
+                    ? new StructuredRecordConflictException(message)
+                    : new DocumentRevisionConflictException(message);
         }
     }
 

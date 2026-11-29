@@ -3,6 +3,7 @@ package com.springairag.core.integration.externalcas;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.springairag.api.dto.ExternalDocumentUpsertRequest;
 import com.springairag.api.enums.EmbeddingPolicy;
+import com.springairag.api.enums.ErrorCode;
 import com.springairag.core.config.RagProperties;
 import com.springairag.core.entity.RagCollection;
 import com.springairag.core.embeddingjob.EmbeddingDispatchService;
@@ -146,7 +147,10 @@ class DocumentMutationExternalCasPostgresIntegrationTest {
     }
 
     @SpringBootConfiguration
-    @EnableAutoConfiguration
+    @EnableAutoConfiguration(excludeName = {
+            "org.springframework.ai.model.minimax.autoconfigure.MiniMaxChatAutoConfiguration",
+            "org.springframework.ai.model.minimax.autoconfigure.MiniMaxEmbeddingAutoConfiguration"
+    })
     @EntityScan(basePackageClasses = RagDocument.class)
     @EnableJpaRepositories(basePackageClasses = RagDocumentRepository.class)
     @EnableTransactionManagement
@@ -210,6 +214,8 @@ class DocumentMutationExternalCasPostgresIntegrationTest {
         DocumentRevisionConflictException stale = assertThrows(
                 DocumentRevisionConflictException.class,
                 () -> service.upsertExternal(request(externalId, "rev-1", "stale")));
+        assertEquals(ErrorCode.DOCUMENT_REVISION_CONFLICT,
+                stale.getErrorCodeEnum());
         assertTrue(stale.getMessage().contains("expectedSourceRevision does not match"));
 
         var replay = service.upsertExternal(request(externalId, "rev-1", "rev-1"));

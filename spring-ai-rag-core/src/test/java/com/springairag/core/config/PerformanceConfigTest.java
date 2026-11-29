@@ -1,6 +1,8 @@
 package com.springairag.core.config;
 
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.springairag.core.tenant.TenantContext;
+import com.springairag.core.tenant.TenantMode;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -16,6 +18,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -83,6 +86,26 @@ class PerformanceConfigTest {
             Thread.yield();
         }
         assertTrue(completed.get(), "Thread pool should be able to execute tasks");
+    }
+
+    @Test
+    @DisplayName("ragSearchExecutor propagates tenant context across RLS-protected retrieval workers")
+    void ragSearchExecutorPropagatesTenantContext() throws Exception {
+        PerformanceConfig config = new PerformanceConfig();
+        ExecutorService executor = config.ragSearchExecutor();
+        AtomicReference<String> observed = new AtomicReference<>();
+        try {
+            TenantContext.set(new TenantContext(
+                    "tenant-a", "principal-1", TenantMode.STRICT));
+            executor.submit(() -> observed.set(TenantContext.currentTenantId()))
+                    .get(5, TimeUnit.SECONDS);
+        } finally {
+            TenantContext.clear();
+            executor.shutdownNow();
+        }
+
+        assertEquals("tenant-a", observed.get());
+        assertNull(TenantContext.current());
     }
 
     @Test
