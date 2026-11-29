@@ -59,6 +59,8 @@ class HybridRetrieverServiceTest {
         // search_vector_zh/en: not mocked → returns null → not available
 
         RagProperties ragProperties = new RagProperties();
+        // 本类断言的是 HNSW 候选集 SQL 的形状，关闭高选择性预过滤分流。
+        ragProperties.getRetrieval().setPrefilterExactScanMaxDocs(0);
         FulltextSearchProviderFactory factory = new FulltextSearchProviderFactory(
                 jdbcTemplate, "auto", caps);
         service = new HybridRetrieverService(embeddingModel, jdbcTemplate, ragProperties, factory, null);

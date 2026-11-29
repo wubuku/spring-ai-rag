@@ -568,6 +568,19 @@ injected executor.
 | Connection pool | core default max=20/min=5; four demos default max=10 | A saturated request queues at most `DB_CONNECTION_TIMEOUT_MS` (10 s default), then gets 503 `DATABASE_UNAVAILABLE` + `Retry-After`; slow queries are bounded by `DB_STATEMENT_TIMEOUT_MS` (30 s default) and return 504. See §3.10 |
 | TTL cleanup | 10k rows in 287 ms, batched | Rows grow linearly but batches stay bounded; for millions, shorten the schedule instead of enlarging batches |
 
+### 3.15 N:1 Shared Collections and High-Selectivity JSONB Filters (measured 2026-11-30)
+
+For the access pattern where one shared Collection holds hundreds or thousands of downstream organizations and each query uses a high-selectivity JSONB key to isolate a 0.1%–5% subset, this batch hardened indexes and retrieval:
+
+- **Zombie index/column cleanup**: `V87` drops five unreferenced full-text GIN indexes on `rag_embeddings`, two unused `STORED` generated columns, the global 1024-dim HNSW duplicated by per-Profile partial HNSW, and four redundant single-column B-trees on `rag_documents`. HNSW ownership is unified in `EmbeddingProfileIndexManager`. Real PG16 migration applied all 87 steps; the partial HNSW definition keeps a literal `embedding_profile_id = <id>` predicate (never a bind parameter, which silently degrades to Seq Scan).
+- **Batch vector writes**: `EmbeddingPersistenceService.replace()` now uses JDBC `batchUpdate`. At the 2,000-row / 1024-dim benchmark scale the partial HNSW is usable and the RLS on/off latency ratio is 1.569 (gate ≤3). The pre-change per-row baseline was about 950 vectors/s; this batch did not rerun throughput at the same scale, so no percentage improvement is claimed.
+- **Tombstone derived-index cleanup**: `tombstoneExternal`, `reconcileMissingExternal`, and `disableLocal` delete `rag_embeddings` and `rag_document_chunks` in the same transaction and set local index state to `NOT_REQUESTED`; revival rebuilds them. Real-PG integration tests verify derived rows reach zero while the main row and CAS semantics stay intact.
+- **Adaptive dual path**: `rag.retrieval.hnsw-ef-search` defaults to 100 ([10,1000]) and `rag.retrieval.prefilter-exact-scan-max-docs` defaults to 500 ([0,5000], `0` disables). A high-selectivity filter first probes with a bounded query; at or below the threshold the service computes exact cosine distance (Recall@K=100%), above it the HNSW iterative-scan path applies. On 4,000 chunks with a 0.5% target subset and 20% tombstones, Recall@10 = 1.0.
+- **Composite JSONB GIN**: `V88` creates `(tenant_id, collection_id, jsonb_payload jsonb_path_ops)` when `btree_gin` is available and retires the V34 single-column index; otherwise it safely keeps V34. `verify-query-plans.py --docker --documents 1200 --chunks-per-doc 8` measured `jsonbGinIndexCount=1`, `jsonbRecallAt10=1.0`, and a forced `pg_trgm` plan hitting `gin_trgm_ops`.
+- **Full text and probe**: `pg_trgm` predicates use `%` + `ILIKE` (GIN-eligible), `pg_jieba` uses `LATERAL` to compute each chunk vector once instead of three times, and the empty-result probe uses a shared bounded executor plus `EXISTS` instead of per-document count subqueries.
+
+**Client guidance (generic)**: send only high-selectivity routing keys (organization/project/category) in `payloadContains`; put constant protocol/schema versions in `metadata` or isolate them by Collection/Namespace. This avoids intersecting posting lists that cover every active row. Server-side changes remain 100% backward compatible with existing 9–10 key requests; the guidance is optional.
+
 ## 5. Known Limitations
 
 1. Fake embeddings validate scale and degradation only; real-model latency, rate limits,

@@ -21,7 +21,7 @@
 | WP2 | 墓碑/禁用文档派生索引同步清理 | 完成 | 见下 |
 | WP3 | 高选择性过滤自适应双路径 + `hnsw.ef_search` | 完成 | 见下 |
 | WP4 | JSONB 复合 GIN + 全文检索与空结果探针优化 | 完成 | 见下 |
-| WP5 | 压测门禁扩展与双语文档同步 | 待开始 | 待补 |
+| WP5 | 压测门禁扩展与双语文档同步 | 完成 | 见下 |
 
 ## 2. 本地 checkpoint
 
@@ -32,6 +32,7 @@
 | 2026-11-30 | 本 WP 完成后创建 | WP2：墓碑/禁用同步清理派生索引 + 单测 + 真实 PG 集成测 |
 | 2026-11-30 | 本 WP 完成后创建 | WP3：双路径分流、`hnsw.ef_search` 与属性/集成测 |
 | 2026-11-30 | 本 WP 完成后创建 | WP4：V88 复合 GIN、pg_trgm/Jieba 索引与探针优化 |
+| 2026-11-30 | 本 WP 完成后创建 | WP5：verify-query-plans 扩展 + 双语文档 + V88 版本号同步 |
 
 ## 3. 验证记录
 
@@ -73,6 +74,23 @@
 - `PgJiebaFulltextProvider` 用 `CROSS JOIN LATERAL (SELECT to_tsvector('jiebacfg', e.chunk_text) AS zh_vec) tv` 复用单次分词，SELECT 的 `ts_rank_cd`、WHERE 的 `@@`、`coverageFloorSql` 全部引用 `tv.zh_vec`；测试断言 `to_tsvector('jiebacfg', e.chunk_text)` 在 SQL 中恰好出现 1 次。`PgJiebaFulltextProviderTest` 10/10 与长尾全绿。
 - `RetrievalEmptyReasonProbe` 改为共享有界 2 线程池（不再每请求 `newSingleThreadExecutor`），逐文档 `SELECT COUNT(*)` 改为 `EXISTS` 判定；`RetrievalEmptyReasonProbeTest` 5/5 通过。
 - 本 WP 相关单测合计 44/44 通过。
+
+### WP5 实测
+
+- `scripts/verify-query-plans.py` 增加 N:1 共享集合 + 高选择性 `jsonb_payload @>` 过滤、GIN 索引对象断言、0.5% 子集 Recall@10 与 `pg_trgm` 强制计划命中 `gin_trgm_ops` 断言；`--self-test` 通过。
+- `python3 scripts/verify-query-plans.py --docker --documents 1200 --chunks-per-doc 8`：**PASS**。结果 `jsonbGinIndexCount=1`、`jsonbRecallAt10=1.0`，`pg_trgm_forced.index_names` 命中 `gin_trgm_ops`；既有 vector ANN / export keyset / title keyword 断言全部保持通过。
+- `mvn -B -ntp clean test`：**BUILD SUCCESS**。合计 API 572 + Core 8658 + Documents 90 + Starter 48 = **9368 tests / 0 failures / 0 errors / 317 skipped**。首次全量暴露 4 处回归（均为既有测试默认开启预过滤后断言旧 SQL 形状）：`HybridRetrieverServiceTest` / `HybridRetrieverMultiProfileTest` 显式关闭预过滤后复跑全绿，未削弱生产分流能力。
+- `./scripts/verify-project-docs.sh`：24 checks passed（同步 V1–V88 迁移范围到 8 处引用）；`./scripts/verify-no-pessimistic-locks.sh`：通过；`node scripts/verify-dependency-versions.mjs`：通过；`git diff --check`：退出 0。
+- `bash scripts/business-client-contract-e2e.sh` 直接运行需要外部编排的 `ROOT_CREDENTIAL_FILE` / `BUSINESS_CLIENT_PRIVATE_DIR` / 已启动服务；改用其上游 `BUSINESS_CLIENT_VERIFY_PHASE=real verify-business-client-readiness.sh`（GENERIC 模式，内部调用该脚本）。本次分支该门禁前 5 步 PASS，最后一步因脚本在 readiness 证据目录找不到 collection-provisioning 子目录生成的 `runtime-classpath.txt` 而失败——属既有脚本路径假设问题，与本次索引/检索改动无关；如实记录为未通过项，不冒充绿灯。
+- 双语文档：`docs/capacity-and-scale-zh-CN.md` / `docs/capacity-and-scale.md` 新增 §3.15 实测数据与通用 `payloadContains` 高选择性键建议；`docs/business-client-integration-zh-CN.md` / `.md` 补充可选优化建议（无外部业务产品名）；`AGENTS.md` / `README.md` / `developer-reference*` / project-docs skill 同步 V1–V88。
+
+## 6. 连续三轮只读审查（3/3）
+
+1. **正确性 / 不变量**：V87、V88 均为纯事务内 DDL（无 `CREATE/DROP INDEX CONCURRENTLY` 实际语句）；检索 SQL 的 `embedding_profile_id` 保持内联整数字面量；禁锁门禁通过。无实质缺陷。
+2. **迁移与并发安全**：V80 RLS 策略与 API DTO 契约零改动；V88 在 `btree_gin` 不可用时安全降级；墓碑清理在既有事务内、复用带 generation CAS 栅栏的 `markNotRequested`；生产代码与长青文档未出现特定外部业务产品名。无实质缺陷。
+3. **测试与文档一致性**：`verify-project-docs.sh` 24 checks 全绿，V1–V88 版本号 8 处引用一致；迁移文件数 88；`git diff --check` 退出 0。无实质缺陷。
+
+三轮均为只读检查，期间未修改实现，计数连续达到 3/3。
 
 ## 4. 红绿证明
 

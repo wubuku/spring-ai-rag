@@ -387,6 +387,14 @@ Retrieve structured records with
 safe to express in the projection. The API-key allow-list remains an
 independent authorization ceiling and cannot be replaced by request scope.
 
+In an N:1 shared Collection, pass only high-selectivity routing keys
+(organization, project, category) in `payloadContains`. Put protocol/schema
+versions that are constant across all active records in `metadata`, or isolate
+them by Collection/Namespace. The server has a tenant/collection-scoped
+composite JSONB index and a high-selectivity prefilter path, but constant keys
+needlessly widen posting-list intersections. This is optional guidance:
+existing requests with 9–10 keys remain 100% compatible.
+
 Collections in one request share a global top-k, so each Collection is not
 guaranteed a candidate. If distinct scopes require their own recall
 opportunity or filters, issue separate bounded queries, then deduplicate,

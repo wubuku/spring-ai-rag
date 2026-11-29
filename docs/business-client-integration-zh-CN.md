@@ -304,6 +304,11 @@ key、external ID、payload 或响应正文。预检失败应视为 binding 失�
 `collectionKeys`，并用 `payloadContains` 下推可由投影安全表达的 scope/状态过滤。
 API Key allow-list 仍是独立的权限上限，不能用请求范围替代。
 
+在 N:1 共享 Collection 中，建议 `payloadContains` 只传高选择性路由键（组织、项目、分类），
+把对全部活跃记录恒为常量的协议版本/schema 版本放到 `metadata`，或通过 Collection/Namespace
+隔离。服务端已有按租户/集合收窄的复合 JSONB 索引与高选择性预过滤路径，但常量键会无谓扩大
+posting list 交集。该建议是可选优化：现有包含 9–10 个键的请求继续 100% 兼容。
+
 多个 Collection 在单次请求中共享 global top-k，不保证每个 Collection 都有候选。如果
 不同范围需要各自召回机会或使用不同过滤条件，应分别执行有界查询，再按稳定规则去重、归并
 和截断；不要把结果顺序当作业务授权或最终展示顺序。
