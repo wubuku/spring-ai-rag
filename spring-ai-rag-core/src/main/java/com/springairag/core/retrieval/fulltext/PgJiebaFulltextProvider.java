@@ -168,7 +168,9 @@ public class PgJiebaFulltextProvider implements FulltextSearchProvider {
         // 旧的 websearch_to_tsquery 是 AND 语义，中文长查询会直接把候选压到 0–2 条。
         String tsQuery = FulltextQuerySupport.tsQueryLexemeSubquery(TS_CONFIG);
         List<String> identifiers = FulltextQuerySupport.identifierTerms(query);
-        String chunkVector = "to_tsvector('" + TS_CONFIG + "', e.chunk_text)";
+        // 单次 LATERAL 分词：SELECT 的 ts_rank_cd、WHERE 的 @@ 与 coverage floor
+        // 全部复用 tv.zh_vec，避免对同一 chunk 重复调用 pg_jieba 三次（规划 §5 D6）。
+        String chunkVector = "tv.zh_vec";
         String select = "SELECT e.id AS local_chunk_id, v.id AS embedding_id, "
                 + "d.document_revision AS evidence_revision, d.content_hash AS evidence_content_hash, "
                 + "'KEYWORD' AS evidence_index_kind, NULL::bigint AS evidence_profile_id, "
@@ -192,7 +194,10 @@ public class PgJiebaFulltextProvider implements FulltextSearchProvider {
                 descriptorProvider.jsonRecordDescriptor().chunkerVersion());
         RetrievalScopeSql.Fragment fragment =
                 RetrievalScopeSql.build(retrievalScope, filters);
-        String sql = select + scope + fragment.sql()
+        String sql = select
+                + " CROSS JOIN LATERAL (SELECT to_tsvector('" + TS_CONFIG
+                + "', e.chunk_text) AS zh_vec) tv "
+                + scope + fragment.sql()
                 + "AND " + chunkVector + " @@ (" + tsQuery + ") "
                 + FulltextQuerySupport.coverageFloorSql(
                         TS_CONFIG, chunkVector, "e.chunk_text", identifiers)

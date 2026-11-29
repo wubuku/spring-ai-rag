@@ -12,6 +12,7 @@ import com.springairag.core.config.RagProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.*;
 
@@ -38,6 +39,7 @@ public class PgTrgmFulltextProvider implements FulltextSearchProvider {
     private final JdbcTemplate jdbcTemplate;
     private final boolean available;
     private final DocumentDerivationDescriptorProvider descriptorProvider;
+    private TransactionTemplate readOnlyTransaction;
     
     public PgTrgmFulltextProvider(JdbcTemplate jdbcTemplate) {
         this(jdbcTemplate, new RagProperties());
@@ -53,6 +55,12 @@ public class PgTrgmFulltextProvider implements FulltextSearchProvider {
         if (available) {
             log.info("pg_trgm full-text search provider initialized (trigram similarity)");
         }
+    }
+
+    /** 生产装配：注入只读事务模板，保证 SET LOCAL 与查询复用同一连接。 */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setReadOnlyTransaction(TransactionTemplate readOnlyTransaction) {
+        this.readOnlyTransaction = readOnlyTransaction;
     }
     
     private boolean detectAvailability() {
@@ -196,8 +204,8 @@ public class PgTrgmFulltextProvider implements FulltextSearchProvider {
                 + "d.title AS document_title, d.source AS document_source, "
                 + "d.original_filename AS original_filename, "
                 + "CASE "
-                + "WHEN POSITION(LOWER(?) IN LOWER(COALESCE(e.chunk_text, ''))) > 0 "
-                + "  OR POSITION(LOWER(?) IN LOWER(COALESCE(d.title, ''))) > 0 "
+                + "WHEN e.chunk_text ILIKE ? "
+                + "  OR d.title ILIKE ? "
                 + "THEN 1.0 "
                 + "ELSE similarity(e.chunk_text, ?) "
                 + "END AS score_trgm";
@@ -209,22 +217,53 @@ public class PgTrgmFulltextProvider implements FulltextSearchProvider {
                 RetrievalScopeSql.build(retrievalScope, filters);
         String sql = select + scope + fragment.sql()
                 + "AND ("
-                + "POSITION(LOWER(?) IN LOWER(COALESCE(e.chunk_text, ''))) > 0 "
-                + "OR POSITION(LOWER(?) IN LOWER(COALESCE(d.title, ''))) > 0 "
+                // pg_trgm 的 GIN(gin_trgm_ops) 只被 % / LIKE / ILIKE 命中；
+                // 原来的 POSITION()>0 与 similarity()>=? 都无法走索引。
+                + "e.chunk_text % ? "
+                + "OR e.chunk_text ILIKE ? "
+                + "OR d.title ILIKE ? "
                 + "OR similarity(e.chunk_text, ?) >= ?"
                 + ") "
                 + "ORDER BY score_trgm DESC, e.document_id, e.chunk_index LIMIT ?";
         List<Object> args = new ArrayList<>();
-        args.add(query);
-        args.add(query);
+        args.add("%" + query + "%");
+        args.add("%" + query + "%");
         args.add(query);
         args.addAll(fragment.args());
         args.add(query);
-        args.add(query);
+        args.add("%" + query + "%");
+        args.add("%" + query + "%");
         args.add(query);
         args.add(SIMILARITY_THRESHOLD);
         args.add(limit);
-        return jdbcTemplate.queryForList(sql, args.toArray());
+        return queryWithSimilarityThreshold(sql, args.toArray());
+    }
+
+    /**
+     * pg_trgm 的 {@code %} 运算符使用会话级 {@code pg_trgm.similarity_threshold}。
+     *
+     * <p>只读事务内在同一连接上先 {@code SET LOCAL} 再查询，事务结束自动复位，
+     * 不污染连接池；无事务时保持 {@code pgvector} 阈值默认值，并由 SQL 中显式的
+     * {@code similarity(...) >= ?} 维持原有打分门槛。索引命中由 {@code %} /
+     * {@code ILIKE} 谓词保证，与阈值无关。</p>
+     */
+    private List<Map<String, Object>> queryWithSimilarityThreshold(
+            String sql, Object[] args) {
+        if (readOnlyTransaction != null
+                && !org.springframework.transaction.support.TransactionSynchronizationManager
+                        .isActualTransactionActive()) {
+            return readOnlyTransaction.execute(status -> {
+                jdbcTemplate.execute(
+                        "SET LOCAL pg_trgm.similarity_threshold = " + SIMILARITY_THRESHOLD);
+                return jdbcTemplate.queryForList(sql, args);
+            });
+        }
+        if (org.springframework.transaction.support.TransactionSynchronizationManager
+                .isActualTransactionActive()) {
+            jdbcTemplate.execute(
+                    "SET LOCAL pg_trgm.similarity_threshold = " + SIMILARITY_THRESHOLD);
+        }
+        return jdbcTemplate.queryForList(sql, args);
     }
 
     private String currentMetadataSql() {

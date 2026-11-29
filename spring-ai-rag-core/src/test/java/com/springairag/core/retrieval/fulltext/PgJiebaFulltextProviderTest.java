@@ -189,7 +189,12 @@ class PgJiebaFulltextProviderTest {
         verify(jdbc).queryForList(sqlCaptor.capture(), argsCaptor.capture());
         String sql = sqlCaptor.getValue();
         assertTrue(sql.contains("string_agg(quote_literal(lex), ' | ')"));
-        assertTrue(sql.contains("to_tsvector('jiebacfg', e.chunk_text) @@ (SELECT"));
+        // 规划 §5 D6：单次 LATERAL 分词，SELECT/WHERE/coverage 复用 tv.zh_vec。
+        assertTrue(sql.contains("CROSS JOIN LATERAL"));
+        assertTrue(sql.contains("tv.zh_vec @@ (SELECT"));
+        assertTrue(sql.contains("ts_rank_cd(tv.zh_vec"));
+        assertTrue(sql.contains("tsvector_to_array(tv.zh_vec)"));
+        assertEquals(1, countOccurrences(sql, "to_tsvector('jiebacfg', e.chunk_text)"));
         assertFalse(sql.contains("websearch_to_tsquery"));
         assertTrue(sql.contains("ts_rank_cd(to_tsvector('jiebacfg', COALESCE(d.title, ''))"));
         assertTrue(sql.contains("strpos(lower(e.chunk_text), lower(?))"));
@@ -230,5 +235,15 @@ class PgJiebaFulltextProviderTest {
         assertDoesNotThrow(() -> {
             assertTrue(provider.search("测试", null, null, 5, 0.3, 1L).isEmpty());
         });
+    }
+
+    private static int countOccurrences(String text, String needle) {
+        int count = 0;
+        int from = 0;
+        while ((from = text.indexOf(needle, from)) >= 0) {
+            count++;
+            from += needle.length();
+        }
+        return count;
     }
 }
