@@ -101,7 +101,8 @@ Active plans are listed here and in `docs/index*`.
   `/integration-capabilities` tenant-field parity with `/auth/me`,
   `JsonRecordUpsertResponse.contentHash` and non-`ACTIVE` tenant `403` contract) and P1s
   (dual-mode `ScenemillSeamContractTest`, response header parity, and `scenemill-prod`
-  `STRICT`-mode provisioning template).
+  `STRICT`-mode provisioning template). **Core implementation and contract tests have landed on `main`**
+  (`a00640ac`, `b56f69a3`, `445014b3`, `60fa1aa0`).
 - [Scenemill STRICT provisioning template](SCENEMILL_STRICT_PROVISIONING.md)
   (Chinese only): reference orchestration of the `scenemill-prod` tenant, six collections and
   four restricted keys for a shared RAG instance, including the non-`ACTIVE` tenant `403`

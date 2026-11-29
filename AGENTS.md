@@ -60,7 +60,7 @@
 | 包结构、稳定能力、关键边界 | [project-context-zh-CN.md](docs/project-context-zh-CN.md) |
 | 架构 / 能力状态 / 领域扩展 | [architecture-zh-CN.md](docs/architecture-zh-CN.md) · [IMPLEMENTATION_COMPARISON.md](docs/IMPLEMENTATION_COMPARISON.md) · [extension-guide-zh-CN.md](docs/extension-guide-zh-CN.md) |
 | 配置 / HTTP API / SSE | [configuration-zh-CN.md](docs/configuration-zh-CN.md) · [rest-api-zh-CN.md](docs/rest-api-zh-CN.md) · [SSE-PROTOCOL.md](docs/SSE-PROTOCOL.md) |
-| 外部后端业务服务接入 / Binding / 验收 | [business-client-integration-zh-CN.md](docs/business-client-integration-zh-CN.md)（[EN](docs/business-client-integration.md)） |
+| 外部后端业务服务接入 / Binding / N:1 共享 Collection 接缝（`hnsw.iterative_scan`、`contentHash` 回执、非 `ACTIVE` 租户 `403`、`429 Retry-After`、双模式 Wire 契约） | [business-client-integration-zh-CN.md](docs/business-client-integration-zh-CN.md)（[EN](docs/business-client-integration.md)） · [活跃规划与 STRICT 编排](docs/drafts/README-zh-CN.md) |
 | 文件管理 / PDF 导入 / 添加到 RAG | [file-management-and-pdf-rag-zh-CN.md](docs/file-management-and-pdf-rag-zh-CN.md)（[EN](docs/file-management-and-pdf-rag.md)） |
 | 外部文档同步 / 重索引 | [rest-api-zh-CN.md](docs/rest-api-zh-CN.md#external-documents-idempotent-synchronization) § 外部文档：幂等同步 · [project-context-zh-CN.md](docs/project-context-zh-CN.md#external-document-synchronization) |
 | 并发/幂等、备份恢复、接口兼容 | [testing-guide-zh-CN.md](docs/testing-guide-zh-CN.md) · [backup-restore-zh-CN.md](docs/backup-restore-zh-CN.md) · [api-compatibility-zh-CN.md](docs/api-compatibility-zh-CN.md) |
