@@ -73,6 +73,7 @@
   `classic-light`/`classic-dark` 统一设计语言与公司级词汇表，分别输出运营方控制台精修清单（词汇表、骨架屏/空态、排序、顶栏与 `DevPanel` 位置）及客户侧 `spring-ai-rag-webui` 保守对齐方案（仅改色值令牌与 i18n 文案，不改功能与布局）；仅中文。
 - [Scenemill（星幕 AI）系统接缝对齐与加固规划](SCENEMILL_SEAM_ALIGNMENT_AND_HARDENING_PLAN.md)：针对上游星幕 AI N:1 共享 Collection 与多租户演进的代码级接缝加固规划（3/3 审校冻结），覆盖 P0（pgvector `hnsw.iterative_scan`、`/integration-capabilities` 租户字段与 `/auth/me` 对齐、`JsonRecordUpsertResponse.contentHash` 与非 `ACTIVE` 租户 403 契约）及 P1（双模式 `ScenemillSeamContractTest` 契约护栏、响应头一致性与 `scenemill-prod` provisioning 模板）；**核心实现与契约测试已合入 `main`**（`a00640ac` / `b56f69a3` / `445014b3` / `60fa1aa0`）；仅中文。
 - [Scenemill STRICT 模式 provisioning 模板](SCENEMILL_STRICT_PROVISIONING.md)：面向多产品共用一套 RAG 实例的 `scenemill-prod` 租户、6 个 Collection 与 4 个受限 Key 的参考编排；包含非 `ACTIVE` 租户 403 契约校验；仅中文。
+- [Scenemill 全量真实 HTTP 契约修复进度](SCENEMILL_FULL_CONTRACT_REMEDIATION_PROGRESS_2026-11-29.md)：`feature/material-rag-full-contract-fix` 分支上 BPP/GUC 装配、DELETE 严格 CAS 与 stale expected 全同源路径修复的唯一进度账本；仅中文。
 - **Scenemill 双仓 HTTP 契约门禁**：星幕父仓的
   `api-server/scripts/verify-material-rag-contract.sh` 以生产 envelope/compiler 导出 12 项夹具，
   本仓通过 `ScenemillSeamContractTest -Dscenemill.fixture.dir=<path>` 做进程内回放，并通过
