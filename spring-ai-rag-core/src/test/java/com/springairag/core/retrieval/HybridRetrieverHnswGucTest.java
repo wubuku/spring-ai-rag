@@ -50,6 +50,8 @@ class HybridRetrieverHnswGucTest {
         when(jdbc.queryForList(anyString(), any(Object[].class)))
                 .thenAnswer(invocation -> List.of());
         props = new RagProperties();
+        // 本类专测 HNSW GUC：关闭预过滤分流，确保进入 HNSW 路径。
+        props.getRetrieval().setPrefilterExactScanMaxDocs(0);
     }
 
     /** 记录真实事务边界（begin/commit/rollback），以验证 SET LOCAL 不逃逸事务。 */
@@ -93,7 +95,7 @@ class HybridRetrieverHnswGucTest {
 
     private HnswIterativeScanSupport supported(RagRetrievalProperties.HnswIterativeScan mode) {
         when(jdbc.queryForList(HnswIterativeScanSupport.probeSql(), String.class))
-                .thenReturn(List.of("hnsw.iterative_scan", "hnsw.max_scan_tuples"));
+                .thenReturn(List.of("hnsw.iterative_scan", "hnsw.max_scan_tuples", "hnsw.ef_search"));
         return new HnswIterativeScanSupport(jdbc, mode);
     }
 
@@ -113,6 +115,7 @@ class HybridRetrieverHnswGucTest {
         InOrder order = inOrder(jdbc);
         order.verify(jdbc).execute("SET LOCAL hnsw.iterative_scan = relaxed_order");
         order.verify(jdbc).execute("SET LOCAL hnsw.max_scan_tuples = 20000");
+        order.verify(jdbc).execute("SET LOCAL hnsw.ef_search = 100");
         order.verify(jdbc).queryForList(anyString(), any(Object[].class));
         assertEquals(List.of("begin", "commit"), manager.events);
     }
@@ -135,6 +138,7 @@ class HybridRetrieverHnswGucTest {
 
         verify(jdbc).execute("SET LOCAL hnsw.iterative_scan = strict_order");
         verify(jdbc).execute("SET LOCAL hnsw.max_scan_tuples = 50000");
+        verify(jdbc).execute("SET LOCAL hnsw.ef_search = 100");
     }
 
     @Test

@@ -1321,6 +1321,16 @@ public class HybridRetrieverService {
                 + "d.original_filename AS original_filename";
         RetrievalScopeSql.Fragment fragment =
                 RetrievalScopeSql.build(retrievalScope, filters);
+        // 规划 §5 D2：N:1 共享集合下，高选择性过滤命中的文档很少时，
+        // 先用过滤条件把候选集取出来再精确排序（召回 100%，不受
+        // hnsw.max_scan_tuples 截断影响）；候选集很大时才回到 HNSW 迭代扫描。
+        if (shouldUsePrefilterExactScan(retrievalScope, filters, fragment)) {
+            List<Map<String, Object>> exact = executePrefilterExactScan(
+                    queryVector, limit, profile, fragment);
+            if (exact != null) {
+                return exact;
+            }
+        }
         String candidateScope = fragment.sql().isEmpty()
                 ? ""
                 : "AND e.document_id IN (SELECT d.id FROM rag_documents d "
@@ -1366,6 +1376,104 @@ public class HybridRetrieverService {
     }
 
     /**
+     * 是否启用「预过滤 + 精确排序」路径。
+     *
+     * <p>只在带高选择性过滤（JSONB 包含 / metadata 包含 / 显式文档集合）时才启用：
+     * 没有过滤时 HNSW 直接给出全局近邻，预过滤没有意义。</p>
+     *
+     * <p>{@code prefilterExactScanMaxDocs = 0} 是规划 §8 的一键回退开关。</p>
+     */
+    private boolean shouldUsePrefilterExactScan(
+            RetrievalScope retrievalScope,
+            RetrievalFilters filters,
+            RetrievalScopeSql.Fragment fragment) {
+        int threshold = retrieval.getPrefilterExactScanMaxDocs();
+        if (threshold <= 0) {
+            return false;
+        }
+        boolean highSelectivity = (filters != null && !filters.isEmpty())
+                || (retrievalScope != null && !retrievalScope.documentIds().isEmpty());
+        return highSelectivity && !fragment.sql().isEmpty();
+    }
+
+    /**
+     * 预过滤精确扫描：先按过滤条件取候选文档（上限 threshold + 1），
+     * 命中数不超过阈值时直接对候选集做精确余弦排序。
+     *
+     * <p>返回 {@code null} 表示候选集过大，应回到 HNSW 迭代扫描路径。</p>
+     */
+    private List<Map<String, Object>> executePrefilterExactScan(
+            float[] queryVector,
+            int limit,
+            EmbeddingProfile profile,
+            RetrievalScopeSql.Fragment fragment) {
+        int threshold = retrieval.getPrefilterExactScanMaxDocs();
+        String vectorColumn = EmbeddingVectorColumns.columnFor(profile.dimensions());
+        String probeSql = "SELECT d.id FROM rag_documents d "
+                + "WHERE d.enabled = TRUE " + fragment.sql()
+                + "LIMIT ?";
+        List<Object> probeArgs = new ArrayList<>(fragment.args());
+        probeArgs.add(threshold + 1);
+        List<Long> documentIds = jdbcTemplate.query(
+                probeSql,
+                (rs, rowNum) -> rs.getLong(1),
+                probeArgs.toArray());
+        if (documentIds.size() > threshold) {
+            // 候选集过大：交给 HNSW 迭代扫描处理更划算。
+            return null;
+        }
+        if (documentIds.isEmpty()) {
+            return List.of();
+        }
+        String vectorStr = RetrievalUtils.vectorToString(queryVector);
+        String select = "SELECT e.id, e.chunk_text, d.document_revision AS evidence_revision, "
+                + "d.content_hash AS evidence_content_hash, 'VECTOR' AS evidence_index_kind, "
+                + "s.embedding_profile_id AS evidence_profile_id, s.request_generation AS evidence_generation, "
+                + "s.chunker_version AS evidence_chunker, e." + vectorColumn + "::text AS embedding, "
+                + "e.document_id, e.chunk_index, "
+                + currentMetadataSql() + ", "
+                + "d.collection_id AS collection_id, "
+                + "(SELECT c.collection_key FROM rag_collection c WHERE c.id = d.collection_id) AS collection_key, "
+                + "d.title AS document_title, d.source AS document_source, "
+                + "d.original_filename AS original_filename";
+        // embedding_profile_id 必须是内联整数字面量：部分 HNSW 索引的谓词
+        // 只有写成字面量，规划器才会命中该部分索引。
+        String sql = "WITH candidates AS MATERIALIZED ("
+                + "SELECT e.id, e.document_id, e.chunk_index, e.chunk_text, e.metadata, "
+                + "e.embedding_profile_id, e." + vectorColumn + " AS embedding_vector "
+                + "FROM rag_embeddings e "
+                + "WHERE e.embedding_profile_id = " + profile.id() + " "
+                + "AND e." + vectorColumn + " IS NOT NULL "
+                + "AND e.document_id = ANY (?) "
+                + "ORDER BY e." + vectorColumn + " <=> CAST(? AS vector) "
+                + "LIMIT ?) "
+                + select
+                + " FROM candidates e "
+                + "JOIN rag_document_embedding_state s ON s.document_id = e.document_id "
+                + "AND s.embedding_profile_id = e.embedding_profile_id "
+                + "JOIN rag_documents d ON d.id = e.document_id "
+                + "WHERE s.status = 'COMPLETED' "
+                + "AND s.content_hash = d.content_hash "
+                + "AND s.chunker_version = CASE WHEN d.document_type = 'json-record' "
+                + "THEN ? ELSE COALESCE(d.derivation_chunker_version, ?) END "
+                + "AND d.enabled = true "
+                + "ORDER BY e.embedding_vector <=> CAST(? AS vector), "
+                + "e.document_id, e.chunk_index LIMIT ?";
+        String textChunker = descriptorProvider.textDescriptor().chunkerVersion();
+        String jsonChunker = descriptorProvider.jsonRecordDescriptor().chunkerVersion();
+        List<Object> args = new ArrayList<>();
+        args.add(documentIds.toArray(Long[]::new));
+        args.add(vectorStr);
+        args.add(Math.min(VECTOR_MAX_CANDIDATES,
+                Math.max(VECTOR_MIN_CANDIDATES, limit * VECTOR_CANDIDATE_MULTIPLIER)));
+        args.add(jsonChunker);
+        args.add(textChunker);
+        args.add(vectorStr);
+        args.add(limit);
+        return jdbcTemplate.queryForList(sql, args.toArray());
+    }
+
+    /**
      * 带过滤条件的向量检索必须在事务内执行 SET LOCAL，否则自动提交连接上语句结束即失效。
      * 若调用方已开启事务则直接复用，无需再次开启；SET LOCAL 随事务结束自动复位。
      */
@@ -1406,6 +1514,8 @@ public class HybridRetrieverService {
     private void applyHnswGuc(String scanMode, int maxScanTuples) {
         jdbcTemplate.execute("SET LOCAL hnsw.iterative_scan = " + scanMode);
         jdbcTemplate.execute("SET LOCAL hnsw.max_scan_tuples = " + maxScanTuples);
+        // ef_search 是受校验的整数配置（[10,1000]），不含任何外部输入。
+        jdbcTemplate.execute("SET LOCAL hnsw.ef_search = " + hnswSupport.efSearch());
     }
 
     private void validateQueryVector(float[] queryVector, EmbeddingProfile profile) {

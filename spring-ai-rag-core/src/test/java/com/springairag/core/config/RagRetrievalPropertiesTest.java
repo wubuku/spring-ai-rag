@@ -120,4 +120,34 @@ class RagRetrievalPropertiesTest {
         props.setFulltextStrategy("");
         assertEquals("", props.getFulltextStrategy());
     }
+
+    @Test
+    void hnswEfSearch_defaultsAndBoundsAreEnforced() {
+        RagRetrievalProperties props = new RagRetrievalProperties();
+        assertEquals(100, props.getHnswEfSearch());
+
+        props.setHnswEfSearch(10);
+        assertEquals(10, props.getHnswEfSearch());
+        props.setHnswEfSearch(1000);
+        assertEquals(1000, props.getHnswEfSearch());
+
+        assertThrows(IllegalArgumentException.class, () -> props.setHnswEfSearch(9));
+        assertThrows(IllegalArgumentException.class, () -> props.setHnswEfSearch(1001));
+    }
+
+    @Test
+    void prefilterExactScanMaxDocs_defaultsAndBoundsAreEnforced() {
+        RagRetrievalProperties props = new RagRetrievalProperties();
+        assertEquals(500, props.getPrefilterExactScanMaxDocs());
+
+        props.setPrefilterExactScanMaxDocs(0);
+        assertEquals(0, props.getPrefilterExactScanMaxDocs());
+        props.setPrefilterExactScanMaxDocs(5000);
+        assertEquals(5000, props.getPrefilterExactScanMaxDocs());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> props.setPrefilterExactScanMaxDocs(-1));
+        assertThrows(IllegalArgumentException.class,
+                () -> props.setPrefilterExactScanMaxDocs(5001));
+    }
 }

@@ -61,7 +61,7 @@ class HnswIterativeScanSupportTest {
     void supportedSettingIsCachedAcrossQueries() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         when(jdbc.queryForList(HnswIterativeScanSupport.probeSql(), String.class))
-                .thenReturn(List.of("hnsw.iterative_scan", "hnsw.max_scan_tuples"));
+                .thenReturn(List.of("hnsw.iterative_scan", "hnsw.max_scan_tuples", "hnsw.ef_search"));
         var support = new HnswIterativeScanSupport(jdbc,
                 RagRetrievalProperties.HnswIterativeScan.RELAXED_ORDER);
 
@@ -153,7 +153,7 @@ class HnswIterativeScanSupportTest {
 
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         when(jdbc.queryForList(HnswIterativeScanSupport.probeSql(), String.class))
-                .thenReturn(List.of("hnsw.iterative_scan", "hnsw.max_scan_tuples"));
+                .thenReturn(List.of("hnsw.iterative_scan", "hnsw.max_scan_tuples", "hnsw.ef_search"));
         var withJdbc = new HnswIterativeScanSupport(jdbc, props);
         assertTrue(withJdbc.enabled());
 
@@ -168,7 +168,7 @@ class HnswIterativeScanSupportTest {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         when(jdbc.queryForList(HnswIterativeScanSupport.probeSql(), String.class))
                 .thenReturn(List.of())
-                .thenReturn(List.of("hnsw.iterative_scan", "hnsw.max_scan_tuples"));
+                .thenReturn(List.of("hnsw.iterative_scan", "hnsw.max_scan_tuples", "hnsw.ef_search"));
         var support = new HnswIterativeScanSupport(jdbc,
                 RagRetrievalProperties.HnswIterativeScan.RELAXED_ORDER);
 

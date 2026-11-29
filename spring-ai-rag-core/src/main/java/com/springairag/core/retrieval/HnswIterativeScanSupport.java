@@ -25,10 +25,12 @@ public class HnswIterativeScanSupport {
     private static final Logger log = LoggerFactory.getLogger(HnswIterativeScanSupport.class);
     private static final String PROBE_SQL =
             "SELECT name FROM pg_settings "
-                    + "WHERE name IN ('hnsw.iterative_scan', 'hnsw.max_scan_tuples')";
+                    + "WHERE name IN ('hnsw.iterative_scan', 'hnsw.max_scan_tuples', "
+                    + "'hnsw.ef_search')";
 
     private final JdbcTemplate jdbcTemplate;
     private final RagRetrievalProperties.HnswIterativeScan mode;
+    private final int efSearch;
     private final AtomicReference<Boolean> supported = new AtomicReference<>();
 
     /**
@@ -39,21 +41,31 @@ public class HnswIterativeScanSupport {
     public HnswIterativeScanSupport(
             @Autowired(required = false) JdbcTemplate jdbcTemplate,
             @Autowired(required = false) RagProperties properties) {
-        this(jdbcTemplate, properties == null
-                ? RagRetrievalProperties.HnswIterativeScan.RELAXED_ORDER
-                : properties.getRetrieval().getHnswIterativeScan());
+        this(jdbcTemplate,
+                properties == null
+                        ? RagRetrievalProperties.HnswIterativeScan.RELAXED_ORDER
+                        : properties.getRetrieval().getHnswIterativeScan(),
+                properties == null ? 100 : properties.getRetrieval().getHnswEfSearch());
     }
 
     /** Spring 无参兜底构造器：仅供无 JdbcTemplate/无 RagProperties 的空上下文使用。 */
     public HnswIterativeScanSupport() {
-        this(null, RagRetrievalProperties.HnswIterativeScan.OFF);
+        this(null, RagRetrievalProperties.HnswIterativeScan.OFF, 100);
     }
 
     /** 测试用构造器：可显式覆盖模式，避免依赖外部 application.yml。 */
     public HnswIterativeScanSupport(JdbcTemplate jdbcTemplate,
                                     RagRetrievalProperties.HnswIterativeScan mode) {
+        this(jdbcTemplate, mode, 100);
+    }
+
+    /** 测试用构造器：可显式覆盖模式与 HNSW 探索宽度。 */
+    public HnswIterativeScanSupport(JdbcTemplate jdbcTemplate,
+                                    RagRetrievalProperties.HnswIterativeScan mode,
+                                    int efSearch) {
         this.jdbcTemplate = jdbcTemplate;
         this.mode = mode == null ? RagRetrievalProperties.HnswIterativeScan.OFF : mode;
+        this.efSearch = efSearch;
     }
 
     /**
@@ -80,7 +92,8 @@ public class HnswIterativeScanSupport {
         try {
             List<String> names = jdbcTemplate.queryForList(PROBE_SQL, String.class);
             boolean available = names.contains("hnsw.iterative_scan")
-                    && names.contains("hnsw.max_scan_tuples");
+                    && names.contains("hnsw.max_scan_tuples")
+                    && names.contains("hnsw.ef_search");
             if (!available) {
                 log.warn("pgvector hnsw.iterative_scan 不可用（旧版 pgvector 或未加载扩展），"
                         + "向量检索降级为不设置 HNSW 迭代扫描 GUC；不影响查询可用性");
@@ -96,6 +109,11 @@ public class HnswIterativeScanSupport {
     /** 白名单枚举映射到 pgvector 接受的固定字面量。 */
     public String gucValue() {
         return mode.gucValue();
+    }
+
+    /** HNSW 探索宽度；来自受校验的整数配置，不含任何外部输入。 */
+    public int efSearch() {
+        return efSearch;
     }
 
     /** 供测试确认探测 SQL 形状。 */

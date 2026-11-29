@@ -11,7 +11,7 @@
 - 迁移水位：V1–V86；本轮新增 `V87`、`V88`，均为纯事务内 DDL
 - 禁止项：Flyway `CONCURRENTLY`、悲观锁/`SKIP LOCKED`/advisory lock、REST 契约字段变更、
   `.env*`/版本号/WebUI/CI 改动、硬编码特定外部业务产品名（Rule #18）
-- 当前状态：WP2 完成，WP3 待开始
+- 当前状态：WP3 完成，WP4 待开始
 
 ## 1. 工作包进度
 
@@ -19,7 +19,7 @@
 |---|---|---|---|
 | WP1 | 僵尸索引/列清理 + HNSW 归属统一 + 批量向量写入 | 完成 | 见下 |
 | WP2 | 墓碑/禁用文档派生索引同步清理 | 完成 | 见下 |
-| WP3 | 高选择性过滤自适应双路径 + `hnsw.ef_search` | 待开始 | 待补 |
+| WP3 | 高选择性过滤自适应双路径 + `hnsw.ef_search` | 完成 | 见下 |
 | WP4 | JSONB 复合 GIN + 全文检索与空结果探针优化 | 待开始 | 待补 |
 | WP5 | 压测门禁扩展与双语文档同步 | 待开始 | 待补 |
 
@@ -30,6 +30,7 @@
 | 2026-11-30 | 待创建 | 初始化进度账本 |
 | 2026-11-30 | 本 WP 完成后创建 | WP1：V87 清理迁移、JPA 索引注解同步、批量向量写入、基准测试改造 |
 | 2026-11-30 | 本 WP 完成后创建 | WP2：墓碑/禁用同步清理派生索引 + 单测 + 真实 PG 集成测 |
+| 2026-11-30 | 本 WP 完成后创建 | WP3：双路径分流、`hnsw.ef_search` 与属性/集成测 |
 
 ## 3. 验证记录
 
@@ -52,6 +53,16 @@
 - 新增 `DocumentMutationServiceTombstoneCleanupTest`：6/6 通过（墓碑清理、对账清理、本地禁用清理、禁用后恢复重建、重复禁用不重复清理、stale expected 仍 409 且不清理）。
 - 新增 `TombstoneDerivedIndexCleanupPostgresIntegrationTest`（真实 PG16 + Flyway v87）：1/1 通过。墓碑后 `rag_embeddings`/`rag_document_chunks` 归零、`rag_document_local_index_state=NOT_REQUESTED`、`source_revision` 推进而主行保留；新 revision 以 `EmbeddingPolicy.ASYNC` 复活后关键词分块自动重建。
 - 说明：关键词派生只在非 `SKIP` 策略下触发（`ensureLocalForNonSkipMutation` 的既有语义），故复活验证使用 `ASYNC`；`SKIP` 表示调用方明确不要派生。
+
+### WP3 实测
+
+
+- `RagRetrievalProperties` 新增 `hnswEfSearch`（默认 100，范围 [10,1000]）与 `prefilterExactScanMaxDocs`（默认 500，范围 [0,5000]，`0` 一键回退）。
+- `HnswIterativeScanSupport` 能力探测纳入 `hnsw.ef_search`，并在事务内 `SET LOCAL hnsw.ef_search = <受校验整数>`（与 `iterative_scan` / `max_scan_tuples` 一起）。
+- `HybridRetrieverService` 在带高选择性过滤时先执行 `LIMIT threshold+1` 的轻量预探：命中 ≤ 阈值走 `e.document_id = ANY(?) AND e.embedding_profile_id = <字面量>` 精确余弦排序路径（Recall@K=100%）；超过阈值回 `WITH candidates AS MATERIALIZED` + HNSW 迭代扫描。无过滤或阈值为 0 时不分流。
+- `mvn -pl spring-ai-rag-core -Dtest='HybridRetrieverPrefilterRoutingTest,HybridRetrieverHnswGucTest,HnswIterativeScanSupportTest,RagRetrievalPropertiesTest' test`：30/30 通过（小/大候选集分流、空候选集、阈值 0 回退、属性边界、GUC 三项含 ef_search）。
+- `mvn -pl spring-ai-rag-core -Dtest='PrefilterRoutingPostgresIntegrationTest' -Dprefilter-routing.it.enabled=true test`：1/1 通过。真实 PG16 + 4000 chunk 共享集合 + 目标子集 0.5%（20 篇）+ 20% 墓碑；精确路径 Top-10 含最近邻（Recall@10=1.0），大候选集查询正常返回 10 条。
+- 4000 行规模下 PG 成本估算常选精确排序而非 HNSW，属正常；ANN 索引可用性由 WP1 的 `TenantHnswRlsBenchmarkPostgresIntegrationTest`（强制计划）与 WP5 的 `verify-query-plans.py` 覆盖，不在本测试里伪造 ANN 命中。
 
 ## 4. 红绿证明
 
