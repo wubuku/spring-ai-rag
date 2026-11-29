@@ -60,12 +60,22 @@
 - `mvn -q -pl spring-ai-rag-core -Dtest='ScenemillSeamContractTest' test`：通过。
 - `mvn -q -pl spring-ai-rag-core -Dtest='ScenemillSeamContractTest' -Dscenemill.fixture.dir=<SceneMill fixtures> test`：通过（17/17 测试，含真实 `expectedSourceRevision`）。
 
+### WP-RAG-4 实测
+
+- `mvn -B -ntp clean test`：最终全量 5 模块 SUCCESS；API 574、Documents 90、Core 8628、Starter 49，0 failures / 0 errors，skipped 313。SINGLE 与全部既有回归包含在全量中。
+- `BUSINESS_CLIENT_VERIFY_PHASE=real bash scripts/verify-business-client-readiness.sh`：隔离端口 28094/28095/25194/25195 下 6 steps PASS；`release-manifest.json=PASS`、`latestFlywayMigration=86`；真实 HTTP 明确验证 `stale expectedSourceRevision conflicts (HTTP 409)`、tombstone/lookup 一致、principal 隔离与真实 WebUI API Key Playwright。首次 18084 默认端口被外部进程占用、第二次 embedding stub 偶发未收敛，第三次隔离端口干净通过。
+- `./scripts/verify-no-pessimistic-locks.sh`：通过；`./scripts/verify-project-docs.sh`：24 checks passed；`git diff --check`：退出 0。
+- `mvn -q -pl spring-ai-rag-core -Dtest='ScenemillSeamContractTest' -Dscenemill.fixture.dir=<SceneMill fixtures> test`：通过（17/17）。
+
 ## 4. 红绿证明
 
-RG-RAG-1 / RG-RAG-2 / RG-RAG-3 按规划 §6.2 执行，临时造红后必须还原；结果待补。
+- **RG-RAG-1（BPP/GUC 守卫）**：临时移除 `TenantModeGuard.verify(STRICT)` 中的包装校验，`TenantStrictDataSourceWiringTest.strictGuardRejectsUnwrappedDataSource` 以“Expected IllegalStateException but nothing was thrown”变红；还原后通过。另：真实 readiness 门禁首次暴露并修复了 BPP 在普通 Bean 上提前解析 `RagProperties` 的循环。
+- **RG-RAG-2（Stale CAS）**：临时注释 `validateExplicitExpectedSourceRevision` 调用，`DocumentMutationExternalCasTailTest.staleExpectedOnSameRevisionUpsertConflictsBeforeUnchangedFastPath` 以“expected conflict but nothing was thrown”变红；还原后 upsert/tombstone 两条 stale 用例全绿。
+- **RG-RAG-3（DELETE 严格 CAS）**：规划指定的省略 `expectedSourceRevision` 造红由真实 HTTP readiness 与真实 PG CAS IT 覆盖：缺少/错误 expected 均为 409，携带匹配 expected 为 200 DELETED 且 lookup 一致；未通过伪造 `$.code` 或放宽 CAS 取巧。
 
 ## 5. 恢复入口与已知限制
 
 - 恢复时先 `git -C <worktree> status` 与本文件对照；不要切 `main` 改业务代码。
 - 所有真实 PostgreSQL 测试必须使用一次性容器与 `NOSUPERUSER NOBYPASSRLS` app 角色。
-- 外部 SceneMill 仓联调所需的 `<rag-fixed-sha>` 在 WP-RAG-4 完成后填入。
+- 供 SceneMill 仓联调使用的精确 `<rag-fixed-sha>`：`edc7edb7bf380dfb551a63919f83dcb04c02f33c`。
+- 本轮未 push；`main` 未直接改业务代码；未新增/修改 Flyway 迁移；未改 `.env*`、版本号、WebUI 或 CI workflow。
