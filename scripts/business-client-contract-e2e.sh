@@ -898,13 +898,14 @@ seed_scenemill_delete_identity() {
     --arg key "$(jq -er '.query.collectionKey' "$request")" \
     --arg namespace "$(jq -er '.query.sourceNamespace' "$request")" \
     --arg externalId "$(jq -er '.query.externalId' "$request")" \
-    --arg seedRevision "$(jq -er '.previousSourceChangeId // .sourceChangeId' "$envelope")" \
+    --arg fixtureExpected "$(jq -r '.query.expectedSourceRevision // ""' "$request")" \
+    --arg envelopeRevision "$(jq -er '.previousSourceChangeId // .sourceChangeId' "$envelope")" \
     --slurpfile envelope "$envelope" '
       {
         collectionKey:$key,
         sourceNamespace:$namespace,
         externalId:$externalId,
-        sourceRevision:$seedRevision,
+        sourceRevision:(if $fixtureExpected != "" then $fixtureExpected else $envelopeRevision end),
         title:"Scenemill platform shared contract seed",
         retrievalText:"scenemill platform shared contract seed",
         source:"scenemill",

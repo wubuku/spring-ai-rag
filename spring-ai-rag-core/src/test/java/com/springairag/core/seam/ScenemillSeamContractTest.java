@@ -413,12 +413,17 @@ class ScenemillSeamContractTest {
         }
         if (id.equals("DELETE-01")) {
             JsonNode query = request.path("query");
+            String fixtureExpected = query.hasNonNull("expectedSourceRevision")
+                    ? query.path("expectedSourceRevision").asText()
+                    : null;
             when(jsonRecordService.sourceDelete(
                     eq(query.path("collectionKey").asText()),
                     eq(query.path("sourceNamespace").asText()),
                     eq(query.path("externalId").asText()),
                     eq(query.path("sourceRevision").asText()),
-                    org.mockito.ArgumentMatchers.<String>isNull()))
+                    fixtureExpected == null
+                            ? org.mockito.ArgumentMatchers.<String>isNull()
+                            : eq(fixtureExpected)))
                     .thenReturn(fixtureDeleteResponse(request, collectionKey));
         }
         if (id.equals("LOOKUP-01")) {
