@@ -25,6 +25,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
@@ -222,5 +223,12 @@ class EmbeddingJobWorkerScheduleTailTest {
         } finally {
             release.countDown();
         }
+    }
+
+    @Test
+    void shutdownRequeuesOnlyJobsOwnedByThisWorker() {
+        worker.shutdown();
+
+        verify(repository).requeueOwnedRunning(startsWith("embed-"));
     }
 }

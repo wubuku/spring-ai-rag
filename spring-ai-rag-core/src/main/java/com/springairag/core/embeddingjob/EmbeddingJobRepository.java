@@ -238,6 +238,45 @@ public class EmbeddingJobRepository {
                 workerId);
     }
 
+    /**
+     * 优雅停机时释放本 worker 持有的活动租约。
+     *
+     * <p>正常进程退出不应让 {@code RUNNING} 任务继续占用完整租约直到过期。
+     * 这里只处理本实例 owner 前缀下的行，并把本次被中断的 claim 从
+     * {@code attempt_count} 中归还；新实例随后可立即 claim。若旧执行线程没有
+     * 及时停止，owner/lease CAS 仍会阻止它提交结果。</p>
+     */
+    @Transactional
+    public int requeueOwnedRunning(String workerId) {
+        String ownerPrefix = workerId + "-";
+        List<UUID> requeued = jdbcTemplate.query("""
+                UPDATE rag_embedding_jobs
+                SET status = 'QUEUED',
+                    attempt_count = GREATEST(attempt_count - 1, 0),
+                    available_at = CURRENT_TIMESTAMP,
+                    lease_owner = NULL,
+                    lease_expires_at = NULL,
+                    last_error = NULL,
+                    finished_at = NULL,
+                    terminal_reason = NULL,
+                    progress = jsonb_set(
+                        COALESCE(progress, '{}'::jsonb),
+                        '{stage}',
+                        '"QUEUED"',
+                        true),
+                    started_at = NULL,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE status = 'RUNNING'
+                  AND cancel_requested_at IS NULL
+                  AND lease_owner LIKE ?
+                RETURNING id
+                """,
+                (rs, rowNum) -> rs.getObject("id", UUID.class),
+                ownerPrefix + "%");
+        requeued.forEach(this::refreshStateFromJob);
+        return requeued.size();
+    }
+
     public com.springairag.api.dto.CollectionEmbeddingReadinessResponse readiness(
             long collectionId,
             String collectionKey,

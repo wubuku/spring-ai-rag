@@ -238,6 +238,10 @@ Known boundaries:
   `EmbeddingJobsPostgresIntegrationTest#expiredLeaseCannotHeartbeatOrWriteAfterAnotherExecutionReclaimsJob`
   and related tests: a stale execution cannot commit, the reclaiming execution ends
   `SUCCEEDED`, and vector rows are not duplicated.
+- Graceful shutdown recovery is covered by
+  `EmbeddingJobsPostgresIntegrationTest#gracefulShutdownRequeuesOwnedLastAttemptForImmediateTakeover`:
+  the stopping worker's active job returns to `QUEUED`, its interrupted attempt is returned,
+  and a replacement can claim it without waiting for the 120-second lease to expire.
 
 The Maven Wrapper keeps the official `distributionUrl`; in restricted networks override
 it per run with `MVNW_REPOURL=https://maven.aliyun.com/repository/public ./mvnw ...`

@@ -180,15 +180,29 @@ public class EmbeddingJobWorker {
 
     @PreDestroy
     public void shutdown() {
-        shuttingDown.set(true);
+        if (!shuttingDown.compareAndSet(false, true)) {
+            return;
+        }
         workers.shutdown();
         try {
             if (!workers.awaitTermination(5, TimeUnit.SECONDS)) {
                 workers.shutdownNow();
+                workers.awaitTermination(1, TimeUnit.SECONDS);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             workers.shutdownNow();
+        }
+        try {
+            int requeued = repository.requeueOwnedRunning(workerId);
+            if (requeued > 0) {
+                log.info("Requeued {} embedding job(s) held by stopping worker {}",
+                        requeued, workerId);
+            }
+        } catch (RuntimeException e) {
+            // 租约仍会在过期后由恢复扫描回收；停机本身不应因清理失败而中断。
+            log.warn("Failed to requeue embedding jobs held by stopping worker {}",
+                    workerId, e);
         }
     }
 

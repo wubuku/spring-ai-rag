@@ -29,6 +29,9 @@
 `EmbeddingJobRepository.claim` 使用条件更新领取任务：只有一个副本能把状态从 `QUEUED`
 推进到 `RUNNING`。运行期间持有带过期时间的 lease，心跳失败或副本崩溃后，其他副本可在
 lease 过期后接管。旧 owner 的写入和心跳会被 owner token fencing 拒绝，不会覆盖新 owner 的进度。
+正常停机时，worker 先停止接受新任务，再把自己持有的活动 lease 归还到 `QUEUED`；新副本可
+立即接管，不必等待完整 lease 过期。被中断的一次 attempt 会归还，但旧执行线程仍受 owner/lease
+CAS fencing，不能晚到提交。
 
 ### 外部文档同步
 

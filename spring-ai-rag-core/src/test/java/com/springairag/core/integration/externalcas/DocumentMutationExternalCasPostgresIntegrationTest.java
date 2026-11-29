@@ -267,6 +267,12 @@ class DocumentMutationExternalCasPostgresIntegrationTest {
         // 墓碑恢复：新 revision + expected == tombstone revision。
         var restored = service.upsertExternal(request(externalId, "rev-3", "rev-2"));
         assertEquals("UPDATED", restored.action());
+        assertEquals(Boolean.TRUE, jdbc.queryForObject(
+                "SELECT enabled FROM rag_documents WHERE external_id = ?",
+                Boolean.class, externalId));
+        assertTrue(jdbc.queryForObject(
+                "SELECT source_deleted_at IS NULL FROM rag_documents WHERE external_id = ?",
+                Boolean.class, externalId));
     }
 
     private ExternalDocumentUpsertRequest request(

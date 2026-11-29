@@ -40,6 +40,7 @@
 | 2026-11-29 | `434607c7` | 将 feature 安全合入 RAG `main` |
 | 2026-11-29 | `356164bc` | 补两条 batch stale expected 针对性回归测试并同步远端 `main` |
 | 2026-11-29 | `4f64be28` | 收口主分支账本并 push 到 `origin/main` |
+| 2026-11-29 | 待创建 | 联调回归修复：优雅停机立即归还本 worker 的活动 embedding 租约 |
 
 ## 3. 验证记录
 
@@ -79,6 +80,14 @@
 - `./scripts/verify-no-pessimistic-locks.sh`：通过；`./scripts/verify-project-docs.sh`：24 checks passed；`git diff --check`：退出 0。
 - `mvn -q -pl spring-ai-rag-core -Dtest='ScenemillSeamContractTest' -Dscenemill.fixture.dir=<SceneMill fixtures> test`：通过（17/17）。
 - `JsonRecordServiceMidTest` 与 `ExternalDocumentServiceGuardsTest`：新增 batch stale expected 用例；JSON Record 项计入 `persistenceFailed`，普通外部文档项保留 `DOCUMENT_REVISION_CONFLICT` 与原始安全错误消息；两条测试通过。
+- 双仓真实 readiness 联调发现 `restart_recovery_acceptance` 在异步 job 刚进入 `RUNNING` 时重启，
+  旧进程的 120 秒租约仍在有效期内，导致新进程在约 30 秒等待窗口内无法接管。修复：
+  `EmbeddingJobWorker` 优雅停机后调用 `EmbeddingJobRepository.requeueOwnedRunning(workerId)`，
+  只把本 worker owner 前缀下的 `RUNNING` job 放回 `QUEUED`，归还被中断的 attempt，并清空
+  lease/started 状态；owner/lease CAS fencing 保持不变。
+- `EmbeddingJobWorkerScheduleTailTest`：8/8 通过（新增 shutdown 只归还本 worker owner 的断言）。
+- `EmbeddingJobsPostgresIntegrationTest#gracefulShutdownRequeuesOwnedLastAttemptForImmediateTakeover`：
+  真实 `pgvector/pgvector:pg16` + V1–V86，1/1 通过；新 worker 在 lease 未过期时立即 claim。
 
 ## 4. 红绿证明
 

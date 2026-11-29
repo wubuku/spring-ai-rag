@@ -413,6 +413,51 @@ class EmbeddingJobsPostgresIntegrationTest {
     }
 
     @Test
+    void gracefulShutdownRequeuesOwnedLastAttemptForImmediateTakeover() {
+        long collectionId = jdbcTemplate.queryForObject(
+                "INSERT INTO rag_collection "
+                        + "(collection_key, name, dimensions) "
+                        + "VALUES (?, 'jobs', 1024) RETURNING id",
+                Long.class, "jobs-" + UUID.randomUUID());
+        String hash = "33333333333333333333333333333333"
+                + "33333333333333333333333333333333";
+        long documentId = jdbcTemplate.queryForObject(
+                "INSERT INTO rag_documents "
+                        + "(collection_id, title, content, content_hash, "
+                        + "processing_status, version) "
+                        + "VALUES (?, 'job', 'content', ?, 'PENDING', 1) "
+                        + "RETURNING id",
+                Long.class, collectionId, hash);
+        long profileId = jdbcTemplate.queryForObject(
+                "INSERT INTO rag_embedding_profiles "
+                        + "(profile_key, provider, model_name, model_revision, "
+                        + "dimensions, distance_metric, normalization) "
+                        + "VALUES (?, 'test', 'model', 'v1', 1024, "
+                        + "'COSINE', 'NONE') RETURNING id",
+                Long.class, "jobs-" + UUID.randomUUID());
+        var created = repository.createOrCoalesce(
+                UUID.randomUUID(), documentId, profileId,
+                hash, 1L, false, 1);
+
+        String stoppingWorker = "shutdown-worker";
+        assertEquals(1, repository.claim(
+                stoppingWorker + "-" + UUID.randomUUID(), 1, 60).size());
+        assertEquals(EmbeddingJobStatus.RUNNING,
+                repository.find(created.job().id()).orElseThrow().status());
+
+        assertEquals(1, repository.requeueOwnedRunning(stoppingWorker));
+
+        var requeued = repository.find(created.job().id()).orElseThrow();
+        assertEquals(EmbeddingJobStatus.QUEUED, requeued.status());
+        assertEquals(0, requeued.attemptCount());
+        assertNull(requeued.leaseOwner());
+        assertNull(requeued.leaseExpiresAt());
+        assertNull(requeued.startedAt());
+        assertEquals(1, repository.claim(
+                "replacement-worker-" + UUID.randomUUID(), 1, 60).size());
+    }
+
+    @Test
     void expiredLeaseCannotHeartbeatOrWriteAfterAnotherExecutionReclaimsJob() {
         long collectionId = jdbcTemplate.queryForObject(
                 "INSERT INTO rag_collection "

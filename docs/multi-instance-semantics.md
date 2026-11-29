@@ -34,6 +34,10 @@ from `QUEUED` to `RUNNING`. The worker holds a lease with an expiry time, so ano
 can take over after the lease expires when the owner crashes or stops renewing. Writes and
 heartbeats from the old owner are rejected by owner-token fencing, so they cannot overwrite
 the new owner's progress.
+On graceful shutdown, the worker stops accepting new jobs and returns leases it still owns to
+`QUEUED`, so a replacement can take over immediately instead of waiting for the full lease to
+expire. The interrupted attempt is returned, while owner/lease CAS fencing still prevents the
+old execution from committing late.
 
 ### External Document Synchronization
 

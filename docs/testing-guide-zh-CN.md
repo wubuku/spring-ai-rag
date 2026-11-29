@@ -212,6 +212,10 @@ schema 比对前忽略注释、`SET`、owner/ACL 与 `\restrict` 行。
   `EmbeddingJobsPostgresIntegrationTest#expiredLeaseCannotHeartbeatOrWriteAfterAnotherExecutionReclaimsJob`
   等用例在真实 PostgreSQL 上覆盖：旧执行失去租约后不能提交，重新认领的执行最终
   `SUCCEEDED`，向量行不重复。
+- 正常停机恢复由
+  `EmbeddingJobsPostgresIntegrationTest#gracefulShutdownRequeuesOwnedLastAttemptForImmediateTakeover`
+  覆盖：本 worker 的活动 job 立即回到 `QUEUED`、attempt 归还、新 worker 无需等待 120 秒
+  lease 过期即可 claim。
 
 Maven Wrapper 的 `distributionUrl` 保持官方地址；境内网络可临时覆盖：
 `MVNW_REPOURL=https://maven.aliyun.com/repository/public ./mvnw ...`，不把区域镜像写死。
