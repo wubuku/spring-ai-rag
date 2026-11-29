@@ -5,12 +5,13 @@
 
 ## 0. 基线与环境
 
-- 分支：`feature/material-rag-full-contract-fix`
-- worktree：`/Users/yangjiefeng/Documents/wubuku/spring-ai-rag-material-rag-full-contract-fix`
-- 基线 commit：`fafaac235bd106395b2bcc535d31ee7e75753c6a`（当前 `main`，已含 3/3 规划）
-- 主工作区：`/Users/yangjiefeng/Documents/wubuku/spring-ai-rag`；本轮禁止在 `main` 改业务代码
+- 实施历史分支：`feature/material-rag-full-contract-fix`
+- 已吸收分支：`434607c7312ebb4b785c43edee1fe3b0efacea8e` 将实施 feature 合入 `main`
+- 最终本地与远端 `main`：`356164bc1121a86ee9d2b1d809b1c62c28578027`
+- 主工作区：`/Users/yangjiefeng/Documents/wubuku/spring-ai-rag`
+- 基线 commit：`fafaac235bd106395b2bcc535d31ee7e75753c6a`（3/3 规划基线）
 - 禁止项：Flyway 迁移、`.env*`、版本号、WebUI、CI workflow、悲观锁、伪造 `$.code`
-- 当前状态：WP-RAG-3 完成，WP-RAG-4 待开始
+- 当前状态：WP-RAG-1～WP-RAG-4 完成；实施分支已安全合入 `main`，隔离实施 worktree 已移除
 
 ## 1. 工作包进度
 
@@ -19,7 +20,7 @@
 | WP-RAG-1 | 完成 | BPP 时序 + STRICT app 角色 HTTP + 完整应用上下文启动 + SINGLE 全量回归在 WP-RAG-4 执行 | 见下 |
 | WP-RAG-2 | 完成 | stale expected / DELETE CAS 全矩阵（单测 + 真实 PG） | 见下 |
 | WP-RAG-3 | 完成 | Seam fixture + E2E 脚本 | 见下 |
-| WP-RAG-4 | 待开始 | 文档、全量门禁、红绿证明 | 待补 |
+| WP-RAG-4 | 完成 | 文档、全量门禁、红绿证明、main 吸收 | 见下 |
 
 ## 2. 本地 checkpoint
 
@@ -30,6 +31,14 @@
 | 2026-11-29 | 本 WP 完成后创建 | WP-RAG-2：显式 expected 前置校验、单测 + 真实 PG CAS 矩阵 |
 | 2026-11-29 | 本 WP 完成后创建 | WP-RAG-3：DELETE-01 matcher 精确透传、seed revision 对齐、回读一致性断言 |
 | 2026-11-29 | 本提交 | WP-RAG-1 补强：BPP 先筛选调度器，普通 Bean 不再触发 RagProperties 提前解析 |
+| 2026-11-29 | `476b19da` | WP-RAG-1：BPP 时序、STRICT DataSource 包装与 app 角色 HTTP 守卫 |
+| 2026-11-29 | `0eee0bac` | WP-RAG-2：显式 expectedSourceRevision 优先于幂等快路径 |
+| 2026-11-29 | `4f4cc133` | WP-RAG-3：DELETE-01 expected revision 透传与回读一致性 |
+| 2026-11-29 | `5cd0d37a` | 稳定 JSON CAS Wire 错误码，并在检索线程池传播租户上下文 |
+| 2026-11-29 | `edc7edb7` | SINGLE 模式只移除 `tenantMode` 投影差异，保留其余 AUTH 断言 |
+| 2026-11-29 | `a511119c` | WP-RAG-4：记录全量门禁、readiness、红绿证据与固定 SHA |
+| 2026-11-29 | `434607c7` | 将 feature 安全合入 RAG `main` |
+| 2026-11-29 | `356164bc` | 补两条 batch stale expected 针对性回归测试并同步远端 `main` |
 
 ## 3. 验证记录
 
@@ -62,10 +71,13 @@
 
 ### WP-RAG-4 实测
 
-- `mvn -B -ntp clean test`：最终全量 5 模块 SUCCESS；API 574、Documents 90、Core 8628、Starter 49，0 failures / 0 errors，skipped 313。SINGLE 与全部既有回归包含在全量中。
+- `mvn -B -ntp clean test`：实施 feature 全量 5 模块 SUCCESS；API 574、Documents 90、Core 8628、Starter 49，0 failures / 0 errors，skipped 313。SINGLE 与全部既有回归包含在全量中。
+- `mvn -B -ntp test`（`main@356164bc`）：全量 5 模块 SUCCESS；8647 + 49 条测试，0 failures / 0 errors，314 skipped。该次复验的完整日志为 `/tmp/rag-main-356164bc-full-test.log`（临时过程日志，不入库）。
 - `BUSINESS_CLIENT_VERIFY_PHASE=real bash scripts/verify-business-client-readiness.sh`：隔离端口 28094/28095/25194/25195 下 6 steps PASS；`release-manifest.json=PASS`、`latestFlywayMigration=86`；真实 HTTP 明确验证 `stale expectedSourceRevision conflicts (HTTP 409)`、tombstone/lookup 一致、principal 隔离与真实 WebUI API Key Playwright。首次 18084 默认端口被外部进程占用、第二次 embedding stub 偶发未收敛，第三次隔离端口干净通过。
+- readiness 证据原位于隔离实施 worktree 的 `.verification/business-client-readiness/20261129-181257-19933/`；该 worktree 在确认修改已由 `main` 吸收后移除，证据目录未随合并保留。此处只记录实际运行事实，不把临时目录冒充现存证据。
 - `./scripts/verify-no-pessimistic-locks.sh`：通过；`./scripts/verify-project-docs.sh`：24 checks passed；`git diff --check`：退出 0。
 - `mvn -q -pl spring-ai-rag-core -Dtest='ScenemillSeamContractTest' -Dscenemill.fixture.dir=<SceneMill fixtures> test`：通过（17/17）。
+- `JsonRecordServiceMidTest` 与 `ExternalDocumentServiceGuardsTest`：新增 batch stale expected 用例；JSON Record 项计入 `persistenceFailed`，普通外部文档项保留 `DOCUMENT_REVISION_CONFLICT` 与原始安全错误消息；两条测试通过。
 
 ## 4. 红绿证明
 
@@ -77,5 +89,5 @@
 
 - 恢复时先 `git -C <worktree> status` 与本文件对照；不要切 `main` 改业务代码。
 - 所有真实 PostgreSQL 测试必须使用一次性容器与 `NOSUPERUSER NOBYPASSRLS` app 角色。
-- 供 SceneMill 仓联调使用的精确 `<rag-fixed-sha>`：`edc7edb7bf380dfb551a63919f83dcb04c02f33c`。
-- 本轮未 push；`main` 未直接改业务代码；未新增/修改 Flyway 迁移；未改 `.env*`、版本号、WebUI 或 CI workflow。
+- 供 SceneMill 仓联调使用的修复提交：`edc7edb7bf380dfb551a63919f83dcb04c02f33c`；其后的 `a511119c` 只改账本，`434607c7` 为合并，`356164bc` 只补批量测试。当前对端 `main` 为 `356164bc1121a86ee9d2b1d809b1c62c28578027`。
+- 本轮未新增/修改 Flyway 迁移；未改 `.env*`、版本号、WebUI 或 CI workflow。`main@356164bc` 已与 `origin/main` 同步（0/0）。
