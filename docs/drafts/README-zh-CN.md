@@ -91,6 +91,8 @@
   用于收口 STRICT app 角色 DataSource/GUC 装配、stale expected CAS 与 DELETE 严格 CAS。
   星幕夹具只验证外部客户端输入契约，不构成 RAG 服务端 API 依赖；默认 `GENERIC` 门禁不得回归。
 
+- [面向 N:1 共享集合与 JSONB 过滤外部客户的索引与检索加固规划](EXTERNAL_CLIENT_INDEXING_AND_RETRIEVAL_PLAN.md)：代码级审计与分阶段改进规划（3/3 检查冻结，WP1–WP5），覆盖 `rag_embeddings` 僵尸全文 GIN 索引/双 HNSW 清理与批量写入、墓碑/禁用文档派生索引同步清理、N:1 高选择性 JSONB 过滤自适应双路径检索分流（小候选集精确排序 vs HNSW 迭代扫描 + `hnsw.ef_search`）、`btree_gin` 复合 JSONB 索引、`pg_trgm` 索引失效修复、`pg_jieba` 重复分词消除与空结果探针优化；仅中文。
+
 前三批文档处理恢复、引用/流式安全、分块正确性与诊断、默认启用与自动升级、故障后无人值守恢复，以及补充真实 LLM 验收已归档至
 [历史规划归档](archive/README-zh-CN.md)。
 

@@ -110,6 +110,13 @@ Active plans are listed here and in `docs/index*`.
 - [Scenemill full real-HTTP contract remediation progress](SCENEMILL_FULL_CONTRACT_REMEDIATION_PROGRESS_2026-11-29.md)
   (Chinese only): the single progress ledger on `feature/material-rag-full-contract-fix`
   covering BPP/GUC wiring, strict DELETE CAS and stale-expected remediation.
+- [External-client N:1 shared-collection and JSONB indexing/retrieval hardening plan](EXTERNAL_CLIENT_INDEXING_AND_RETRIEVAL_PLAN.md)
+  (Chinese only): code-backed audit and phased implementation plan (3/3 reviewed, WP1–WP5)
+  covering cleanup of zombie fulltext GIN indexes and duplicate HNSW on `rag_embeddings`,
+  batch vector inserts, synchronous derived-index cleanup on tombstone/disable, adaptive
+  prefilter-exact vs. HNSW iterative-scan routing with `hnsw.ef_search`, composite `btree_gin`
+  JSONB indexing, `pg_trgm` index-predicate fix, `pg_jieba` duplicate-tokenization removal,
+  and empty-result probe hardening.
 The processing/recovery, citation/streaming, chunking-correctness, and default-feature/automatic-upgrade/recovery batches,
 including supplemental real-LLM acceptance, are in the
 [historical archive](archive/README.md).
