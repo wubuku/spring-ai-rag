@@ -11,14 +11,14 @@
 - 迁移水位：V1–V86；本轮新增 `V87`、`V88`，均为纯事务内 DDL
 - 禁止项：Flyway `CONCURRENTLY`、悲观锁/`SKIP LOCKED`/advisory lock、REST 契约字段变更、
   `.env*`/版本号/WebUI/CI 改动、硬编码特定外部业务产品名（Rule #18）
-- 当前状态：WP1 完成，WP2 待开始
+- 当前状态：WP2 完成，WP3 待开始
 
 ## 1. 工作包进度
 
 | WP | 主题 | 状态 | 关键实测 |
 |---|---|---|---|
 | WP1 | 僵尸索引/列清理 + HNSW 归属统一 + 批量向量写入 | 完成 | 见下 |
-| WP2 | 墓碑/禁用文档派生索引同步清理 | 待开始 | 待补 |
+| WP2 | 墓碑/禁用文档派生索引同步清理 | 完成 | 见下 |
 | WP3 | 高选择性过滤自适应双路径 + `hnsw.ef_search` | 待开始 | 待补 |
 | WP4 | JSONB 复合 GIN + 全文检索与空结果探针优化 | 待开始 | 待补 |
 | WP5 | 压测门禁扩展与双语文档同步 | 待开始 | 待补 |
@@ -29,6 +29,7 @@
 |---|---|---|
 | 2026-11-30 | 待创建 | 初始化进度账本 |
 | 2026-11-30 | 本 WP 完成后创建 | WP1：V87 清理迁移、JPA 索引注解同步、批量向量写入、基准测试改造 |
+| 2026-11-30 | 本 WP 完成后创建 | WP2：墓碑/禁用同步清理派生索引 + 单测 + 真实 PG 集成测 |
 
 ## 3. 验证记录
 
@@ -43,6 +44,14 @@
 - `mvn -pl spring-ai-rag-core -Dtest='EmbeddingPersistenceServiceTest,EmbeddingPersistenceServiceReplaceTailTest' test`：26/26 通过（批量绑参逐行断言 + CAS 冲突整批回滚断言）。
 - `mvn -pl spring-ai-rag-core -Dtest='TenantHnswRlsBenchmarkPostgresIntegrationTest' -Dtenant-hnsw-bench.it.enabled=true test`：1/1 通过。真实 PG16 + Flyway **87 个迁移全部成功（v87）**；改用 `EmbeddingProfileIndexManager.ensureIndex(...)` 建按 Profile 部分 HNSW，基准 SQL 带字面量 `embedding_profile_id = 9001`；实测 `anyAnnIndexOnRagEmbeddings=1`、`annIndexUsable=true`、`pureAnnUsesHnsw=true`、`rlsQueryMs=80 / noRlsQueryMs=51`、RLS 开销比 **1.569**（门槛 ≤3，通过）；部分 HNSW 定义断言含字面量谓词。
 - 小数据集（2000 行）下默认计划选精确排序 + top-N heapsort 而非 HNSW，属成本估算的正常结果；基准以「禁用 seqscan + 禁用 sort 后必须走 ANN」与「索引定义含字面量谓词」两项断言证明索引真实可用，不伪造 ANN 命中。
+
+### WP2 实测
+
+- 生产改动：`DocumentMutationService.purgeDerivedIndexes(document)` 新增于 `tombstoneExternal()` / `reconcileMissingExternal()` / `disableLocal()` 的既有事务内 —— `embeddingRepository.deleteByDocumentId(...)` + 复用既有 `keywordIndexPersistenceService.markNotRequested(document)`（已带 `requireEnabled=false` 的 generation CAS 栅栏，会删 `rag_document_chunks` 并置 `NOT_REQUESTED`），未新增平行方法。
+- `rag_documents` 主行、`rag_document_versions` 快照、外部 CAS 与幂等语义不变；复活路径由既有 `hasFreshEmbedding()` / `ensureLocalForNonSkipMutation()` 自动重建。
+- 新增 `DocumentMutationServiceTombstoneCleanupTest`：6/6 通过（墓碑清理、对账清理、本地禁用清理、禁用后恢复重建、重复禁用不重复清理、stale expected 仍 409 且不清理）。
+- 新增 `TombstoneDerivedIndexCleanupPostgresIntegrationTest`（真实 PG16 + Flyway v87）：1/1 通过。墓碑后 `rag_embeddings`/`rag_document_chunks` 归零、`rag_document_local_index_state=NOT_REQUESTED`、`source_revision` 推进而主行保留；新 revision 以 `EmbeddingPolicy.ASYNC` 复活后关键词分块自动重建。
+- 说明：关键词派生只在非 `SKIP` 策略下触发（`ensureLocalForNonSkipMutation` 的既有语义），故复活验证使用 `ASYNC`；`SKIP` 表示调用方明确不要派生。
 
 ## 4. 红绿证明
 
