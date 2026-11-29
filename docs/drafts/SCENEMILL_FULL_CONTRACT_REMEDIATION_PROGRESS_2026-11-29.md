@@ -16,7 +16,7 @@
 
 | WP | 状态 | 关键验证 | 证据 |
 |---|---|---|---|
-| WP-RAG-1 | 完成 | BPP 时序 + STRICT app 角色 HTTP + SINGLE 全量回归在 WP-RAG-4 执行 | 见下 |
+| WP-RAG-1 | 完成 | BPP 时序 + STRICT app 角色 HTTP + 完整应用上下文启动 + SINGLE 全量回归在 WP-RAG-4 执行 | 见下 |
 | WP-RAG-2 | 完成 | stale expected / DELETE CAS 全矩阵（单测 + 真实 PG） | 见下 |
 | WP-RAG-3 | 完成 | Seam fixture + E2E 脚本 | 见下 |
 | WP-RAG-4 | 待开始 | 文档、全量门禁、红绿证明 | 待补 |
@@ -29,6 +29,7 @@
 | 2026-11-29 | 本 WP 完成后创建 | WP-RAG-1：BPP 静态化/惰性化、PriorityOrdered、STRICT 包装守卫与真实 app 角色 IT |
 | 2026-11-29 | 本 WP 完成后创建 | WP-RAG-2：显式 expected 前置校验、单测 + 真实 PG CAS 矩阵 |
 | 2026-11-29 | 本 WP 完成后创建 | WP-RAG-3：DELETE-01 matcher 精确透传、seed revision 对齐、回读一致性断言 |
+| 2026-11-29 | 本提交 | WP-RAG-1 补强：BPP 先筛选调度器，普通 Bean 不再触发 RagProperties 提前解析 |
 
 ## 3. 验证记录
 
@@ -39,6 +40,9 @@
 - `mvn -q -pl spring-ai-rag-core -DskipTests compile`：通过。
 - `mvn -q -pl spring-ai-rag-core -Dtest='AsyncConfigTest,TenantStrictDataSourceWiringTest,TenantModeGuardTest,TenantConfigurationWiringTest' test`：通过。覆盖 static infrastructure BPP、ObjectProvider 惰性解析、HIGHEST_PRECEDENCE、未包装 DataSource 拒绝启动、旧构造器兼容。
 - `mvn -q -pl spring-ai-rag-core -Dtest='TenantStrictAppRoleHttpIntegrationTest' -Dstrict-app-role.it.enabled=true test`：1/1 通过。真实 Testcontainers `pgvector/pgvector:pg16` + Flyway V1–V86 + `rag_app NOSUPERUSER NOBYPASSRLS`；启动日志无 `dataSource ... not eligible for getting processed by all BeanPostProcessors`；`jdbc.getDataSource()` 为 `TenantGucDataSource`；`/auth/me=200` 且 3 个 `allowedCollectionKeys` 精确匹配；无 GUC 直查 `rag_collection` 为 0 行，绑定后为 3 行。
+- 全量真实 HTTP 门禁首次启动暴露 `messageSourceConfig ↔ RagProperties ↔ BoundConfigurationProperties` 循环：BPP 在类型判断前无条件解析 `RagProperties`。已改为先筛选 `ThreadPoolTaskScheduler` / `SimpleAsyncTaskScheduler`，普通 Bean 直接返回；新增 `verifyNoInteractions` 单元测试。
+- `mvn -q -pl spring-ai-rag-core -Dtest='TenantStrictDataSourceWiringTest,AsyncConfigTest' test`：通过（BPP 非调度器零解析、调度器装饰、STRICT DataSource 包装守卫）。
+- `mvn -q -pl spring-ai-rag-core -Dtest='OpenApiContractTest' test`：42/42 通过；完整 `SpringAiRagApplication` 上下文成功启动，覆盖此前仅最小切片无法发现的属性绑定循环。
 - SINGLE 零回归纳入 WP-RAG-4 的全量 `mvn -B -ntp test`。
 
 ### WP-RAG-2 实测
