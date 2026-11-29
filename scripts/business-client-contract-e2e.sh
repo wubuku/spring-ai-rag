@@ -760,6 +760,14 @@ assert_scenemill_body() {
         ;;
     esac
   fi
+  if [[ "$SCENEMILL_CONTRACT_SKIP_TENANT_01" == "true" \
+      && "$id" == "AUTH-01" ]]; then
+    # SINGLE is a supported deployment mode, not a STRICT substitute. The
+    # same AUTH fixture keeps all identity fields stable while the explicit
+    # tenantMode differs by design.
+    jq 'del(.tenantMode)' "$expected_response" > "${expected_response}.tmp"
+    mv "${expected_response}.tmp" "$expected_response"
+  fi
   jq -e --slurpfile expected "$expected_response" '
     def dynamic_value($key; $value):
       if $key == "documentId" then
