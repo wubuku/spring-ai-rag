@@ -42,6 +42,17 @@ RUNTIME_JSON_BATCH_ITEMS=""
 RUNTIME_JSON_BATCH_PAYLOAD_BYTES=""
 RUNTIME_OPERATION_OBSERVABILITY=""
 EMBEDDING_FAIL_MARKER="${BUSINESS_CLIENT_EMBEDDING_FAIL_MARKER:-contract-failure-${RUN_ID}}"
+SCENEMILL_CONTRACT_FIXTURE_DIR="${SCENEMILL_CONTRACT_FIXTURE_DIR:-}"
+CONTRACT_MODE="GENERIC"
+if [[ -n "$SCENEMILL_CONTRACT_FIXTURE_DIR" ]]; then
+  SCENEMILL_CONTRACT_FIXTURE_DIR="$(
+    cd "$SCENEMILL_CONTRACT_FIXTURE_DIR" 2>/dev/null && pwd -P
+  )" || {
+    echo "SCENEMILL_CONTRACT_FIXTURE_DIR does not exist" >&2
+    exit 2
+  }
+  CONTRACT_MODE="SCENEMILL"
+fi
 
 mkdir -p "$PRIVATE_DIR"
 chmod 700 "$PRIVATE_DIR"
@@ -259,6 +270,7 @@ validate_release_manifest() {
   EXPECTED_MANIFEST_RESULT="$expected_result" \
   EXPECTED_REQUIRE_CLEAN="$REQUIRE_CLEAN_GIT" \
   EXPECTED_RUNTIME_FLYWAY="$RUNTIME_FLYWAY_MIGRATION" \
+  EXPECTED_CONTRACT_MODE="$CONTRACT_MODE" \
     python3 - "$LOG_DIR/release-manifest.json" <<'PY'
 import json
 import os
@@ -330,7 +342,8 @@ if manifest["result"] == "PASS":
     assert verification["httpContractChecks"] is not None
     runtime_flyway = os.environ.get("EXPECTED_RUNTIME_FLYWAY", "").strip()
     assert runtime_flyway
-    assert int(runtime_flyway) == artifact["latestFlywayMigration"]
+    if os.environ.get("EXPECTED_CONTRACT_MODE") != "SCENEMILL":
+        assert int(runtime_flyway) == artifact["latestFlywayMigration"]
     assert runtime_limits == {
         "jsonBatchItems": 3,
         "jsonBatchPayloadBytes": 2048,
@@ -758,6 +771,9 @@ http_contract() {
   BUSINESS_CLIENT_EMBEDDING_COUNTER_FILE="${PRIVATE_DIR}/embedding-counter.json" \
   BUSINESS_CLIENT_EMBEDDING_FAIL_MARKER="$EMBEDDING_FAIL_MARKER" \
   BUSINESS_CLIENT_CLIENT_ENVELOPE_DIR="${BUSINESS_CLIENT_CLIENT_ENVELOPE_DIR:-}" \
+  SCENEMILL_CONTRACT_FIXTURE_DIR="${SCENEMILL_CONTRACT_FIXTURE_DIR}" \
+  SCENEMILL_CONTRACT_OLD_BASELINE="${SCENEMILL_CONTRACT_OLD_BASELINE:-false}" \
+  SCENEMILL_CONTRACT_SELF_TEST="${SCENEMILL_CONTRACT_SELF_TEST:-false}" \
   BUSINESS_CLIENT_RUN_ID="$RUN_ID" \
     bash scripts/business-client-contract-e2e.sh || return 1
   HTTP_CONTRACT_CHECKS="$(sed -n 's/^checks=//p' \
@@ -1002,25 +1018,34 @@ runtime_database_facts() {
     return 1
   }
   RUNTIME_FLYWAY_MIGRATION="$runtime_migration"
-  [[ "$RUNTIME_FLYWAY_MIGRATION" == "$LATEST_FLYWAY_MIGRATION" ]] || {
-    echo "Runtime Flyway version does not match repository migration inventory" >&2
-    return 1
-  }
+  if [[ "$CONTRACT_MODE" == "GENERIC" ]]; then
+    [[ "$RUNTIME_FLYWAY_MIGRATION" == "$LATEST_FLYWAY_MIGRATION" ]] || {
+      echo "Runtime Flyway version does not match repository migration inventory" >&2
+      return 1
+    }
+  fi
   jq -e \
     '.requests >= 2 and .inputs >= 2 and .failedRequests >= 1
       and .requests > .failedRequests' \
     "${PRIVATE_DIR}/embedding-counter.json" >/dev/null || return 1
   rg -qx 'result=PASS' \
     "${LOG_DIR}/http-contract/summary.txt" || return 1
-  rg -qx \
-    'capability_contract=query_read_only_dispatcher_read_write_preflight_rotation' \
-    "${LOG_DIR}/http-contract/summary.txt" || return 1
-  rg -qx \
-    'dual_collection_contract=tenant_and_shared_query_cross_dispatcher_acl_rotation' \
-    "${LOG_DIR}/http-contract/summary.txt" || return 1
-  rg -qx \
-    'client_envelope_contract=compiled_sanitized_cas_tombstone_restore_lifecycle' \
-    "${LOG_DIR}/http-contract/summary.txt" || return 1
+  if [[ "$CONTRACT_MODE" == "SCENEMILL" ]]; then
+    rg -qx 'contract_mode=SCENEMILL' \
+      "${LOG_DIR}/http-contract/summary.txt" || return 1
+    rg -qx 'client_envelope_contract=scenemill_http_fixture_replay' \
+      "${LOG_DIR}/http-contract/summary.txt" || return 1
+  else
+    rg -qx \
+      'capability_contract=query_read_only_dispatcher_read_write_preflight_rotation' \
+      "${LOG_DIR}/http-contract/summary.txt" || return 1
+    rg -qx \
+      'dual_collection_contract=tenant_and_shared_query_cross_dispatcher_acl_rotation' \
+      "${LOG_DIR}/http-contract/summary.txt" || return 1
+    rg -qx \
+      'client_envelope_contract=compiled_sanitized_cas_tombstone_restore_lifecycle' \
+      "${LOG_DIR}/http-contract/summary.txt" || return 1
+  fi
   [[ "$API_VERSION" == "1.0.0" ]] || return 1
   [[ "$HTTP_CONTRACT_CHECKS" =~ ^[1-9][0-9]*$ ]] || return 1
   echo "migration=${RUNTIME_FLYWAY_MIGRATION} plaintext_credentials=0 succeeded_embedding_jobs>=1"

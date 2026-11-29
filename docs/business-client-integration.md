@@ -583,6 +583,22 @@ This is test-client input, not a dependency from RAG to the external project or
 an assertion that RAG adopts the example envelope protocol or owns compilation
 of the external outbox.
 
+### Business-client HTTP contract fixtures
+
+`SCENEMILL_CONTRACT_FIXTURE_DIR=<fixture-dir>` enables the Scenemill-specific
+`SCENEMILL` mode. It reads the client generator's checked-in `requests/*.json`
+directly and validates the three-way identity, revision, `payloadContains`, and
+response. It does not reuse the generic `assert_projection_is_sanitized()`;
+instead it explicitly permits the `sourceFingerprint` and
+`documentFingerprint` metadata emitted by the Scenemill production compiler
+while rejecting credentials, URLs, `privateAttachment`, `mediaRef`,
+`managedStorageObjectId`, `signedUrl`, and `publicUrl`.
+
+These external fixtures only validate the client input contract and do not
+constitute a RAG server API dependency. Without
+`SCENEMILL_CONTRACT_FIXTURE_DIR`, the default `GENERIC` mode and the existing
+readiness semantics are unchanged.
+
 Defaults use isolated ports `18084`, `18085`, `15184`, and `15185` with a
 disposable `pgvector/pgvector:pg16`. Evidence is written under
 `.verification/business-client-readiness/<run-id>/`; exit traps delete private
