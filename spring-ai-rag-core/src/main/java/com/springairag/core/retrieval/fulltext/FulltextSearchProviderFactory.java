@@ -45,6 +45,7 @@ public class FulltextSearchProviderFactory {
     private volatile FulltextSearchProvider jiebaProvider;
     private volatile FulltextSearchProvider englishProvider;
     private volatile FulltextSearchProvider trgmProvider;
+    private org.springframework.transaction.PlatformTransactionManager transactionManager;
     
     @Autowired
     public FulltextSearchProviderFactory(JdbcTemplate jdbcTemplate, RagProperties ragProperties) {
@@ -52,6 +53,19 @@ public class FulltextSearchProviderFactory {
                 new SearchCapabilities(jdbcTemplate), ragProperties);
         log.info("FulltextSearchProviderFactory initialized: strategy={}, capabilities={}",
                 configuredStrategy, capabilities);
+    }
+
+    /** 生产装配：可选事务管理器，用于 pg_trgm 只读事务内的 GUC 设置。 */
+    @Autowired(required = false)
+    public void setTransactionManager(
+            org.springframework.transaction.PlatformTransactionManager transactionManager) {
+        this.transactionManager = transactionManager;
+        if (trgmProvider instanceof PgTrgmFulltextProvider pgTrgm) {
+            var template = new org.springframework.transaction.support
+                    .TransactionTemplate(transactionManager);
+            template.setReadOnly(true);
+            pgTrgm.setReadOnlyTransaction(template);
+        }
     }
     
     /**
@@ -94,8 +108,15 @@ public class FulltextSearchProviderFactory {
                 jdbcTemplate, ragProperties);
         this.englishProvider = new PgEnglishFtsProvider(
                 jdbcTemplate, ragProperties);
-        this.trgmProvider = new PgTrgmFulltextProvider(
+        PgTrgmFulltextProvider trgm = new PgTrgmFulltextProvider(
                 jdbcTemplate, ragProperties);
+        if (transactionManager != null) {
+            var template = new org.springframework.transaction.support
+                    .TransactionTemplate(transactionManager);
+            template.setReadOnly(true);
+            trgm.setReadOnlyTransaction(template);
+        }
+        this.trgmProvider = trgm;
         
         log.info("Fulltext search factory initialized with strategy={}, capabilities: {}", 
                 configuredStrategy, capabilities);

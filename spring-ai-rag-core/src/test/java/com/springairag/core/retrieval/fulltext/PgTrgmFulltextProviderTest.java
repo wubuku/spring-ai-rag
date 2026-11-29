@@ -386,18 +386,17 @@ class PgTrgmFulltextProviderTest {
                 sqlCaptor.capture(), argsCaptor.capture());
 
         String sql = sqlCaptor.getValue();
-        assertTrue(sql.contains(
-                "POSITION(LOWER(?) IN LOWER(COALESCE(e.chunk_text, ''))) > 0"));
-        assertTrue(sql.contains(
-                "POSITION(LOWER(?) IN LOWER(COALESCE(d.title, ''))) > 0"));
+        // 改写后可命中 gin_trgm_ops 的 % / ILIKE 谓词（D6），
+        // 不再使用 POSITION() / 裸 similarity() 触发全表扫描。
+        assertTrue(sql.contains("e.chunk_text % ?"));
+        assertTrue(sql.contains("e.chunk_text ILIKE ?"));
+        assertTrue(sql.contains("d.title ILIKE ?"));
         assertTrue(sql.contains("similarity(e.chunk_text, ?) >= ?"));
-        assertEquals("蓝色手机", argsCaptor.getValue()[0]);
-        assertEquals("蓝色手机", argsCaptor.getValue()[1]);
-        assertEquals("蓝色手机", argsCaptor.getValue()[2]);
-        assertEquals("蓝色手机", argsCaptor.getValue()[3]);
-        assertEquals("蓝色手机", argsCaptor.getValue()[4]);
-        assertEquals("蓝色手机", argsCaptor.getValue()[5]);
-        assertEquals(0.1, argsCaptor.getValue()[6]);
-        assertEquals(5, argsCaptor.getValue()[7]);
+        // ILIKE / % 谓词必须带通配符参数；similarity() 与阈值保持原值。
+        List<Object> actualArgs = Arrays.asList(argsCaptor.getValue());
+        assertTrue(actualArgs.contains("%蓝色手机%"), "缺少 ILIKE / % 通配符参数: " + actualArgs);
+        assertTrue(actualArgs.contains("蓝色手机"), "缺少原样查询词参数: " + actualArgs);
+        assertTrue(actualArgs.contains(0.1), "缺少相似度阈值: " + actualArgs);
+        assertEquals(5, actualArgs.get(actualArgs.size() - 1));
     }
 }

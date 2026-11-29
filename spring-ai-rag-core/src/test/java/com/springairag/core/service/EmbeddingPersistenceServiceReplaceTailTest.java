@@ -14,6 +14,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
@@ -113,7 +114,7 @@ class EmbeddingPersistenceServiceReplaceTailTest {
     }
 
     @Test
-    void replacePersistsChunksAndState() {
+    void replacePersistsChunksAndState() throws Exception {
         stubSnapshot(3L, "hash-a", true);
         when(jdbcTemplate.update(
                 anyString(), any(Object[].class)))
@@ -131,9 +132,20 @@ class EmbeddingPersistenceServiceReplaceTailTest {
                 List.of(chunk), List.of(result),
                 EmbeddingCommitGuard.allowAll());
 
-        org.mockito.Mockito.verify(jdbcTemplate).update(
-                contains("INSERT INTO rag_embeddings"),
-                eq(41L), eq("text"), eq(0), anyString(),
-                eq(2L), eq(0), eq(4));
+        // 批量写入：一次 batchUpdate + 逐行绑参。
+        var captor = org.mockito.ArgumentCaptor.forClass(
+                org.springframework.jdbc.core.BatchPreparedStatementSetter.class);
+        org.mockito.Mockito.verify(jdbcTemplate).batchUpdate(
+                contains("INSERT INTO rag_embeddings"), captor.capture());
+        var setter = captor.getValue();
+        assertEquals(1, setter.getBatchSize());
+        var statement = mock(java.sql.PreparedStatement.class);
+        setter.setValues(statement, 0);
+        org.mockito.Mockito.verify(statement).setLong(1, 41L);
+        org.mockito.Mockito.verify(statement).setString(2, "text");
+        org.mockito.Mockito.verify(statement).setInt(3, 0);
+        org.mockito.Mockito.verify(statement).setLong(5, 2L);
+        org.mockito.Mockito.verify(statement).setInt(6, 0);
+        org.mockito.Mockito.verify(statement).setInt(7, 4);
     }
 }

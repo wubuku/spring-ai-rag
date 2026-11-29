@@ -46,6 +46,8 @@ class HybridRetrieverMultiProfileTest {
     @BeforeEach
     void setUp() {
         RagProperties properties = new RagProperties();
+        // 本类断言按 Profile 选列与融合，关闭预过滤分流以稳定命中 HNSW 路径。
+        properties.getRetrieval().setPrefilterExactScanMaxDocs(0);
         properties.getRetrieval().setFulltextEnabled(false);
         service = new HybridRetrieverService(
                 defaultModel, profileProvider, jdbcTemplate, properties, null, Runnable::run);

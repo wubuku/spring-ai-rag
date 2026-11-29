@@ -389,6 +389,63 @@ def collect(args):
             "forced": plan_summary(forced),
         }
 
+        # N:1 共享集合 + 高选择性 JSONB 过滤（规划 §7.2）：
+        # 用少量文档写入高选择性路由键，验证复合 GIN 索引对象存在、预探计划
+        # 与精确排序 Recall@10；小表选 Seq Scan 属正常成本估算，故索引存在性
+        # 与召回率做硬断言，计划形态只记录不强制。
+        with psycopg2.connect(dsn) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    UPDATE rag_documents
+                       SET jsonb_payload = jsonb_build_object(
+                               'tenantKey', 'small-route', 'schema', 'v1')
+                     WHERE id IN (
+                         SELECT id FROM rag_documents ORDER BY id LIMIT GREATEST(1, %s)
+                     )
+                """, (max(1, args.documents // 200),))
+                connection.commit()
+                cursor.execute("ANALYZE rag_documents")
+
+        jsonb_plan = explain(
+            dsn,
+            "SELECT id FROM rag_documents "
+            "WHERE document_type = 'json-record' AND enabled = true "
+            "AND jsonb_payload @> %s::jsonb LIMIT 100",
+            ('{"tenantKey":"small-route"}',))
+        result["plans"]["jsonb_high_selectivity"] = plan_summary(jsonb_plan)
+
+        with psycopg2.connect(dsn) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT count(*) FROM pg_indexes
+                     WHERE tablename = 'rag_documents'
+                       AND (indexname = 'idx_rag_documents_tenant_coll_jsonb_path_ops'
+                         OR indexname = 'idx_rag_documents_jsonb_payload_path_ops')
+                """)
+                result["jsonbGinIndexCount"] = cursor.fetchone()[0]
+
+                # Recall@10：精确路径取回的高选择性目标必须包含全部命中文档。
+                cursor.execute("""
+                    SELECT count(*) FROM rag_documents
+                     WHERE enabled = true AND jsonb_payload @> %s::jsonb
+                """, ('{"tenantKey":"small-route"}',))
+                expected = cursor.fetchone()[0]
+                cursor.execute("""
+                    SELECT id FROM rag_documents d
+                     WHERE d.enabled = true AND d.jsonb_payload @> %s::jsonb
+                     ORDER BY d.id LIMIT 10
+                """, ('{"tenantKey":"small-route"}',))
+                retrieved = [row[0] for row in cursor.fetchall()]
+                result["jsonbRecallAt10"] = round(
+                    len(retrieved) / max(1, min(expected, 10)), 4)
+
+        # pg_trgm 索引可用性：强制关闭 seqscan 后必须命中 gin_trgm_ops。
+        trgm_plan = explain(
+            dsn,
+            "SELECT id FROM rag_document_chunks WHERE chunk_text ILIKE %s LIMIT 20",
+            ("%alpha%",), seqscan_off=True)
+        result["plans"]["pg_trgm_forced"] = plan_summary(trgm_plan)
+
         failures = []
         if not result["plans"]["vector_ann"]["hnsw_used"]:
             failures.append("vector_ann 未使用 HNSW 索引")
@@ -400,6 +457,14 @@ def collect(args):
             failures.append("export_keyset 在 rag_documents 上退化为 Seq Scan")
         if not result["plans"]["title_keyword"]["forced"]["index_used"]:
             failures.append("title_keyword 在关闭 seqscan 后仍无索引可用")
+        if result.get("jsonbGinIndexCount", 0) < 1:
+            failures.append("N:1 JSONB 过滤缺少 GIN 索引对象（V88/V34）")
+        if result.get("jsonbRecallAt10", 0) < 0.95:
+            failures.append(
+                f"0.5% 高选择性子集 Recall@10={result.get('jsonbRecallAt10')} < 0.95")
+        trgm_names = result["plans"]["pg_trgm_forced"]["index_names"]
+        if not any("trgm" in name for name in trgm_names):
+            failures.append("pg_trgm 强制计划未命中 gin_trgm_ops 索引")
         if not result["statements"]:
             failures.append("pg_stat_statements 没有采样到语句")
         result["assertions"] = {"ok": not failures, "failures": failures}

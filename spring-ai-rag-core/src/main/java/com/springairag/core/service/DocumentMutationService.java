@@ -432,6 +432,7 @@ public class DocumentMutationService {
                     document, "DISABLE", "Local document disabled");
             dispatchService.markNotRequestedInCurrentTransaction(document);
             dispatchService.cancelActiveInCurrentTransaction(document.getId());
+            purgeDerivedIndexes(document);
             return new Prepared(
                     document.getId(), "DISABLED",
                     document.getDocumentRevision(),
@@ -927,6 +928,7 @@ public class DocumentMutationService {
                     "Authoritative source snapshot marked document missing");
             dispatchService.markNotRequestedInCurrentTransaction(document);
             dispatchService.cancelActiveInCurrentTransaction(documentId);
+            purgeDerivedIndexes(document);
             return true;
         }));
     }
@@ -1005,6 +1007,7 @@ public class DocumentMutationService {
                     "External source tombstoned the document");
             dispatchService.markNotRequestedInCurrentTransaction(document);
             dispatchService.cancelActiveInCurrentTransaction(document.getId());
+            purgeDerivedIndexes(document);
             return new ExternalPrepared(
                     document.getId(), "DELETED",
                     document.getDocumentRevision(),
@@ -1725,6 +1728,33 @@ public class DocumentMutationService {
             return;
         }
         keywordIndexPersistenceService.ensureCurrent(document);
+    }
+
+    /**
+     * 墓碑化/禁用时同步清理派生索引（规划 §5 D3）。
+     *
+     * <p>墓碑文档的向量留在 {@code rag_embeddings} 里会持续占用 HNSW 迭代扫描配额
+     * （{@code hnsw.max_scan_tuples}），并稀释共享集合的有效召回；关键词分块留在
+     * {@code rag_document_chunks} 里同样会被全文检索命中。</p>
+     *
+     * <p>清理发生在墓碑/禁用同一个事务里，因此不存在「文档已不可见但派生行仍在」
+     * 的窗口；{@code rag_documents} 主行与 {@code rag_document_versions} 快照完整保留，
+     * 外部 CAS 与幂等语义不变。文档后续被重新 upsert 或 {@code restoreLocal()} 复活时，
+     * {@code hasFreshEmbedding()} 返回 false，派生索引会按既有策略重建。</p>
+     *
+     * <p>关键词分块复用 {@link KeywordIndexPersistenceService#markNotRequested}：
+     * 它已带 {@code requireEnabled = false} 的 generation CAS 栅栏，会在同事务内删除
+     * {@code rag_document_chunks} 并把 {@code rag_document_local_index_state} 置为
+     * {@code NOT_REQUESTED}，不需要另造一条平行路径。</p>
+     */
+    private void purgeDerivedIndexes(RagDocument document) {
+        if (document == null || document.getId() == null) {
+            return;
+        }
+        embeddingRepository.deleteByDocumentId(document.getId());
+        if (keywordIndexPersistenceService != null) {
+            keywordIndexPersistenceService.markNotRequested(document);
+        }
     }
 
     private DocumentMutationResponse finish(Prepared prepared) {

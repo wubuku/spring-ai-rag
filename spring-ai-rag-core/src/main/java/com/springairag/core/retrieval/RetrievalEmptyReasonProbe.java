@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -28,12 +27,18 @@ public class RetrievalEmptyReasonProbe {
 
     private final JdbcTemplate jdbcTemplate;
     private final DocumentDerivationDescriptorProvider descriptorProvider;
+    private final ExecutorService executor;
 
     public RetrievalEmptyReasonProbe(
             JdbcTemplate jdbcTemplate,
             DocumentDerivationDescriptorProvider descriptorProvider) {
         this.jdbcTemplate = jdbcTemplate;
         this.descriptorProvider = descriptorProvider;
+        this.executor = java.util.concurrent.Executors.newFixedThreadPool(2, r -> {
+            Thread thread = new Thread(r, "retrieval-empty-probe");
+            thread.setDaemon(true);
+            return thread;
+        });
     }
 
     public Eligibility count(
@@ -44,11 +49,6 @@ public class RetrievalEmptyReasonProbe {
         if (scope == null || scope.matchNone() || profile == null) {
             return Eligibility.unavailable();
         }
-        ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
-            Thread thread = new Thread(r, "retrieval-empty-probe");
-            thread.setDaemon(true);
-            return thread;
-        });
         Callable<Eligibility> task = () -> query(scope, filters, profile);
         Future<Eligibility> future = executor.submit(task);
         try {
@@ -63,8 +63,6 @@ public class RetrievalEmptyReasonProbe {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return Eligibility.probeFailed();
-        } finally {
-            executor.shutdownNow();
         }
     }
 
@@ -83,14 +81,12 @@ public class RetrievalEmptyReasonProbe {
                 + "WHEN d.document_type = 'json-record' THEN ? ELSE COALESCE(d.derivation_chunker_version, ?) END "
                 + "AND local.local_index_generation > 0 "
                 + "AND COALESCE(local.chunk_count, 0) > 0 "
-                + "AND ("
-                + "SELECT COUNT(*) "
-                + "FROM rag_document_chunks chunk "
+                + "AND EXISTS ("
+                + "SELECT 1 FROM rag_document_chunks chunk "
                 + "WHERE chunk.document_id = d.id "
                 + "AND chunk.local_index_generation = local.local_index_generation "
                 + "AND chunk.content_hash = d.content_hash "
-                + "AND chunk.chunker_version = local.chunker_version"
-                + ") = local.chunk_count)"
+                + "AND chunk.chunker_version = local.chunker_version))"
                 + " OR "
                 + "(embedding.status = 'COMPLETED' "
                 + "AND embedding.content_hash = d.content_hash "

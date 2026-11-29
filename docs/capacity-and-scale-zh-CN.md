@@ -502,6 +502,19 @@ old 0 次，总停顿 2.24 s（墙钟的 0.31%）。`idle in transaction` 仅 1 
 | 连接池 | core 默认 max=20 / min=5；四个 demo 默认 max=10 | 池耗尽时请求最多排队 `DB_CONNECTION_TIMEOUT_MS`（默认 10 s），随后 503 `DATABASE_UNAVAILABLE` + `Retry-After`；慢查询被 `DB_STATEMENT_TIMEOUT_MS`（默认 30 s）截断为 504。详见 §3.10 |
 | TTL 清理 | 1 万行 287 ms，分批 | 行数线性增长但批次有界；百万级建议缩短调度间隔而非单次放大批次 |
 
+### 3.15 N:1 共享集合与高选择性 JSONB 过滤（2026-11-30 实测）
+
+面向「一个共享 Collection 承载数百至数千个下游组织、每次查询用高选择性 JSONB 键筛出 0.1%–5% 子集」的接入形态，本轮完成索引与检索加固：
+
+- **僵尸索引/列清理**：`V87` 删除 `rag_embeddings` 的 5 个零引用全文 GIN、2 个无用 `STORED` 派生列、与按 Profile 部分 HNSW 重复的全局 1024 维 HNSW，以及 `rag_documents` 的 4 个冗余单列 B-tree；HNSW 归属统一由 `EmbeddingProfileIndexManager` 按活动 Profile 维护部分索引。真实 PG16 迁移 87 步全部成功，部分 HNSW 索引定义保留 `embedding_profile_id = <字面量>` 谓词（不可改为绑定参数，否则静默退化为 Seq Scan）。
+- **批量向量写入**：`EmbeddingPersistenceService.replace()` 改为 JDBC `batchUpdate`。真实基准规模 2000 行、1024 维下部分 HNSW 可用，RLS 开启/关闭延迟比 1.569（门槛 ≤3）。迁移前的逐条写入基准约 950 向量/秒；本轮未在同一规模重跑写入吞吐对比，故不声称具体提升百分比。
+- **墓碑派生索引清理**：`tombstoneExternal` / `reconcileMissingExternal` / `disableLocal` 在同事务内删除 `rag_embeddings` 与 `rag_document_chunks` 并置本地索引状态为 `NOT_REQUESTED`；复活时自动重建。真实 PG 集成测试验证派生行归零与主行/CAS 语义不变。
+- **自适应双路径**：`rag.retrieval.hnsw-ef-search` 默认 100（[10,1000]），`rag.retrieval.prefilter-exact-scan-max-docs` 默认 500（[0,5000]，`0` 一键回退）。高选择性过滤先做有界预探；命中 ≤ 阈值走精确余弦排序（Recall@K=100%），超过阈值回 HNSW 迭代扫描。4000 chunk、目标子集 0.5%、含 20% 墓碑的真实 PG 语料下，Recall@10 = 1.0。
+- **JSONB 复合 GIN**：`V88` 在 `btree_gin` 可用时建 `(tenant_id, collection_id, jsonb_payload jsonb_path_ops)` 部分复合 GIN 并下线 V34 单列索引；扩展不可用时安全降级保留 V34。`verify-query-plans.py --docker --documents 1200 --chunks-per-doc 8` 实测 `jsonbGinIndexCount=1`、`jsonbRecallAt10=1.0`，`pg_trgm` 强制计划命中 `gin_trgm_ops`。
+- **全文/探针**：`pg_trgm` 谓词改为 `%` + `ILIKE`（可命中 GIN），`pg_jieba` 用 `LATERAL` 把同一 chunk 的分词从 3 次降到 1 次，空结果探针改为共享有界线程池并用 `EXISTS` 取代逐文档计数子查询。
+
+**接入建议（通用）**：`payloadContains` 只传高选择性业务路由键（组织/项目/分类），把恒定不变的协议版本/schema 版本放在 `metadata` 或用 Collection/Namespace 隔离，避免对覆盖全部活跃行的 posting list 做无谓交集；上述服务端优化对现有 9–10 键请求 100% 向后兼容，该建议只是可选优化。
+
 ## 5. 已知限制
 
 1. 假 embedding 只验证「规模与退化」，不验证真实模型的时延、限流与维度差异。
