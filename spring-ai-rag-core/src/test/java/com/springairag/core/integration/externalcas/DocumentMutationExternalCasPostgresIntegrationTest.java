@@ -1,4 +1,4 @@
-package com.springairag.core.integration;
+package com.springairag.core.integration.externalcas;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.springairag.api.dto.ExternalDocumentUpsertRequest;
