@@ -191,6 +191,23 @@ accepting a partial allow-list. Responses always include
 | `sourceRevision` | Caller-supplied non-empty opaque complete-state version, at most 255 characters after trimming; never compare it numerically or lexically |
 | `expectedSourceRevision` | Optional CAS precondition; when non-blank it is at most 255 characters after trimming |
 
+A non-blank `expectedSourceRevision` is an explicit CAS precondition: the server
+first compares it with the current `sourceRevision`. Any mismatch (including an
+old identity without a current revision) returns `409` immediately and is never
+swallowed by the `200 UNCHANGED` idempotent fast path. When it is omitted, the
+existing new-address / strict-CAS / exact-replay rules apply. Source deletion
+follows the same rule: an already-tombstoned document returns `200 UNCHANGED`
+only when the expected value is omitted or equal to the current revision, and
+returns `409` for a stale value.
+
+Only two deployment topologies are supported: `SINGLE` for a single-business
+dedicated instance (fixed `default` tenant) and `STRICT` for a shared multi-business
+instance. Under `STRICT`, the application database role must be
+`NOSUPERUSER NOBYPASSRLS`, and startup fails closed unless both JDBC and JPA hold
+`DataSource` instances wrapped for tenant GUC binding. The data-plane HTTP
+contract is identical in both modes; only the isolation boundary differs. Never
+use an RLS-disabled `SINGLE` instance for multi-business data.
+
 JSON Records separate:
 
 - `retrievalText`: natural-language text used for chunking, keyword indexing,

@@ -149,6 +149,17 @@ restricted principal 的核心响应：
 | `sourceRevision` | 调用方提供的非空 opaque 完整状态版本，trim 后最多 255 字符，不按字符串或数字比较大小 |
 | `expectedSourceRevision` | 可选 CAS 前置版本；非空时 trim 后最多 255 字符 |
 
+`expectedSourceRevision` 的语义是**显式 CAS 前置条件**：只要调用方携带了非空值，服务端会先把它与当前
+`sourceRevision` 精确比较；不匹配（包括当前身份没有 revision 的旧记录）立即返回 `409`，不会被
+`200 UNCHANGED` 幂等快路径吞掉。省略时才按“新地址 / 新 revision 严格 CAS / 同 revision 精确重放”
+的既有规则处理。来源删除同样适用：已 tombstone 的文档在 `expectedSourceRevision` 省略或等于当前
+revision 时返回 `200 UNCHANGED`，携带过期值则返回 `409`。
+
+部署拓扑只承诺两种模式：`SINGLE` 用于单业务独占实例（固定 `default` 租户）；`STRICT` 用于多业务
+共用实例，应用数据库角色必须是 `NOSUPERUSER NOBYPASSRLS`，启动期会断言 JDBC 与 JPA 持有的
+`DataSource` 均已包装为租户 GUC 数据源，否则拒绝启动。两种模式的数据面 HTTP 契约一致，差异仅在
+隔离边界；不要用关闭 RLS 的 `SINGLE` 实例承载多业务数据。
+
 JSON Record 分开保存：
 
 - `retrievalText`：参与分块、关键词索引和 embedding 的自然语言文本；
