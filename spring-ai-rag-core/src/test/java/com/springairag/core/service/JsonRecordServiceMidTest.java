@@ -8,6 +8,7 @@ import com.springairag.core.retrieval.RetrievalFilters;
 import com.springairag.api.dto.RetrievalResult;
 import com.springairag.core.config.RagProperties;
 import com.springairag.core.exception.DocumentNotFoundException;
+import com.springairag.core.exception.DocumentRevisionConflictException;
 import com.springairag.core.retrieval.HybridRetrieverService;
 import com.springairag.core.retrieval.ReRankingService;
 import com.springairag.core.retrieval.RetrievalOutcome;
@@ -209,6 +210,31 @@ class JsonRecordServiceMidTest {
         assertEquals(1, batch.summary().unchanged());
         assertEquals(1, batch.summary().persistenceFailed());
         assertEquals(0, batch.summary().embeddingFailed());
+    }
+
+    @Test
+    void batchUpsertSurfacesStaleExpectedRevisionAsRevisionConflict() {
+        JsonRecordUpsertRequest valid = validRequest("doc-valid");
+        JsonRecordUpsertRequest stale = validRequest("doc-stale");
+        stale.setExpectedSourceRevision("stale-revision");
+        when(mutationService.upsertJsonRecord(
+                eq(valid), anyLong(), any(), any(), any()))
+                .thenReturn(result("CREATED", true, true, 1));
+        when(mutationService.upsertJsonRecord(
+                eq(stale), anyLong(), any(), any(), any()))
+                .thenThrow(new DocumentRevisionConflictException(
+                        "expectedSourceRevision does not match the current source revision"));
+
+        var batch = service.batchUpsert(List.of(valid, stale));
+
+        assertEquals(1, batch.summary().created());
+        assertEquals(1, batch.summary().persistenceFailed());
+        assertEquals("CREATED", batch.results().get(0).action());
+        assertEquals("FAILED", batch.results().get(1).action());
+        assertEquals("PERSISTENCE_FAILED",
+                batch.results().get(1).embeddingStatus());
+        assertEquals("expectedSourceRevision does not match the current source revision",
+                batch.results().get(1).error());
     }
 
     /** 一条可用的 JSON 记录文档：id / collectionId / 类型 / 启用都要齐。 */

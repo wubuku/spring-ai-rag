@@ -7,6 +7,7 @@ import com.springairag.core.config.EmbeddingProfile;
 import com.springairag.core.config.EmbeddingProfileProvider;
 import com.springairag.core.entity.RagCollection;
 import com.springairag.core.entity.RagDocument;
+import com.springairag.core.exception.DocumentRevisionConflictException;
 import com.springairag.core.repository.RagCollectionRepository;
 import com.springairag.core.repository.RagDocumentRepository;
 import com.springairag.core.repository.RagEmbeddingRepository;
@@ -185,6 +186,32 @@ class ExternalDocumentServiceGuardsTest {
         assertEquals(1, batch.summary().unchanged());
         assertEquals(1, batch.summary().persistenceFailed());
         assertEquals(1, batch.summary().embeddingFailed());
+    }
+
+    @Test
+    void batchUpsertSurfacesStaleExpectedRevisionAsDocumentRevisionConflict() {
+        DocumentMutationService mutationService = mock(DocumentMutationService.class);
+        service.setMutationService(mutationService);
+        ExternalDocumentUpsertRequest valid = request("doc-valid", "content");
+        ExternalDocumentUpsertRequest stale = request("doc-stale", "content");
+        stale.setExpectedSourceRevision("stale-revision");
+        when(mutationService.upsertExternal(valid))
+                .thenReturn(response("CREATED", "COMPLETED"));
+        when(mutationService.upsertExternal(stale))
+                .thenThrow(new DocumentRevisionConflictException(
+                        "expectedSourceRevision does not match the current source revision"));
+
+        ExternalDocumentBatchUpsertResponse batch =
+                service.batchUpsert(List.of(valid, stale));
+
+        assertEquals(1, batch.summary().created());
+        assertEquals(1, batch.summary().persistenceFailed());
+        assertEquals("CREATED", batch.items().get(0).action());
+        assertEquals("PERSISTENCE_FAILED", batch.items().get(1).action());
+        assertEquals("DOCUMENT_REVISION_CONFLICT",
+                batch.items().get(1).errorCode());
+        assertEquals("expectedSourceRevision does not match the current source revision",
+                batch.items().get(1).error());
     }
 
     @Test
