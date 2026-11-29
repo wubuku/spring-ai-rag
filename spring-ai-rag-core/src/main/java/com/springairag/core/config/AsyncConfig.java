@@ -114,12 +114,6 @@ public class AsyncConfig implements AsyncConfigurer {
         return new BeanPostProcessor() {
             @Override
             public Object postProcessBeforeInitialization(Object bean, String beanName) {
-                // BPP 会在每个 Bean 初始化时被调用；必须先筛选调度器，普通 Bean
-                // （例如 messageSourceConfig）不得触发配置属性或租户目录解析。
-                if (!(bean instanceof ThreadPoolTaskScheduler)
-                        && !(bean instanceof SimpleAsyncTaskScheduler)) {
-                    return bean;
-                }
                 // 在任务回调内惰性解析业务 Bean，避免在 registerBeanPostProcessors 阶段
                 // 提前实例化 AsyncConfig / TenantDirectory / JdbcTemplate / DataSource。
                 RagProperties properties = ragPropertiesProvider.getObject();

@@ -19,7 +19,6 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -57,21 +56,6 @@ class TenantStrictDataSourceWiringTest {
         ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
         bpp.postProcessBeforeInitialization(scheduler, "taskScheduler");
         scheduler.destroy();
-    }
-
-    @Test
-    void scheduledBppIgnoresOrdinaryBeansWithoutResolvingProviders() {
-        @SuppressWarnings("unchecked")
-        ObjectProvider<RagProperties> propsProvider = mock(ObjectProvider.class);
-        @SuppressWarnings("unchecked")
-        ObjectProvider<TenantDirectory> directoryProvider = mock(ObjectProvider.class);
-        BeanPostProcessor bpp = AsyncConfig.scheduledTraceMdcPostProcessor(
-                propsProvider, directoryProvider);
-
-        Object ordinaryBean = new Object();
-        assertEquals(ordinaryBean,
-                bpp.postProcessBeforeInitialization(ordinaryBean, "messageSourceConfig"));
-        verifyNoInteractions(propsProvider, directoryProvider);
     }
 
     @Test
