@@ -7,7 +7,7 @@
 
 - 实施历史分支：`feature/material-rag-full-contract-fix`
 - 已吸收分支：`434607c7312ebb4b785c43edee1fe3b0efacea8e` 将实施 feature 合入 `main`
-- 最终本地与远端 `main`：`4f64be284a418ff057d6ae581fbaba2636213cd6`
+- 最终本地与远端 `main`：`2f40593564f0588732bd2ff0eaa468df6f31f919`
 - 主工作区：`/Users/yangjiefeng/Documents/wubuku/spring-ai-rag`
 - 基线 commit：`fafaac235bd106395b2bcc535d31ee7e75753c6a`（3/3 规划基线）
 - 禁止项：Flyway 迁移、`.env*`、版本号、WebUI、CI workflow、悲观锁、伪造 `$.code`
@@ -40,7 +40,8 @@
 | 2026-11-29 | `434607c7` | 将 feature 安全合入 RAG `main` |
 | 2026-11-29 | `356164bc` | 补两条 batch stale expected 针对性回归测试并同步远端 `main` |
 | 2026-11-29 | `4f64be28` | 收口主分支账本并 push 到 `origin/main` |
-| 2026-11-29 | 待创建 | 联调回归修复：优雅停机立即归还本 worker 的活动 embedding 租约 |
+| 2026-11-29 | `b56f8c12` | 修复 readiness 运行时 classpath 输出路径 |
+| 2026-11-29 | `2f405935` | 联调回归修复：优雅停机立即归还本 worker 的活动 embedding 租约 |
 
 ## 3. 验证记录
 
@@ -88,6 +89,11 @@
 - `EmbeddingJobWorkerScheduleTailTest`：8/8 通过（新增 shutdown 只归还本 worker owner 的断言）。
 - `EmbeddingJobsPostgresIntegrationTest#gracefulShutdownRequeuesOwnedLastAttemptForImmediateTakeover`：
   真实 `pgvector/pgvector:pg16` + V1–V86，1/1 通过；新 worker 在 lease 未过期时立即 claim。
+- 最新双仓全量 STRICT 门禁在 `2f405935` 上通过：12/12 夹具、51 项夹具 HTTP、
+  17/17 seam、readiness 6/6 阶段、261 项 readiness HTTP、重启恢复与真实 WebUI Playwright。
+- 最新 SINGLE 全量回归在 `2f405935` 上通过：47 项夹具 HTTP、17/17 seam；
+  TENANT-01 由 STRICT 专用 RLS 门禁覆盖。
+- SceneMill 一次性 PostgreSQL + `scenemill_app` 的 live E2E 在 `2f405935` 上 4/4 通过。
 
 ## 4. 红绿证明
 
@@ -99,5 +105,5 @@
 
 - 恢复时先 `git -C <worktree> status` 与本文件对照；不要切 `main` 改业务代码。
 - 所有真实 PostgreSQL 测试必须使用一次性容器与 `NOSUPERUSER NOBYPASSRLS` app 角色。
-- 供 SceneMill 仓联调使用的修复提交：`edc7edb7bf380dfb551a63919f83dcb04c02f33c`；其后的 `a511119c` 只改账本，`434607c7` 为合并，`356164bc` 只补批量测试，`4f64be28` 只改账本。当前对端 `main` 为 `4f64be284a418ff057d6ae581fbaba2636213cd6`。
-- 本轮未新增/修改 Flyway 迁移；未改 `.env*`、版本号、WebUI 或 CI workflow。`main@4f64be28` 已与 `origin/main` 同步（0/0）。
+- 供 SceneMill 仓联调使用的修复提交：`edc7edb7bf380dfb551a63919f83dcb04c02f33c`；其后的 `a511119c` 只改账本，`434607c7` 为合并，`356164bc` 只补批量测试，`4f64be28` 只改账本，`b56f8c12` 修复 readiness classpath，`2f405935` 修复优雅停机租约。当前对端 `main` 为 `2f40593564f0588732bd2ff0eaa468df6f31f919`。
+- 本轮未新增/修改 Flyway 迁移；未改 `.env*`、版本号、WebUI 或 CI workflow。`main@2f405935` 已与 `origin/main` 同步（0/0）。
