@@ -633,9 +633,14 @@ mock_playwright() {
 
 prepare_runtime_classpath() {
   local classpath_file="${LOG_DIR}/runtime-classpath.txt"
+  mkdir -p "$(dirname "$classpath_file")"
   mvn -q -pl spring-ai-rag-core -am dependency:build-classpath \
-    "-Dmdep.outputFile=${PWD}/${classpath_file}" \
+    "-Dmdep.outputFile=${classpath_file}" \
     -DincludeScope=runtime || return 1
+  [[ -s "$classpath_file" ]] || {
+    echo "Runtime classpath file was not generated: ${classpath_file}" >&2
+    return 1
+  }
   RUNTIME_CLASSPATH="spring-ai-rag-core/target/classes:"
   RUNTIME_CLASSPATH+="spring-ai-rag-api/target/classes:"
   RUNTIME_CLASSPATH+="spring-ai-rag-documents/target/classes:"
