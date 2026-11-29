@@ -102,7 +102,8 @@ class TenantConfigurationWiringTest {
         when(jdbc.queryForList(anyString(), any(Class.class), any(Object[].class)))
                 .thenReturn(List.of());
         var runner = configuration.tenantStartupGuardRunner(
-                properties, configuration.tenantModeGuard(jdbc), noRegistry());
+                properties, configuration.tenantModeGuard(jdbc,
+                        org.mockito.Mockito.mock(ObjectProvider.class)), noRegistry());
         assertNotNull(runner);
 
         var registration = configuration.tenantContextFilterRegistration(
