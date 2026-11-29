@@ -107,6 +107,9 @@ Active plans are listed here and in `docs/index*`.
   (Chinese only): reference orchestration of the `scenemill-prod` tenant, six collections and
   four restricted keys for a shared RAG instance, including the non-`ACTIVE` tenant `403`
   contract check.
+- [Scenemill full real-HTTP contract remediation progress](SCENEMILL_FULL_CONTRACT_REMEDIATION_PROGRESS_2026-11-29.md)
+  (Chinese only): the single progress ledger on `feature/material-rag-full-contract-fix`
+  covering BPP/GUC wiring, strict DELETE CAS and stale-expected remediation.
 The processing/recovery, citation/streaming, chunking-correctness, and default-feature/automatic-upgrade/recovery batches,
 including supplemental real-LLM acceptance, are in the
 [historical archive](archive/README.md).

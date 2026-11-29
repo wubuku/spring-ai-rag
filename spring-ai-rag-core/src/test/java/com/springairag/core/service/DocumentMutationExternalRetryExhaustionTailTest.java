@@ -84,9 +84,9 @@ class DocumentMutationExternalRetryExhaustionTailTest {
     }
 
     @Test
-    void retryExhaustionConvertsJsonRecordConflict() {
-        StructuredRecordConflictException error =
-                assertThrows(StructuredRecordConflictException.class,
+    void retryExhaustionConvertsJsonRecordCasConflictToDocumentRevisionConflict() {
+        DocumentRevisionConflictException error =
+                assertThrows(DocumentRevisionConflictException.class,
                         () -> invokeExecute(true, () -> {
                             throw new DataIntegrityViolationException("cas");
                         }));

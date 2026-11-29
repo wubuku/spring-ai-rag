@@ -186,7 +186,7 @@ class DocumentMutationExternalRetryTest {
     }
 
     @Test
-    void jsonRecordExhaustedRetriesSurfaceStructuredRecordConflict() {
+    void jsonRecordExhaustedRetriesSurfaceDocumentRevisionConflict() {
         JsonRecordUpsertRequest request = new JsonRecordUpsertRequest();
         request.setSourceNamespace("crm");
         request.setExternalId("json-retry");
@@ -201,8 +201,8 @@ class DocumentMutationExternalRetryTest {
                         COLLECTION_ID, "crm", "json-retry"))
                 .thenThrow(new DataIntegrityViolationException("race"));
 
-        StructuredRecordConflictException failure =
-                assertThrows(StructuredRecordConflictException.class,
+        DocumentRevisionConflictException failure =
+                assertThrows(DocumentRevisionConflictException.class,
                         () -> service.upsertJsonRecord(
                                 request, COLLECTION_ID, COLLECTION_KEY,
                                 null, null));

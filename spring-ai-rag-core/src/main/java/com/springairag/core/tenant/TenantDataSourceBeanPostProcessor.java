@@ -1,6 +1,8 @@
 package com.springairag.core.tenant;
 
 import org.springframework.beans.factory.config.BeanPostProcessor;
+import org.springframework.core.Ordered;
+import org.springframework.core.PriorityOrdered;
 
 import javax.sql.DataSource;
 import java.util.Set;
@@ -13,7 +15,7 @@ import java.util.Set;
  * （如 {@code platformDataSource}）与迁移连接池（{@code flywayDataSource}）显式排除，
  * 避免运营方跨租户聚合连接被误包进租户 GUC 拦截器。</p>
  */
-public class TenantDataSourceBeanPostProcessor implements BeanPostProcessor {
+public class TenantDataSourceBeanPostProcessor implements BeanPostProcessor, PriorityOrdered {
 
     public static final Set<String> DEFAULT_EXCLUDED_BEAN_NAMES =
             Set.of("platformDataSource", "flywayDataSource");
@@ -28,6 +30,12 @@ public class TenantDataSourceBeanPostProcessor implements BeanPostProcessor {
         this.excludedBeanNames = excludedBeanNames == null
                 ? DEFAULT_EXCLUDED_BEAN_NAMES
                 : Set.copyOf(excludedBeanNames);
+    }
+
+    /** 必须早于其他 BPP 处理 DataSource，否则业务 Bean 可能拿到未包装的原始连接池。 */
+    @Override
+    public int getOrder() {
+        return Ordered.HIGHEST_PRECEDENCE;
     }
 
     @Override

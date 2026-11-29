@@ -760,6 +760,14 @@ assert_scenemill_body() {
         ;;
     esac
   fi
+  if [[ "$SCENEMILL_CONTRACT_SKIP_TENANT_01" == "true" \
+      && "$id" == "AUTH-01" ]]; then
+    # SINGLE is a supported deployment mode, not a STRICT substitute. The
+    # same AUTH fixture keeps all identity fields stable while the explicit
+    # tenantMode differs by design.
+    jq 'del(.tenantMode)' "$expected_response" > "${expected_response}.tmp"
+    mv "${expected_response}.tmp" "$expected_response"
+  fi
   jq -e --slurpfile expected "$expected_response" '
     def dynamic_value($key; $value):
       if $key == "documentId" then
@@ -898,13 +906,14 @@ seed_scenemill_delete_identity() {
     --arg key "$(jq -er '.query.collectionKey' "$request")" \
     --arg namespace "$(jq -er '.query.sourceNamespace' "$request")" \
     --arg externalId "$(jq -er '.query.externalId' "$request")" \
-    --arg seedRevision "$(jq -er '.previousSourceChangeId // .sourceChangeId' "$envelope")" \
+    --arg fixtureExpected "$(jq -r '.query.expectedSourceRevision // ""' "$request")" \
+    --arg envelopeRevision "$(jq -er '.previousSourceChangeId // .sourceChangeId' "$envelope")" \
     --slurpfile envelope "$envelope" '
       {
         collectionKey:$key,
         sourceNamespace:$namespace,
         externalId:$externalId,
-        sourceRevision:$seedRevision,
+        sourceRevision:(if $fixtureExpected != "" then $fixtureExpected else $envelopeRevision end),
         title:"Scenemill platform shared contract seed",
         retrievalText:"scenemill platform shared contract seed",
         source:"scenemill",
@@ -1188,6 +1197,28 @@ run_scenemill_contract_all() {
       assert_scenemill_headers "$headers" "$expectation" "$id" || failure_count=$((failure_count + 1))
       assert_scenemill_trace_echo "$headers" "$trace_id" "$id" || failure_count=$((failure_count + 1))
       assert_scenemill_body "$response" "$expectation" "$request_file" "$id" || failure_count=$((failure_count + 1))
+      if [[ "$id" == "DELETE-01" ]]; then
+        local lookup_response="${CONTRACT_PRIVATE}/scenemill-DELETE-01.lookup.json"
+        local lookup_headers="${lookup_response}.headers" lookup_code
+        lookup_code="$(query_request GET "${API}/json-records/by-external-id" \
+          "$SEED_CONFIG" "$lookup_response" "$lookup_headers" \
+          "collectionKey=${collection_key}" "sourceNamespace=${source_namespace}" \
+          "externalId=${external_id}")" || lookup_code="000"
+        if [[ "$lookup_code" != "200" ]]; then
+          printf 'Scenemill DELETE-01 lookup expected HTTP 200, got %s\n' \
+            "$lookup_code" >&2
+          failure_count=$((failure_count + 1))
+        elif ! jq -e '
+          .enabled == false and
+          (.sourceRevision == $revision) and
+          (.lifecycle.documentState == "TOMBSTONED")
+        ' --arg revision "$source_revision" "$lookup_response" >/dev/null; then
+          printf 'Scenemill DELETE-01 lookup is inconsistent with tombstone receipt\n' >&2
+          failure_count=$((failure_count + 1))
+        else
+          pass "Scenemill DELETE-01 tombstone receipt matches by-external-id lookup"
+        fi
+      fi
     fi
   done
   if (( failure_count > 0 )); then

@@ -969,6 +969,10 @@ public class DocumentMutationService {
             requireKind(document, jsonRecord);
             String currentRevision = normalizeOptional(
                     document.getSourceRevision());
+            // 显式 expected 优先于任何 UNCHANGED 快路径：stale expected 必须先 409。
+            validateExplicitExpectedSourceRevision(
+                    jsonRecord, currentRevision,
+                    normalizeOptional(expectedSourceRevision));
             boolean tombstoned = !Boolean.TRUE.equals(document.getEnabled())
                     && document.getSourceDeletedAt() != null;
             if (tombstoned && Objects.equals(revision, currentRevision)) {
@@ -1101,6 +1105,11 @@ public class DocumentMutationService {
         } else {
             String currentRevision = normalizeOptional(
                     document.getSourceRevision());
+            // RAG-REG-03：显式 expected 校验必须先于同 revision 的幂等快路径，
+            // 否则 stale expected 会被 200 UNCHANGED 错误吞掉。
+            validateExplicitExpectedSourceRevision(
+                    jsonRecord, currentRevision,
+                    normalizeOptional(expectedSourceRevision));
             if (sourceRevision != null
                     && Objects.equals(currentRevision, sourceRevision)) {
                 if (sameExternalState(
@@ -1385,12 +1394,31 @@ public class DocumentMutationService {
         }
     }
 
+    /**
+     * 显式 expectedSourceRevision 的优先级最高：只要调用方携带了该值，
+     * 必须先与服务端当前 revision 精确匹配；不匹配（含 legacy 当前无 revision）
+     * 一律立即 409，不允许被任何幂等快路径吞掉。
+     */
+    private void validateExplicitExpectedSourceRevision(
+            boolean jsonRecord, String currentRevision, String expectedRevision) {
+        if (expectedRevision == null) {
+            return;
+        }
+        if (currentRevision == null
+                || !Objects.equals(expectedRevision, currentRevision)) {
+            throw revisionConflict(
+                    jsonRecord,
+                    "expectedSourceRevision does not match the current source revision");
+        }
+    }
+
     private RuntimeException revisionConflict(
             boolean jsonRecord,
             String message) {
-        return jsonRecord
-                ? new StructuredRecordConflictException(message)
-                : new DocumentRevisionConflictException(message);
+        // Revision/CAS conflicts have one stable wire error across document
+        // kinds. StructuredRecordConflictException remains reserved for true
+        // structured-record identity/kind conflicts.
+        return new DocumentRevisionConflictException(message);
     }
 
     private <T> T executeExternalInTransaction(
@@ -1424,9 +1452,6 @@ public class DocumentMutationService {
             boolean jsonRecord,
             String message,
             RuntimeException cause) {
-        if (jsonRecord) {
-            throw new StructuredRecordConflictException(message, cause);
-        }
         throw new DocumentRevisionConflictException(message, cause);
     }
 
@@ -1436,9 +1461,10 @@ public class DocumentMutationService {
         boolean actualJson = RagDocument.JSON_RECORD.equals(
                 document.getDocumentType());
         if (actualJson != jsonRecord) {
-            throw revisionConflict(
-                    jsonRecord,
-                    "External identity belongs to another document kind");
+            String message = "External identity belongs to another document kind";
+            throw jsonRecord
+                    ? new StructuredRecordConflictException(message)
+                    : new DocumentRevisionConflictException(message);
         }
     }
 

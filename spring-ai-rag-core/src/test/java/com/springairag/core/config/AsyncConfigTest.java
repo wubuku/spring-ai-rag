@@ -7,16 +7,27 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import java.util.concurrent.Executor;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * AsyncConfig Unit Tests
  */
 class AsyncConfigTest {
 
+    private static org.springframework.beans.factory.ObjectProvider<com.springairag.core.tenant.TenantDirectory> directoryProvider() {
+        @SuppressWarnings("unchecked")
+        org.springframework.beans.factory.ObjectProvider<com.springairag.core.tenant.TenantDirectory> provider =
+                mock(org.springframework.beans.factory.ObjectProvider.class);
+        when(provider.getObject()).thenReturn(
+                (com.springairag.core.tenant.TenantDirectory) () -> java.util.List.of("default"));
+        return provider;
+    }
+
     @Test
     void getAsyncExecutor_createsThreadPool() {
         RagProperties props = new RagProperties();
-        AsyncConfig config = new AsyncConfig(props, () -> java.util.List.of("default"));
+        AsyncConfig config = new AsyncConfig(props, directoryProvider());
 
         Executor executor = config.getAsyncExecutor();
 
@@ -31,7 +42,7 @@ class AsyncConfigTest {
         props.getAsync().setMaxPoolSize(8);
         props.getAsync().setQueueCapacity(50);
 
-        AsyncConfig config = new AsyncConfig(props, () -> java.util.List.of("default"));
+        AsyncConfig config = new AsyncConfig(props, directoryProvider());
         ThreadPoolTaskExecutor executor = (ThreadPoolTaskExecutor) config.getAsyncExecutor();
 
         assertEquals(2, executor.getCorePoolSize());
@@ -41,7 +52,7 @@ class AsyncConfigTest {
     @Test
     void getAsyncExecutor_usesPropertyDefaults() {
         RagProperties props = new RagProperties();
-        AsyncConfig config = new AsyncConfig(props, () -> java.util.List.of("default"));
+        AsyncConfig config = new AsyncConfig(props, directoryProvider());
 
         ThreadPoolTaskExecutor executor =
                 (ThreadPoolTaskExecutor) config.getAsyncExecutor();
@@ -60,7 +71,7 @@ class AsyncConfigTest {
     @Test
     void getAsyncUncaughtExceptionHandler_logsTheFailure() throws Exception {
         RagProperties props = new RagProperties();
-        AsyncConfig config = new AsyncConfig(props, () -> java.util.List.of("default"));
+        AsyncConfig config = new AsyncConfig(props, directoryProvider());
 
         AsyncUncaughtExceptionHandler handler =
                 config.getAsyncUncaughtExceptionHandler();

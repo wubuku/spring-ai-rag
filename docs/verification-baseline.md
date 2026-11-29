@@ -328,6 +328,22 @@ CI runs the same rebuild and directory comparison in the WebUI job step
 - **Known unverified items**: see the multi-tenancy rows in section 10; nothing
   unverified is claimed as passing.
 
+### 9.2 Full real-HTTP contract remediation (2026-11-29)
+
+- **BPP/GUC wiring**: the `AsyncConfig` BeanPostProcessor is now a static
+  infrastructure bean; constructor and task callbacks resolve dependencies lazily
+  through `ObjectProvider`. `TenantDataSourceBeanPostProcessor` runs at
+  `HIGHEST_PRECEDENCE`, and `TenantModeGuard.verify(STRICT)` fails closed on an
+  unwrapped `DataSource`.
+- **Measured evidence**: a real PostgreSQL STRICT HTTP test with a
+  `NOSUPERUSER NOBYPASSRLS` application role verified `/auth/me=200`, an exact
+  three-Collection ACL, zero rows without GUC and visible rows after binding.
+  A stale explicit `expectedSourceRevision` returns `409` on upsert, batch upsert
+  and tombstone paths, while a legal replay stays `200 UNCHANGED`.
+- **Details**: see the [full contract remediation progress ledger](drafts/SCENEMILL_FULL_CONTRACT_REMEDIATION_PROGRESS_2026-11-29.md);
+  the ledger is the current batch evidence entry, while the business-client guide
+  above remains the stable contract source.
+
 ## 10. Known Red / Skipped / Not Implemented (And Why)
 
 | Item | Status | Reason / boundary | Where documented |

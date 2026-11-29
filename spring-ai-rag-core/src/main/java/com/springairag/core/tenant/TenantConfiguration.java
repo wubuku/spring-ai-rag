@@ -9,6 +9,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -53,8 +54,12 @@ public class TenantConfiguration {
     /** 启动模式守卫：SINGLE 校验凭据全 default；STRICT 委托 RLS verifier。 */
     @Bean
     @ConditionalOnMissingBean(TenantModeGuard.class)
-    public TenantModeGuard tenantModeGuard(JdbcTemplate jdbcTemplate) {
-        return new TenantModeGuard(jdbcTemplate);
+    public TenantModeGuard tenantModeGuard(
+            JdbcTemplate jdbcTemplate,
+            org.springframework.beans.factory.ObjectProvider<jakarta.persistence.EntityManagerFactory> entityManagerFactoryProvider) {
+        return new TenantModeGuard(jdbcTemplate,
+                new TenantRlsVerifier.JdbcTenantRlsVerifier(jdbcTemplate),
+                entityManagerFactoryProvider, true);
     }
 
     /**
@@ -88,6 +93,7 @@ public class TenantConfiguration {
      * DataSource 由 Spring Boot 自动配置；包装后 JdbcTemplate / JPA 都拿到包装实例。</p>
      */
     @Bean
+    @org.springframework.context.annotation.Role(BeanDefinition.ROLE_INFRASTRUCTURE)
     @ConditionalOnMissingBean(TenantDataSourceBeanPostProcessor.class)
     public static TenantDataSourceBeanPostProcessor tenantDataSourceBeanPostProcessor() {
         return new TenantDataSourceBeanPostProcessor();

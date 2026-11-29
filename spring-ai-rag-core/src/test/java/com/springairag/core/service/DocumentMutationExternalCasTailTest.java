@@ -226,7 +226,8 @@ class DocumentMutationExternalCasTailTest {
                 assertThrows(DocumentRevisionConflictException.class,
                         () -> service.upsertExternal(request));
 
-        assertTrue(error.getMessage().contains("Legacy identities"));
+        assertTrue(error.getMessage()
+                .contains("expectedSourceRevision does not match"));
     }
 
     @Test
@@ -324,6 +325,44 @@ class DocumentMutationExternalCasTailTest {
         var response = service.tombstoneExternal(
                 "kb", "default", "doc-1", "rev-1", null, false);
 
+        assertEquals("UNCHANGED", response.action());
+    }
+
+    @Test
+    void staleExpectedOnSameRevisionUpsertConflictsBeforeUnchangedFastPath() {
+        stubExistingIdentity();
+        var request = externalRequest();
+        request.setExpectedSourceRevision("stale-revision");
+
+        DocumentRevisionConflictException error =
+                assertThrows(DocumentRevisionConflictException.class,
+                        () -> service.upsertExternal(request));
+        assertTrue(error.getMessage()
+                .contains("expectedSourceRevision does not match"));
+    }
+
+    @Test
+    void staleExpectedOnAlreadyTombstonedSameRevisionConflictsBeforeUnchangedFastPath() {
+        RagDocument tombstoned = externalDocument("rev-1");
+        tombstoned.setEnabled(Boolean.FALSE);
+        tombstoned.setSourceDeletedAt(java.time.LocalDateTime.now());
+        stubTombstoneLookup(tombstoned);
+
+        DocumentRevisionConflictException error =
+                assertThrows(DocumentRevisionConflictException.class,
+                        () -> service.tombstoneExternal(
+                                "kb", "default", "doc-1", "rev-1", "stale-revision", false));
+        assertTrue(error.getMessage()
+                .contains("expectedSourceRevision does not match"));
+    }
+
+    @Test
+    void matchingExpectedOnSameRevisionUpsertStillReturnsUnchanged() {
+        stubExistingIdentity();
+        var request = externalRequest();
+        request.setExpectedSourceRevision("rev-1");
+
+        var response = service.upsertExternal(request);
         assertEquals("UNCHANGED", response.action());
     }
 

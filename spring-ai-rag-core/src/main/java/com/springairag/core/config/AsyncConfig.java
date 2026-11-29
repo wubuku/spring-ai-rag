@@ -8,9 +8,12 @@ import com.springairag.core.tenant.TenantTaskDecorator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.aop.interceptor.AsyncUncaughtExceptionHandler;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Role;
 import org.springframework.scheduling.annotation.AsyncConfigurer;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -46,17 +49,19 @@ public class AsyncConfig implements AsyncConfigurer {
     private static final Logger log = LoggerFactory.getLogger(AsyncConfig.class);
 
     private final RagProperties ragProperties;
-    private final TenantDirectory tenantDirectory;
+    private final ObjectProvider<TenantDirectory> tenantDirectoryProvider;
 
-    public AsyncConfig(RagProperties ragProperties, TenantDirectory tenantDirectory) {
+    public AsyncConfig(RagProperties ragProperties,
+                       ObjectProvider<TenantDirectory> tenantDirectoryProvider) {
         this.ragProperties = ragProperties;
-        this.tenantDirectory = tenantDirectory;
+        this.tenantDirectoryProvider = tenantDirectoryProvider;
     }
 
     /** 调度线程逐租户驱动：租户私有任务 STRICT 下按 ACTIVE 租户各跑一次。 */
     private TenantScheduledTaskDecorator tenantScheduledTaskDecorator() {
         return new TenantScheduledTaskDecorator(
-                ragProperties.getTenant().getMode(), () -> tenantDirectory);
+                ragProperties.getTenant().getMode(),
+                () -> tenantDirectoryProvider.getObject());
     }
 
     @Override
@@ -102,12 +107,28 @@ public class AsyncConfig implements AsyncConfigurer {
      * 同时兼容线程池与虚拟线程两种调度实现。</p>
      */
     @Bean
-    BeanPostProcessor scheduledTraceMdcPostProcessor() {
-        TenantTaskDecorator tenantDecorator = tenantTaskDecorator();
-        TenantScheduledTaskDecorator scheduledDecorator = tenantScheduledTaskDecorator();
+    @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
+    public static BeanPostProcessor scheduledTraceMdcPostProcessor(
+            ObjectProvider<RagProperties> ragPropertiesProvider,
+            ObjectProvider<TenantDirectory> tenantDirectoryProvider) {
         return new BeanPostProcessor() {
             @Override
             public Object postProcessBeforeInitialization(Object bean, String beanName) {
+                // BPP 会在每个 Bean 初始化时被调用；必须先筛选调度器，普通 Bean
+                // （例如 messageSourceConfig）不得触发配置属性或租户目录解析。
+                if (!(bean instanceof ThreadPoolTaskScheduler)
+                        && !(bean instanceof SimpleAsyncTaskScheduler)) {
+                    return bean;
+                }
+                // 在任务回调内惰性解析业务 Bean，避免在 registerBeanPostProcessors 阶段
+                // 提前实例化 AsyncConfig / TenantDirectory / JdbcTemplate / DataSource。
+                RagProperties properties = ragPropertiesProvider.getObject();
+                TenantTaskDecorator tenantDecorator =
+                        new TenantTaskDecorator(properties.getTenant().getMode());
+                TenantScheduledTaskDecorator scheduledDecorator =
+                        new TenantScheduledTaskDecorator(
+                                properties.getTenant().getMode(),
+                                () -> tenantDirectoryProvider.getObject());
                 if (bean instanceof ThreadPoolTaskScheduler scheduler) {
                     scheduler.setTaskDecorator(runnable -> tenantDecorator.decorate(
                             MdcContext.wrapScheduled(scheduledDecorator.decorate(runnable))));

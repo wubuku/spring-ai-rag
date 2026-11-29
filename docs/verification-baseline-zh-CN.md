@@ -314,6 +314,17 @@ CI 在 WebUI job 的 `Committed static build matches a fresh build` 步骤执行
   才提供行级隔离。无租户上下文一律 fail-closed。
 - **已知未验项**：见 §10 的多租户行；未验项不冒充通过。
 
+### 9.2 全量真实 HTTP 契约修复（2026-11-29）
+
+- **BPP/GUC 装配**：`AsyncConfig` 的 BeanPostProcessor 改为静态基础设施 Bean，构造器与任务回调都经
+  `ObjectProvider` 惰性解析；`TenantDataSourceBeanPostProcessor` 以 `HIGHEST_PRECEDENCE` 运行；
+  `TenantModeGuard.verify(STRICT)` 对未包装 `DataSource` fail-closed。
+- **实测证据**：真实 PostgreSQL + `NOSUPERUSER NOBYPASSRLS` app 角色的 STRICT HTTP 集成验证
+  `/auth/me=200`、精确 3 个 Collection ACL、无 GUC 直查 0 行、绑定后可见；stale explicit
+  `expectedSourceRevision` 在单条/批量/墓碑路径均返回 `409`，合法重放保持 `200 UNCHANGED`。
+- **细节**：见[全量契约修复进度账本](drafts/SCENEMILL_FULL_CONTRACT_REMEDIATION_PROGRESS_2026-11-29.md)；
+  该账本是当前批次证据入口，稳定契约以上文业务接入指南为准。
+
 ## 10. 已知红 / 跳过 / 未实施（及原因）
 
 | 项 | 状态 | 原因 / 边界 | 落档位置 |

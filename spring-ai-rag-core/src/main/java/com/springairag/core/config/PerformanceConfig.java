@@ -1,6 +1,7 @@
 package com.springairag.core.config;
 
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.springairag.core.tenant.TenantContext;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.ai.document.Document;
@@ -74,11 +75,25 @@ public class PerformanceConfig {
      */
     @Bean("ragSearchExecutor")
     public ExecutorService ragSearchExecutor() {
-        return new ThreadPoolExecutor(4, 4, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(64), r -> {
-            Thread t = new Thread(r, "rag-search");
-            t.setDaemon(true);
-            return t;
-        }, (task, executor) -> { throw new com.springairag.core.admission.AdmissionRejectedException(); });
+        return new ThreadPoolExecutor(
+                4, 4, 0L, TimeUnit.MILLISECONDS,
+                new ArrayBlockingQueue<>(64),
+                r -> {
+                    Thread t = new Thread(r, "rag-search");
+                    t.setDaemon(true);
+                    return t;
+                },
+                (task, executor) -> {
+                    throw new com.springairag.core.admission.AdmissionRejectedException();
+                }) {
+            @Override
+            public void execute(Runnable command) {
+                // Hybrid retrieval opens RLS-protected connections on these
+                // workers. Carry the submitting request's tenant snapshot so
+                // TenantGucDataSource can bind app.current_tenant_id.
+                super.execute(TenantContext.wrap(command));
+            }
+        };
     }
 
     /**
