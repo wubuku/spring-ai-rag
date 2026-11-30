@@ -8,15 +8,22 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.postgresql.ds.PGSimpleDataSource;
+import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
+import com.springairag.core.config.EmbeddingProfile;
+import com.springairag.core.config.RagProperties;
+import com.springairag.core.service.DocumentDerivationDescriptorProvider;
 import javax.sql.DataSource;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * 规划 §7.2：N:1 共享集合 + 高选择性 JSONB 过滤的双路径执行计划门禁。
@@ -77,6 +84,10 @@ class PrefilterRoutingPostgresIntegrationTest {
 
         int total = 4000;
         int target = 20; // 0.5%
+        RagProperties properties = new RagProperties();
+        String jsonChunker = new DocumentDerivationDescriptorProvider(properties)
+                .jsonRecordDescriptor()
+                .chunkerVersion();
         for (int i = 0; i < total; i++) {
             boolean inTarget = i < target;
             boolean tombstoned = i % 5 == 0; // 20% 墓碑
@@ -99,6 +110,13 @@ class PrefilterRoutingPostgresIntegrationTest {
                                 + "embedding_1024, tenant_id, embedding_profile_id) "
                                 + "VALUES (?, 0, 'chunk', CAST(? AS vector), 'default', 7001)",
                         documentId, vectorLiteral(i));
+                jdbc.update("INSERT INTO rag_document_embedding_state (document_id, "
+                                + "embedding_profile_id, content_hash, chunker_version, status, "
+                                + "chunk_count, request_generation) "
+                                + "VALUES (?, 7001, ?, ?, 'COMPLETED', 1, 1)",
+                        documentId,
+                        com.springairag.core.util.DigestUtils.sha256("content-" + i),
+                        jsonChunker);
             }
         }
         jdbc.update("ANALYZE rag_documents");
@@ -108,7 +126,7 @@ class PrefilterRoutingPostgresIntegrationTest {
     @Test
     @DisplayName("小子集：预过滤精确路径 100% 召回；大子集回到 HNSW 候选集路径")
     void highSelectivityRoutingAndRecall() {
-        // 精确路径：目标 20 篇、≤500 阈值，Recall@10 = 100%（返回全部目标且按距离排序）。
+        // 精确路径：目标 20 篇、≤500 阈值，目标子集内按距离返回 Top-10。
         // 预探计划的索引命中由 WP4 的 V88 复合 GIN + verify-query-plans.py 覆盖；
         // 4000 行小表上 PostgreSQL 选 Seq Scan 属正常成本估算，不作为失败条件。
         List<Long> exactIds = jdbc.queryForList("""
@@ -125,7 +143,20 @@ class PrefilterRoutingPostgresIntegrationTest {
                  LIMIT 10
                 """, Long.class, vectorLiteral(3));
         assertEquals(10, exactIds.size());
-        assertTrue(exactIds.contains(3L), "最近邻必须在 Top-10 中");
+        Long nearestTargetDocumentId = jdbc.queryForObject("""
+                SELECT e.document_id
+                  FROM rag_embeddings e
+                  JOIN rag_documents d ON d.id = e.document_id
+                 WHERE e.embedding_profile_id = 7001
+                   AND e.embedding_1024 IS NOT NULL
+                   AND d.enabled = TRUE
+                   AND d.jsonb_payload @> CAST('{"tenantKey":"small"}' AS jsonb)
+                 ORDER BY e.embedding_1024 <=> CAST(? AS vector)
+                 LIMIT 1
+                """, Long.class, vectorLiteral(3));
+        assertEquals(nearestTargetDocumentId, exactIds.getFirst(),
+                "目标子集内最近邻必须排在精确路径首位");
+        assertEquals(10, exactIds.stream().distinct().count());
 
         // 大子集（不会被预过滤分流）：走 WITH candidates AS MATERIALIZED 的
         // HNSW 候选集路径（SQL 形状由单测断言）。4000 行规模下 PG 的成本估算
@@ -139,6 +170,59 @@ class PrefilterRoutingPostgresIntegrationTest {
                 LIMIT 10
                 """, Long.class, vectorLiteral(3));
         assertEquals(10, largeSet.size());
+    }
+
+    @Test
+    @DisplayName("预过滤精确路径在真实 PG 上执行完整检索 SQL")
+    void prefilterExactScanExecutesAgainstRealPostgres() {
+        var properties = new com.springairag.core.config.RagProperties();
+        properties.getRetrieval().setPrefilterExactScanMaxDocs(500);
+        EmbeddingModel embeddingModel = mock(EmbeddingModel.class);
+        float[] queryVector = new float[1024];
+        for (int i = 0; i < queryVector.length; i++) {
+            queryVector[i] = ((3 * 31 + i * 17) % 1000) / 1000.0f;
+        }
+        when(embeddingModel.embed(anyString())).thenReturn(queryVector);
+        EmbeddingProfile profile = new EmbeddingProfile(
+                7001L,
+                "routing-bge-m3",
+                "test",
+                "bge-m3",
+                "r1",
+                1024,
+                "COSINE",
+                "NORMALIZE",
+                true);
+        var retriever = new com.springairag.core.retrieval.HybridRetrieverService(
+                embeddingModel,
+                () -> profile,
+                jdbc,
+                properties,
+                null,
+                executor -> executor.run());
+        var scope = com.springairag.core.retrieval.RetrievalScope.selectedCollections(
+                List.of(jdbc.queryForObject(
+                        "SELECT id FROM rag_collection WHERE collection_key = 'shared'",
+                        Long.class)),
+                List.of(), "json-record");
+        var config = com.springairag.api.dto.RetrievalConfig.builder()
+                .maxResults(10)
+                .useHybridSearch(false)
+                .build();
+        var filter = new com.springairag.core.retrieval.JsonbContainmentFilter(
+                "{\"tenantKey\":\"small\"}");
+
+        var rows = retriever.searchInScope(
+                "small",
+                scope,
+                List.of(),
+                10,
+                config,
+                filter);
+
+        assertEquals(10, rows.size());
+        assertTrue(rows.stream().allMatch(row -> row.getDocumentId() != null));
+        assertEquals(10, rows.stream().map(row -> row.getDocumentId()).distinct().count());
     }
 
     private String explain(String sql, Object... args) {

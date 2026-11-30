@@ -101,6 +101,8 @@ class HybridRetrieverPrefilterRoutingTest {
                 any(Object[].class));
         verify(jdbc).queryForList(org.mockito.ArgumentMatchers.contains(
                         "AND e.document_id = ANY (?)"), any(Object[].class));
+        verify(jdbc).queryForList(org.mockito.ArgumentMatchers.contains(
+                        "e.embedding_vector::text AS embedding"), any(Object[].class));
     }
 
     @Test
