@@ -369,6 +369,25 @@
       "pathParams": []
     },
     {
+      "method": "DELETE",
+      "path": "/api/v1/rag/tenants/{tenantId}",
+      "canonicalPath": "/api/v1/rag/tenants/{}",
+      "auth": "required",
+      "unauth": {
+        "status": 401
+      },
+      "success": {
+        "status": 200,
+        "contentType": "application/json",
+        "requiredFields": []
+      },
+      "probes": {
+        "missing": null,
+        "invalid": null
+      },
+      "successProbe": null
+    },
+    {
       "method": "GET",
       "path": "/api/v1/rag/ab/experiments",
       "canonicalPath": "/api/v1/rag/ab/experiments",
@@ -2685,6 +2704,25 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/rag/tenants/{tenantId}",
+      "canonicalPath": "/api/v1/rag/tenants/{}",
+      "auth": "required",
+      "unauth": {
+        "status": 401
+      },
+      "success": {
+        "status": 200,
+        "contentType": "application/json",
+        "requiredFields": []
+      },
+      "probes": {
+        "missing": null,
+        "invalid": null
+      },
+      "successProbe": null
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/rag/usage",
       "canonicalPath": "/api/v1/rag/usage",
       "auth": "required",
@@ -4987,6 +5025,82 @@
       },
       "successProbe": "search",
       "pathParams": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/rag/tenants",
+      "canonicalPath": "/api/v1/rag/tenants",
+      "auth": "required",
+      "unauth": {
+        "status": 401
+      },
+      "success": {
+        "status": 200,
+        "contentType": "application/json",
+        "requiredFields": []
+      },
+      "probes": {
+        "missing": null,
+        "invalid": null
+      },
+      "successProbe": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/rag/tenants/{tenantId}/disable",
+      "canonicalPath": "/api/v1/rag/tenants/{}/disable",
+      "auth": "required",
+      "unauth": {
+        "status": 401
+      },
+      "success": {
+        "status": 200,
+        "contentType": "application/json",
+        "requiredFields": []
+      },
+      "probes": {
+        "missing": null,
+        "invalid": null
+      },
+      "successProbe": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/rag/tenants/{tenantId}/resume",
+      "canonicalPath": "/api/v1/rag/tenants/{}/resume",
+      "auth": "required",
+      "unauth": {
+        "status": 401
+      },
+      "success": {
+        "status": 200,
+        "contentType": "application/json",
+        "requiredFields": []
+      },
+      "probes": {
+        "missing": null,
+        "invalid": null
+      },
+      "successProbe": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/rag/tenants/{tenantId}/suspend",
+      "canonicalPath": "/api/v1/rag/tenants/{}/suspend",
+      "auth": "required",
+      "unauth": {
+        "status": 401
+      },
+      "success": {
+        "status": 200,
+        "contentType": "application/json",
+        "requiredFields": []
+      },
+      "probes": {
+        "missing": null,
+        "invalid": null
+      },
+      "successProbe": null
     },
     {
       "method": "POST",
