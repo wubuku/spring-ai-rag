@@ -1960,6 +1960,10 @@ mvn -o -pl spring-ai-rag-core -am test \
 mvn -o -pl spring-ai-rag-core -am test \
   -Dtenant-admin-api-key.it.enabled=true \
   -Dtest=TenantAdminApiKeyIsolationPostgresIntegrationTest
+mvn -o -pl spring-ai-rag-core -am test \
+  -Dtenant-skewed-recall.it.enabled=true \
+  -Dtenant-skewed-recall.total-rows=20000 \
+  -Dtest=TenantSkewedHnswRecallPostgresIntegrationTest
 ```
 
 These suites need only a disposable PostgreSQL (Testcontainers
@@ -1969,6 +1973,13 @@ assertion connections explicitly set `lock_timeout=30s` and
 transaction fails fast instead of hanging. The HNSW + RLS performance benchmark
 is a separate gate with `-Dtenant-hnsw-bench.it.enabled=true`; its command and
 thresholds are in [quality defaults](quality-defaults.md).
+The skewed-corpus recall gate uses an 80% / 15% / 5% large/medium/small tenant
+distribution and 20,000 rows by default; set
+`-Dtenant-skewed-recall.total-rows=300000` for a production-scale run. It
+requires the 5% tenant to reach `Recall@10 >= 0.90` under the real
+`rag_app` (`NOBYPASSRLS`) role and asserts that the plan uses the
+Embedding-Profile HNSW index. Both benchmarks are registered in
+`scripts/verify-gated-it.sh`.
 
 HTTP and external-CAS suites also run behind explicit switches:
 

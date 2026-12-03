@@ -2,14 +2,15 @@
 """PostgreSQL/pgvector 版本支持矩阵探针（真实容器 + 全量迁移）。
 
 对每个版本启动一个真实 `pgvector/pgvector:pgN` 容器，按 Flyway 顺序执行
-V1–V74 全部迁移，然后验证与版本相关的关键路径：
+V1–最新版本全部迁移，然后验证与版本相关的关键路径：
 
 1. `vector` 扩展存在，版本不低于 HNSW 所需的最低版本；
 2. 迁移建出的 HNSW 索引有效，`hnsw.ef_search` 可用；
 3. `CREATE INDEX CONCURRENTLY` 可执行（EmbeddingProfileIndexManager 的建索引路径）；
 4. `SET NOT NULL` 迁移结果落地（关键列 `attnotnull = true`）；
 5. 向量余弦距离检索结果确定（同版本内最近邻返回自身）；
-6. 当前 schema 未启用 RLS（租户隔离在应用层，矩阵只确认这一事实未随版本漂移）。
+6. V80+ 的 RLS 终态：所有 `TENANT_PRIVATE` 表 ENABLE + FORCE，且每表恰有一条
+   `tenant_isolation` policy；PLATFORM_GLOBAL / CREDENTIAL 表不得误开 RLS。
 
 用法：
 
@@ -25,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import time
@@ -32,6 +34,8 @@ from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
 MIGRATIONS_DIR = PROJECT_DIR / "spring-ai-rag-core" / "src" / "main" / "resources" / "db" / "migration"
+CATALOG_FILE = (PROJECT_DIR / "spring-ai-rag-core" / "src" / "main" / "java"
+                / "com" / "springairag" / "core" / "tenant" / "TenantTableCatalog.java")
 
 MIN_VECTOR_VERSION = (0, 5, 0)  # HNSW 索引的最低 pgvector 版本
 
@@ -112,6 +116,14 @@ def vector_version_tuple(raw: str) -> tuple[int, ...]:
     return tuple(int(part) for part in raw.split(".") if part.isdigit())
 
 
+def catalog_tables(ownership: str) -> list[str]:
+    """Read the machine-readable tenant table catalog without duplicating table names."""
+    text = CATALOG_FILE.read_text(encoding="utf-8")
+    pattern = re.compile(
+        r'entry\("([^"]+)",\s*TableOwnership\.' + re.escape(ownership) + r'[^\n]*')
+    return [name.lower() for name in pattern.findall(text)]
+
+
 def probe(version: str, keep: bool) -> dict:
     image = f"pgvector/pgvector:pg{version}"
     container = f"rag-pg-matrix-{version}"
@@ -135,7 +147,7 @@ def probe(version: str, keep: bool) -> dict:
             psql(container, migration.read_text(encoding="utf-8"), single_transaction=True)
         facts["migration_count"] = len(migrations)
         facts["migration_seconds"] = round(time.monotonic() - started, 2)
-        check("全量迁移 V1–V74 执行成功", len(migrations) == 74,
+        check("全量迁移 V1–最新版本执行成功", len(migrations) >= 88,
               f"{len(migrations)} files applied")
 
         ext_version = psql(
@@ -227,21 +239,87 @@ def probe(version: str, keep: bool) -> dict:
               f"nearest={nearest!r}")
         psql(container, "DROP TABLE matrix_vector_probe;")
 
-        # RLS 事实：当前 schema 不用 RLS，矩阵只确认没有随版本意外启用。
-        rls_tables = psql(
+        # V80+ 终态：catalog 中 TENANT_PRIVATE 表必须 ENABLE + FORCE 且只有规范 policy；
+        # 非租户私有表不得被误开 RLS。名单从 Java catalog 动态读取，避免文档/脚本漂移。
+        private_tables = catalog_tables("TENANT_PRIVATE")
+        non_private_tables = catalog_tables("PLATFORM_GLOBAL") + catalog_tables("CREDENTIAL")
+        table_list = "'" + ",".join(private_tables) + "'"
+        rls_rows = psql(
             container,
-            """
-            SELECT c.relname FROM pg_class c
+            f"""
+            SELECT lower(c.relname) || '|' || c.relrowsecurity::text || '|'
+                   || c.relforcerowsecurity::text
+            FROM pg_class c
             JOIN pg_namespace n ON n.oid = c.relnamespace
-            WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relrowsecurity
+            WHERE n.nspname = 'public' AND c.relkind = 'r'
+              AND lower(c.relname) = ANY (string_to_array({table_list}, ','))
             ORDER BY c.relname;
             """,
         )
-        policy_count = psql(container, "SELECT count(*) FROM pg_policies;")
-        facts["rls_tables"] = [line for line in rls_tables.splitlines() if line]
-        check("RLS 未被隐式启用（租户隔离仍在应用层）",
-              not facts["rls_tables"] and policy_count.strip() == "0",
-              f"rls_tables={facts['rls_tables']} policies={policy_count.strip()}")
+        rls_state: dict[str, tuple[bool, bool]] = {}
+        for row in rls_rows.splitlines():
+            if not row:
+                continue
+            table, enabled, forced = row.split("|", 2)
+            rls_state[table] = (enabled.lower() == "true", forced.lower() == "true")
+        missing = [t for t in private_tables if t not in rls_state]
+        not_forced = [t for t, (enabled, forced) in rls_state.items()
+                      if not (enabled and forced)]
+        policy_rows = psql(
+            container,
+            f"""
+            SELECT lower(tablename) || '|' || policyname || '|'
+                   || coalesce(qual::text, '') || '|' || coalesce(with_check::text, '')
+            FROM pg_policies
+            WHERE schemaname = 'public'
+              AND lower(tablename) = ANY (string_to_array({table_list}, ','))
+            ORDER BY tablename, policyname;
+            """,
+        )
+        policies: dict[str, list[tuple[str, str, str]]] = {}
+        for row in policy_rows.splitlines():
+            if not row:
+                continue
+            table, name, qual, with_check = row.split("|", 3)
+            policies.setdefault(table, []).append((name, qual, with_check))
+        bad_policies = []
+        for table in private_tables:
+            rows = policies.get(table, [])
+            if len(rows) != 1 or rows[0][0] != "tenant_isolation":
+                bad_policies.append(f"{table}: policies={rows}")
+                continue
+            _, qual, with_check = rows[0]
+            for expr in (qual, with_check):
+                if not expr or "current_setting('app.current_tenant_id'" not in expr \
+                        or re.search(r"(?is)\bor\s*\(?\s*true\b", expr):
+                    bad_policies.append(f"{table}: unsafe={expr}")
+        non_private_list = "'" + ",".join(non_private_tables) + "'"
+        non_private_rls = psql(
+            container,
+            f"""
+            SELECT c.relname FROM pg_class c
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relrowsecurity
+              AND lower(c.relname) = ANY (string_to_array({non_private_list}, ','))
+            ORDER BY c.relname;
+            """,
+        )
+        facts["rls_private_tables"] = len(private_tables)
+        facts["rls_policy_count"] = len([r for r in policy_rows.splitlines() if r])
+        facts["rls_non_private_enabled"] = [
+            line for line in non_private_rls.splitlines() if line
+        ]
+        check(
+            "V80+ RLS 终态（TENANT_PRIVATE ENABLE+FORCE + 唯一规范 policy）",
+            not missing and not not_forced and not bad_policies,
+            f"tables={len(private_tables)} missing={missing} not_forced={not_forced} "
+            f"bad_policies={bad_policies}",
+        )
+        check(
+            "非 TENANT_PRIVATE 表未被误开 RLS",
+            not facts["rls_non_private_enabled"],
+            f"enabled={facts['rls_non_private_enabled']}",
+        )
 
     except Exception as error:  # noqa: BLE001 - 汇总为矩阵失败，不吞掉细节
         facts["error"] = str(error)

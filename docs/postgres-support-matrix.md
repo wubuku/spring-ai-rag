@@ -47,15 +47,12 @@ Each version runs:
    (`rag_collection.collection_key`, `rag_embedding_jobs.document_kind` /
    `chunker_version`, `rag_api_key.principal_id` / `credential_version`) have
    `attnotnull = true` after migration;
-7. **RLS fact (post-V80/V82/V85 update)**: since V80/V82/V85 the schema enables
-   `ENABLE + FORCE ROW LEVEL SECURITY` with the canonical `tenant_isolation` policy on
-   48 `TENANT_PRIVATE` tables (24 `PLATFORM_GLOBAL` and 4 `CREDENTIAL` tables remain
-   RLS-free; `rag.tenant.mode=SINGLE` keeps RLS/verifier off by default, while `STRICT`
-   enforces them at startup via `TenantRlsVerifier`). Note: `scripts/verify-postgres-version-matrix.py`
-   still carries its pre-V80 no-RLS probe and has not yet been updated to per-table RLS
-   assertions; PG 16 RLS verification is currently covered by
-   `TenantRlsVerifierPostgresIntegrationTest`, `TenantRlsIsolationPostgresIntegrationTest`,
-   and `scripts/verify-multi-tenancy-rls.sh`.
+7. **RLS terminal state**: the matrix script reads the tenant table catalog dynamically
+   and asserts that every one of the 48 `TENANT_PRIVATE` tables has
+   `ENABLE + FORCE ROW LEVEL SECURITY` and exactly one canonical `tenant_isolation`
+   policy; the 24 `PLATFORM_GLOBAL` and 4 `CREDENTIAL` tables must remain RLS-free.
+   `rag.tenant.mode=SINGLE` keeps RLS/verifier off by default, while `STRICT` enforces
+   them at startup via `TenantRlsVerifier`.
 
 On top of that, the **core gated suites** cover the main retrieval and data-lifecycle paths:
 
@@ -85,11 +82,9 @@ only the core set above to avoid duplicated cost.
   tune them at runtime, so they are not a version difference.
 - PostgreSQL 18 image and core paths are verified, but 18 is not yet in the “full gated
   nightly” set; promoting 18 to default requires running the full suite first.
-- RLS: V80/V82/V85 enable `ENABLE + FORCE ROW LEVEL SECURITY` and `tenant_isolation`
-  policies on 48 `TENANT_PRIVATE` tables (verified on PG 16 by the multi-tenancy gated
-  suites). Updating the legacy “RLS not implicitly enabled” check in
-  `scripts/verify-postgres-version-matrix.py` to per-table policy assertions across
-  PG 15/17/18 remains open.
+- RLS: the matrix probe has verified `ENABLE + FORCE`, the single canonical
+  `tenant_isolation` policy, and non-private-table exclusion across all 48
+  `TENANT_PRIVATE` tables on PG 16; PG 15/17/18 use the same probe.
 
 ## Reproducing locally
 

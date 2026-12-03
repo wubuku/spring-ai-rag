@@ -1704,6 +1704,10 @@ mvn -o -pl spring-ai-rag-core -am test \
 mvn -o -pl spring-ai-rag-core -am test \
   -Dtenant-admin-api-key.it.enabled=true \
   -Dtest=TenantAdminApiKeyIsolationPostgresIntegrationTest
+mvn -o -pl spring-ai-rag-core -am test \
+  -Dtenant-skewed-recall.it.enabled=true \
+  -Dtenant-skewed-recall.total-rows=20000 \
+  -Dtest=TenantSkewedHnswRecallPostgresIntegrationTest
 ```
 
 这些套件只依赖一次性 PostgreSQL（Testcontainers `pgvector/pgvector:pg16`），
@@ -1711,6 +1715,11 @@ mvn -o -pl spring-ai-rag-core -am test \
 `statement_timeout=900000`，避免非事务 DDL 等待并发事务时无限挂死。
 HNSW + RLS 性能基准是独立门槛，开关 `-Dtenant-hnsw-bench.it.enabled=true`，
 命令与通过标准见[质量默认](quality-defaults-zh-CN.md)。
+倾斜语料召回基准使用 80% / 15% / 5% 的大中小租户分布，默认 20,000 行，
+可通过 `-Dtenant-skewed-recall.total-rows=300000` 扩到生产规模；它要求 5% 小租户
+在真实 `rag_app`（`NOBYPASSRLS`）角色下 `Recall@10 >= 0.90`，并断言执行计划命中
+按 Embedding Profile 创建的 HNSW 索引。两类基准都已登记到
+`scripts/verify-gated-it.sh`。
 
 HTTP 与外部 CAS 专项套件同样按开关运行：
 

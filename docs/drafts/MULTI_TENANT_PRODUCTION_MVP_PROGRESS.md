@@ -14,7 +14,8 @@
 | WP-MVP-4 | ✅ 完成 | ~35m | operator console typecheck/build 绿；Mock Playwright 7/7 绿 |
 | WP-MVP-5 | ✅ 完成 | ~22m | Vitest 93 files / 1152 tests；20 项 lint；build、静态产物 `diff -r`、性能预算全绿 |
 | WP-MVP-6 | ✅ 完成 | ~35m | 新旧 compose config、env 消费者、真实 PG 角色 init/权限、运营控制台镜像与 nginx 校验全绿 |
-| WP-MVP-7..10 | 待开始 | — | — |
+| WP-MVP-7 | ✅ 完成 | ~23m | PG16 版本矩阵 88 migrations / 48 private RLS tables PASS；倾斜 HNSW Recall@10 1.0000、P95 14.891ms、计划命中 HNSW |
+| WP-MVP-8..10 | 待开始 | — | — |
 
 ## 2. Checkpoint
 
@@ -22,11 +23,11 @@
 |---|---|---|
 | 开工 | 待创建 | 规划 + 账本落盘 |
 | WP-MVP-1 完成 | `491ffbb7` | bootstrapRole 全链路（Command→SqlExecutor→Lifecycle→ApiKeyService→OperatorConsole）+ 聚合/合规修复 |
-| WP-MVP-2 完成 | `本 WP checkpoint commit` | TENANT_ADMIN CREDENTIAL 租户隔离、防提权、最后 ADMIN 保护与真实 PG 验证 |
+| WP-MVP-2 完成 | `4cb5f5c7` | TENANT_ADMIN CREDENTIAL 租户隔离、防提权、最后 ADMIN 保护与真实 PG 验证 |
 | WP-MVP-3 完成 | `67af80fd` | 租户自助只读配额/用量端点 |
-| WP-MVP-4 完成 | `本 WP checkpoint commit` | 运营控制台内存凭据解锁与真实/Mock 切换 |
-| WP-MVP-5 完成 | `本 WP checkpoint commit` | 客户 WebUI 三角色解锁、角色导航与配额显隐 |
-| WP-MVP-6 完成 | `本 WP checkpoint commit` | 多租户生产 compose、三角色初始化与运营控制台托管 |
+| WP-MVP-4 完成 | `90dbc3c7` | 运营控制台内存凭据解锁与真实/Mock 切换 |
+| WP-MVP-5 完成 | `3551756d` | 客户 WebUI 三角色解锁、角色导航与配额显隐 |
+| WP-MVP-6 完成 | `a1814105` | 多租户生产 compose、三角色初始化与运营控制台托管 |
 
 ## 3. 验证记录
 
@@ -133,6 +134,24 @@
   `rag_app` 自建表被 `permission denied for schema public` 拒绝。
 - `docker build ... spring-ai-rag-operator-console:wp6-check` → PASS；容器首页 200，
   `nginx -t` 通过。
+
+### WP-MVP-7（完成）
+
+- `scripts/verify-postgres-version-matrix.py` 从硬编码 V74 升级为“至少 V88”，并从
+  `TenantTableCatalog` 动态读取租户表清单；V80+ 逐表断言 `TENANT_PRIVATE` 的
+  `ENABLE + FORCE`、唯一规范 `tenant_isolation` 策略和 `PLATFORM_GLOBAL` /
+  `CREDENTIAL` 的 RLS 排除项。
+- 新增 `TenantSkewedHnswRecallPostgresIntegrationTest`：80% / 15% / 5% 大中小租户、
+  默认 20k 行（可扩到 300k）、真实 PG16 + pgvector 0.8.7、独立 `rag_app`
+  `NOBYPASSRLS` 角色；强制会话级 `hnsw.iterative_scan=relaxed_order`、
+  `hnsw.max_scan_tuples=200000`、`hnsw.ef_search=100`。
+- 小租户查询取自真实行向量并加 `N(0,0.002)` 扰动；精确顺序扫描作为 Recall 真值，
+  近似路径必须命中 Embedding Profile HNSW。
+- 实测 20k：`Recall@10=1.0000`、HNSW P95 `14.891 ms`、`planUsesHnsw=true`。
+- PG16 矩阵实测：PostgreSQL 16.15、pgvector 0.8.7、88 migrations、
+  48 张 private RLS 表、0 missing / 0 not-forced / 0 bad-policy、非私有表 0 误开。
+- 新套件已登记到 `scripts/verify-gated-it.sh`，双语测试指南已登记命令与 300k 扩展方式；
+  双语 PostgreSQL 支持矩阵已移除“矩阵仍是旧 RLS 探针”的过期说明。
 
 ## 4. 红绿证明
 

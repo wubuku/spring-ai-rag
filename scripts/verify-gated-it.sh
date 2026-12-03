@@ -78,6 +78,7 @@ ALL_SUITES=(
   "tenant-admin-api-key:TenantAdminApiKeyIsolationPostgresIntegrationTest"
   "strict-app-role:TenantStrictAppRoleHttpIntegrationTest"
   "tenant-hnsw-bench:TenantHnswRlsBenchmarkPostgresIntegrationTest"
+  "tenant-skewed-recall:TenantSkewedHnswRecallPostgresIntegrationTest"
   "operator-http:OperatorConsoleStrictHttpPostgresIntegrationTest"
   "external-cas:DocumentMutationExternalCasPostgresIntegrationTest"
   "derived-cleanup:TombstoneDerivedIndexCleanupPostgresIntegrationTest"
