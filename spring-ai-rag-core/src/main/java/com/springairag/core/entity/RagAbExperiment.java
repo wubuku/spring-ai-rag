@@ -18,7 +18,7 @@ import java.util.Map;
     @Index(name = "idx_rag_ab_exp_status", columnList = "status"),
     @Index(name = "idx_rag_ab_exp_created", columnList = "created_at")
 })
-public class RagAbExperiment {
+public class RagAbExperiment extends TenantPrivateEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

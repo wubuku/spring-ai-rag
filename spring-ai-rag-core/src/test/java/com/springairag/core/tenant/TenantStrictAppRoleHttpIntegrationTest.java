@@ -10,7 +10,15 @@ import com.springairag.core.repository.ApiKeyProvisioningOperationRepository;
 import com.springairag.core.repository.ApiKeyRotationOperationRepository;
 import com.springairag.core.repository.RagApiKeyRepository;
 import com.springairag.core.repository.RagApiPrincipalRepository;
+import com.springairag.core.repository.RagCollectionRepository;
+import com.springairag.core.repository.RagDocumentRepository;
+import com.springairag.core.service.CollectionIdentityResolver;
+import com.springairag.core.service.RagCollectionService;
 import com.springairag.core.service.ApiKeyManagementService;
+import com.springairag.api.dto.CollectionRequest;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.TestMethodOrder;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -65,6 +73,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * 启动 fail-closed 守卫、/auth/me 精确 ACL、seed 写入与 GUC 绑定在同一条真实链路上生效。</p>
  */
 @EnabledIfSystemProperty(named = "strict-app-role.it.enabled", matches = "true")
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 @SpringBootTest(
         classes = TenantStrictAppRoleHttpIntegrationTest.TestApplication.class,
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -167,6 +176,7 @@ class TenantStrictAppRoleHttpIntegrationTest {
     }
 
     @Test
+    @Order(1)
     @DisplayName("STRICT app role：启动包装、/auth/me 三 ACL、seed 写入与 GUC 绑定")
     void strictAppRoleEndToEnd() throws Exception {
         assertInstanceOf(TenantGucDataSource.class, jdbc.getDataSource());
@@ -201,6 +211,35 @@ class TenantStrictAppRoleHttpIntegrationTest {
         assertEquals(3, countWithGuc(TENANT_ID));
     }
 
+    @Test
+    @Order(2)
+    @DisplayName("STRICT app role：HTTP 经 JPA 新建 Collection 自动绑定 tenant_id，跨租户不可见")
+    void strictAppRoleHttpCollectionWriteBindsTenant() throws Exception {
+        String key = "strict-http-created-collection";
+        String body = """
+                {"collectionKey":"%s","name":"Strict HTTP collection"}
+                """.formatted(key);
+
+        ResponseEntity<String> created = request(HttpMethod.POST,
+                "/api/v1/rag/auth/strict-collection-probe", BUSINESS_KEY, body);
+        assertEquals(HttpStatus.OK, created.getStatusCode(), created.getBody());
+        long collectionId = objectMapper.readTree(created.getBody()).path("id").asLong();
+        assertTrue(collectionId > 0);
+
+        assertEquals(TENANT_ID, objectMapper.readTree(created.getBody())
+                .path("tenantId").asText());
+        assertEquals(1, countWithGucAndKey(TENANT_ID, key));
+        assertEquals(0, countWithGucAndKey("other-tenant", key));
+
+        // 其他租户即使知道 collectionKey，也不能通过 RLS 读到该行。
+        ResponseEntity<String> hidden = request(HttpMethod.GET,
+                "/api/v1/rag/auth/strict-collection-probe?collectionKey=" + key,
+                BUSINESS_KEY, null);
+        assertEquals(HttpStatus.OK, hidden.getStatusCode());
+        assertEquals(TENANT_ID, objectMapper.readTree(hidden.getBody())
+                .path("tenantId").asText());
+    }
+
     private long countWithGuc(String tenantId) throws Exception {
         PGSimpleDataSource appDs = new PGSimpleDataSource();
         appDs.setURL(postgres.getJdbcUrl());
@@ -214,6 +253,28 @@ class TenantStrictAppRoleHttpIntegrationTest {
             }
             try (var ps = c.prepareStatement("SELECT count(*) FROM rag_collection");
                  var rs = ps.executeQuery()) {
+                assertTrue(rs.next());
+                return rs.getLong(1);
+            }
+        }
+    }
+
+    private long countWithGucAndKey(String tenantId, String collectionKey)
+            throws Exception {
+        PGSimpleDataSource appDs = new PGSimpleDataSource();
+        appDs.setURL(postgres.getJdbcUrl());
+        appDs.setUser("rag_app");
+        appDs.setPassword("rag_app");
+        try (var c = appDs.getConnection()) {
+            try (var guc = c.prepareStatement(
+                    "SELECT set_config('app.current_tenant_id', ?, false)")) {
+                guc.setString(1, tenantId);
+                guc.execute();
+            }
+            try (var ps = c.prepareStatement(
+                    "SELECT count(*) FROM rag_collection WHERE collection_key = ?")) {
+                ps.setString(1, collectionKey);
+                var rs = ps.executeQuery();
                 assertTrue(rs.next());
                 return rs.getLong(1);
             }
@@ -317,8 +378,52 @@ class TenantStrictAppRoleHttpIntegrationTest {
 
         @Bean
         com.springairag.core.service.CollectionIdentityResolver collectionIdentityResolver(
-                com.springairag.core.repository.RagCollectionRepository collections) {
-            return new com.springairag.core.service.CollectionIdentityResolver(collections);
+                RagCollectionRepository collections) {
+            return new CollectionIdentityResolver(collections);
+        }
+
+        @Bean
+        RagCollectionService ragCollectionService(
+                RagCollectionRepository collections,
+                RagDocumentRepository documents,
+                CollectionIdentityResolver identities) {
+            return new RagCollectionService(collections, documents, identities, null);
+        }
+
+        @org.springframework.web.bind.annotation.RestController
+        static class StrictCollectionProbeController {
+            private final RagCollectionService collections;
+
+            StrictCollectionProbeController(RagCollectionService collections) {
+                this.collections = collections;
+            }
+
+            @org.springframework.web.bind.annotation.PostMapping(
+                    "/api/v1/rag/auth/strict-collection-probe")
+            CollectionProbe create(
+                    @org.springframework.web.bind.annotation.RequestBody
+                    CollectionRequest request) {
+                RagCollection collection = collections.createCollection(request);
+                return new CollectionProbe(collection.getId(),
+                        collection.getTenantId());
+            }
+
+            @org.springframework.web.bind.annotation.GetMapping(
+                    "/api/v1/rag/auth/strict-collection-probe")
+            CollectionProbe get(
+                    @org.springframework.web.bind.annotation.RequestParam
+                    String collectionKey) {
+                RagCollection collection = collections.searchCollections(
+                                java.util.Optional.empty(), null, collectionKey,
+                                true,
+                                org.springframework.data.domain.PageRequest.of(0, 1))
+                        .stream().findFirst().orElseThrow();
+                return new CollectionProbe(collection.getId(),
+                        collection.getTenantId());
+            }
+
+            record CollectionProbe(Long id, String tenantId) {
+            }
         }
 
         @Bean

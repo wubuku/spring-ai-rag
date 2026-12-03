@@ -20,7 +20,7 @@ import java.util.UUID;
     @Index(name = "idx_rag_log_strategy", columnList = "retrieval_strategy"),
     @Index(name = "idx_rag_log_created", columnList = "created_at")
 })
-public class RagRetrievalLog {
+public class RagRetrievalLog extends TenantPrivateEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

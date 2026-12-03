@@ -21,6 +21,14 @@ public class RagEmbeddingProperties {
     private String distanceMetric = "COSINE";
     private String normalization = "PROVIDER_DEFAULT";
     private Map<String, RagEmbeddingProfileProperties> profiles = new LinkedHashMap<>();
+    /**
+     * 应用启动时是否允许管理 HNSW 索引。
+     *
+     * <p>生产多租户编排以 {@code rag_app} 运行应用，而建索引由一次性
+     * {@code rag_migrator} bootstrap 完成；应用角色只验证索引存在，避免给业务角色
+     * DDL 权限。默认 {@code true} 保持单租户和既有部署零破坏。</p>
+     */
+    private boolean manageProfileIndexes = true;
 
     public String getApiKey() {
         return apiKey;
@@ -108,6 +116,14 @@ public class RagEmbeddingProperties {
 
     public void setProfiles(Map<String, RagEmbeddingProfileProperties> profiles) {
         this.profiles = profiles == null ? new LinkedHashMap<>() : new LinkedHashMap<>(profiles);
+    }
+
+    public boolean isManageProfileIndexes() {
+        return manageProfileIndexes;
+    }
+
+    public void setManageProfileIndexes(boolean manageProfileIndexes) {
+        this.manageProfileIndexes = manageProfileIndexes;
     }
 
 }

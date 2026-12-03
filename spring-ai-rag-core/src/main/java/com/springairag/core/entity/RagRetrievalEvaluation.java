@@ -18,7 +18,7 @@ import java.util.Map;
     @Index(name = "idx_rag_eval_method", columnList = "evaluation_method"),
     @Index(name = "idx_rag_eval_created", columnList = "created_at")
 })
-public class RagRetrievalEvaluation {
+public class RagRetrievalEvaluation extends TenantPrivateEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

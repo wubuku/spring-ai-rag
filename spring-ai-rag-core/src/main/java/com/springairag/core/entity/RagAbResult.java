@@ -20,7 +20,7 @@ import java.util.Map;
     @Index(name = "idx_rag_ab_res_session", columnList = "session_id"),
     @Index(name = "idx_rag_ab_res_created", columnList = "created_at")
 })
-public class RagAbResult {
+public class RagAbResult extends TenantPrivateEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

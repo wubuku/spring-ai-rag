@@ -15,7 +15,8 @@
 | WP-MVP-5 | ✅ 完成 | ~22m | Vitest 93 files / 1152 tests；20 项 lint；build、静态产物 `diff -r`、性能预算全绿 |
 | WP-MVP-6 | ✅ 完成 | ~35m | 新旧 compose config、env 消费者、真实 PG 角色 init/权限、运营控制台镜像与 nginx 校验全绿 |
 | WP-MVP-7 | ✅ 完成 | ~23m | PG16 版本矩阵 88 migrations / 48 private RLS tables PASS；倾斜 HNSW Recall@10 1.0000、P95 14.891ms、计划命中 HNSW |
-| WP-MVP-8..10 | 待开始 | — | — |
+| WP-MVP-8 前置 | ✅ 完成 | ~45m | 真实 `rag_app`（NOSUPERUSER NOBYPASSRLS）STRICT HTTP 建 Collection 写入绑定 `tenant_id`；跨租户不可见；实体/raw SQL 写入租户绑定补齐；应用无 DDL 启动边界已验证 |
+| WP-MVP-8..10 | 进行中 | — | 三角色全链路 E2E、文档门禁与全量回归待完成 |
 
 ## 2. Checkpoint
 
@@ -28,6 +29,7 @@
 | WP-MVP-4 完成 | `90dbc3c7` | 运营控制台内存凭据解锁与真实/Mock 切换 |
 | WP-MVP-5 完成 | `3551756d` | 客户 WebUI 三角色解锁、角色导航与配额显隐 |
 | WP-MVP-6 完成 | `a1814105` | 多租户生产 compose、三角色初始化与运营控制台托管 |
+| WP-MVP-8 前置 | 待提交 | STRICT 真实 HTTP 写入租户绑定 + app 角色无 DDL 索引启动边界 |
 
 ## 3. 验证记录
 
@@ -152,6 +154,50 @@
   48 张 private RLS 表、0 missing / 0 not-forced / 0 bad-policy、非私有表 0 误开。
 - 新套件已登记到 `scripts/verify-gated-it.sh`，双语测试指南已登记命令与 300k 扩展方式；
   双语 PostgreSQL 支持矩阵已移除“矩阵仍是旧 RLS 探针”的过期说明。
+
+### WP-MVP-8 前置（完成）
+
+**发现（真实 STRICT 阻塞）**：JPA 实体 `RagCollection` / `RagDocument` / `RagEmbedding` /
+`RagDocumentVersion` 等未映射 `tenant_id`，JPA INSERT 会落数据库默认 `default`；当 GUC 为
+`acme` 时被 V80 `WITH CHECK` 拒绝。原 STRICT IT 主要用超级用户预置数据，只验证读取，
+未覆盖业务 HTTP 新建写入。另一个生产启动风险是 `EmbeddingProfileBootstrap` 以 `rag_app`
+执行 `CREATE INDEX CONCURRENTLY`，而生产 app 角色无 DDL 权限。
+
+**修复**：
+
+- 新增 `TenantPrivateEntity` 基类，在 JPA `@PrePersist` / `@PreUpdate` 从
+  `TenantContext` 显式绑定 `tenant_id`；无上下文时保留数据库 `default` 兼容 SINGLE。
+- 已接入 `RagCollection`、`RagDocument`、`RagEmbedding`、`RagDocumentVersion`、
+  `CollectionProvisioningOperation`、`RagChatHistory`、`RagRetrievalLog`、
+  `RagRetrievalEvaluation`、`RagUserFeedback`、`RagAbExperiment`、`RagAbResult`、
+  `FsFile`、`FsImportBatch`。
+- raw SQL 写入显式绑定租户：embedding 批量写入、embedding state、embedding jobs、
+  keyword chunks/local index state、文档 source namespace/idempotency、sync run/item、
+  chat reference/summary/turn operation、feedback document reference。
+- `EmbeddingProfileBootstrap` 新增 `rag.embedding.manage-profile-indexes`（默认 `true`，
+  单租户零破坏）。多租户 compose 设为 `false`：应用只读验证已由受控 DDL 角色准备的
+  HNSW 索引，不提升 `rag_app` 权限。
+- 新增 `scripts/prepare-multi-tenant-embedding-index.sh`，由 `rag_migrator` 在迁移后、
+  应用启动前预注册活动 Profile 并预建部分 HNSW；bootstrap 主脚本已接入该步骤。
+
+**验证**：
+
+- `mvn ... -Dtest='EmbeddingPersistenceServiceTest,KeywordIndexPersistenceServiceTest,...' test`
+  → 363 tests / 0 failures / 13 skipped（gated PG 默认跳过）。
+- `TenantStrictAppRoleHttpIntegrationTest` 启用真实 Testcontainers PG16 +
+  `rag_app NOSUPERUSER NOBYPASSRLS` → 2 tests / 0 failures / 0 skipped；HTTP 新建
+  Collection 写入 `tenant_id=scenemill-prod`，同租户可见、其他租户 GUC 不可见。
+- `EmbeddingProfileBootstrapTest,EmbeddingProfileIndexManagerTest` → 12 tests / 0 failures；
+  默认 `manageProfileIndexes=true` 仍调用 `ensureIndex`，生产只读模式调用
+  `requireIndexReady` 且不执行 DDL。
+- `node scripts/verify-env-example-consumers.mjs` → 43 declared / PASS。
+- `bash -n` 新脚本与 bootstrap 脚本 → PASS；带必需 env 的
+  `docker compose -f docker/docker-compose.multi-tenant.yml config --quiet` → PASS。
+- `git diff --check` → PASS。
+
+**实际墙钟偏差**：WP1–7 合计约 235m，计划 425–540m，提前约 45–56%；主要因为多项
+门禁复用已有容器与测试基础设施。新增真实 STRICT 写入缺口属原计划未列出的关键前置，
+本 checkpoint 已单独落账。
 
 ## 4. 红绿证明
 

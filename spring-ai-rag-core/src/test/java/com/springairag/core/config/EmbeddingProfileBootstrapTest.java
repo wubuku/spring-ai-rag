@@ -30,7 +30,8 @@ class EmbeddingProfileBootstrapTest {
         modelResolver = mock(EmbeddingProfileModelResolver.class);
         jdbcTemplate = mock(JdbcTemplate.class);
         bootstrap = new EmbeddingProfileBootstrap(
-                profileRegistry, indexManager, modelResolver, jdbcTemplate);
+                profileRegistry, indexManager, modelResolver, jdbcTemplate,
+                new com.springairag.core.config.RagProperties());
         when(profileRegistry.initialize()).thenReturn(active);
         when(profileRegistry.getConfiguredProfiles())
                 .thenReturn(Map.of(active.profileKey(), active));
@@ -48,5 +49,22 @@ class EmbeddingProfileBootstrapTest {
                 WHERE active_embedding_profile_id IS NULL
                 """, active.id());
         verify(indexManager).ensureIndex(active);
+    }
+
+    @Test
+    void whenIndexManagementIsDisabledOnlyRequiresPreparedIndex() {
+        com.springairag.core.config.RagProperties properties =
+                new com.springairag.core.config.RagProperties();
+        properties.getEmbedding().setManageProfileIndexes(false);
+        EmbeddingProfileBootstrap readOnlyBootstrap =
+                new EmbeddingProfileBootstrap(
+                        profileRegistry, indexManager, modelResolver,
+                        jdbcTemplate, properties);
+
+        readOnlyBootstrap.run(new DefaultApplicationArguments());
+
+        verify(indexManager).requireIndexReady(active);
+        verify(indexManager, org.mockito.Mockito.never()).ensureIndex(active);
+        verify(indexManager, org.mockito.Mockito.never()).dropIndex(active);
     }
 }

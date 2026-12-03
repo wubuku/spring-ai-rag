@@ -23,16 +23,19 @@ public class EmbeddingProfileBootstrap implements ApplicationRunner {
     private final EmbeddingProfileIndexManager indexManager;
     private final EmbeddingProfileModelResolver modelResolver;
     private final JdbcTemplate jdbcTemplate;
+    private final RagEmbeddingProperties properties;
 
     public EmbeddingProfileBootstrap(
             EmbeddingProfileRegistry profileRegistry,
             EmbeddingProfileIndexManager indexManager,
             EmbeddingProfileModelResolver modelResolver,
-            JdbcTemplate jdbcTemplate) {
+            JdbcTemplate jdbcTemplate,
+            RagProperties ragProperties) {
         this.profileRegistry = profileRegistry;
         this.indexManager = indexManager;
         this.modelResolver = modelResolver;
         this.jdbcTemplate = jdbcTemplate;
+        this.properties = ragProperties.getEmbedding();
     }
 
     @Override
@@ -44,12 +47,18 @@ public class EmbeddingProfileBootstrap implements ApplicationRunner {
                 SET active_embedding_profile_id = ?
                 WHERE active_embedding_profile_id IS NULL
                 """, active.id());
-        profileRegistry.getConfiguredProfiles().values().stream()
-                .filter(EmbeddingProfile::enabled)
-                .forEach(indexManager::ensureIndex);
-        profileRegistry.findAll().stream()
-                .filter(profile -> !profile.enabled())
-                .forEach(indexManager::dropIndex);
+        if (properties.isManageProfileIndexes()) {
+            profileRegistry.getConfiguredProfiles().values().stream()
+                    .filter(EmbeddingProfile::enabled)
+                    .forEach(indexManager::ensureIndex);
+            profileRegistry.findAll().stream()
+                    .filter(profile -> !profile.enabled())
+                    .forEach(indexManager::dropIndex);
+        } else {
+            profileRegistry.getConfiguredProfiles().values().stream()
+                    .filter(EmbeddingProfile::enabled)
+                    .forEach(indexManager::requireIndexReady);
+        }
         log.info("Active embedding profile ready: key={}, model={}, dimensions={}",
                 active.profileKey(), active.modelName(), active.dimensions());
     }

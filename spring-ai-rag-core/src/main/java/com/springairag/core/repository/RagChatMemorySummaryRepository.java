@@ -67,13 +67,15 @@ public class RagChatMemorySummaryRepository {
                     INSERT INTO rag_chat_memory_summary (
                         owner_principal_id, session_id, summary_text,
                         summarized_through_history_id, estimated_tokens,
-                        summary_model_ref, version, created_at, updated_at
+                        summary_model_ref, version, created_at, updated_at,
+                        tenant_id
                     ) VALUES (?, ?, ?, ?, ?, ?, 1, CURRENT_TIMESTAMP,
-                        CURRENT_TIMESTAMP)
+                        CURRENT_TIMESTAMP, COALESCE(?, 'default'))
                     ON CONFLICT (owner_principal_id, session_id) DO NOTHING
                     """,
                     principal.id(), sessionId, summaryText,
-                    summarizedThroughHistoryId, estimatedTokens, modelRef);
+                    summarizedThroughHistoryId, estimatedTokens, modelRef,
+                    com.springairag.core.tenant.TenantSql.currentTenantId());
             return inserted == 1;
         }
         return jdbcTemplate.update("""

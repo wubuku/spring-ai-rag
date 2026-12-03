@@ -410,6 +410,9 @@ rag:
     profile-key: ${RAG_EMBEDDING_PROFILE_KEY:siliconflow-bge-m3-1024-v1}
     provider: ${RAG_EMBEDDING_PROVIDER:siliconflow}
     model-revision: ${RAG_EMBEDDING_MODEL_REVISION:unspecified}
+    # 单租户/既有部署默认由应用维护 HNSW；多租户生产编排设为 false，
+    # 由 rag_migrator bootstrap 预建索引，rag_app 只读验证，保持 NOBYPASSRLS + 无 DDL。
+    manage-profile-indexes: ${RAG_EMBEDDING_MANAGE_PROFILE_INDEXES:true}
     distance-metric: COSINE
     normalization: PROVIDER_DEFAULT
 

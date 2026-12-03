@@ -21,7 +21,7 @@ import java.util.Map;
     @Index(name = "idx_doc_version_hash", columnList = "content_hash"),
     @Index(name = "idx_doc_version_created", columnList = "created_at")
 })
-public class RagDocumentVersion {
+public class RagDocumentVersion extends TenantPrivateEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

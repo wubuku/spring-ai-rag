@@ -140,9 +140,10 @@ public class DocumentSyncRunService {
                             id, collection_id, source_namespace, client_run_id,
                             lease_token_hash, sync_generation,
                             snapshot_start_sequence, snapshot_mode,
-                            missing_policy, status, lease_expires_at
+                            missing_policy, status, lease_expires_at, tenant_id
                         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE',
-                            CURRENT_TIMESTAMP + (? * INTERVAL '1 second'))
+                            CURRENT_TIMESTAMP + (? * INTERVAL '1 second'),
+                            COALESCE(?, 'default'))
                         """,
                         runId,
                         collection.getId(),
@@ -153,7 +154,8 @@ public class DocumentSyncRunService {
                         snapshotStartSequence,
                         request.snapshotMode().name(),
                         request.missingPolicy().name(),
-                        leaseSeconds);
+                        leaseSeconds,
+                        com.springairag.core.tenant.TenantSql.currentTenantId());
                 return toResponse(
                         requireRun(runId, collection.getId(), namespace),
                         collectionKey);
@@ -656,15 +658,18 @@ public class DocumentSyncRunService {
         jdbcTemplate.update("""
                 INSERT INTO rag_document_sync_run_items (
                     run_id, external_id, document_kind, item_fingerprint,
-                    source_revision, status, error_code, error_message
+                    source_revision, status, error_code, error_message,
+                    tenant_id
                 ) VALUES (?, ?, ?, ?, ?, 'FAILED',
-                    'SYNC_RUN_ITEM_IN_PROGRESS', 'Item is being processed')
+                    'SYNC_RUN_ITEM_IN_PROGRESS', 'Item is being processed',
+                    COALESCE(?, 'default'))
                 """,
                 runId,
                 externalId,
                 item.documentKind().name(),
                 fingerprint,
-                item.sourceRevision());
+                item.sourceRevision(),
+                com.springairag.core.tenant.TenantSql.currentTenantId());
     }
 
     private DocumentMutationService.SyncItemMutation applySyncMutation(
@@ -732,8 +737,9 @@ public class DocumentSyncRunService {
                         INSERT INTO rag_document_sync_run_items (
                             run_id, external_id, document_kind,
                             item_fingerprint, source_revision, status,
-                            error_code, error_message
-                        ) VALUES (?, ?, ?, ?, ?, 'FAILED', ?, ?)
+                            error_code, error_message, tenant_id
+                        ) VALUES (?, ?, ?, ?, ?, 'FAILED', ?, ?,
+                                  COALESCE(?, 'default'))
                         """,
                         runId,
                         externalId,
@@ -741,7 +747,8 @@ public class DocumentSyncRunService {
                         fingerprint(item),
                         item.sourceRevision(),
                         code,
-                        message);
+                        message,
+                        com.springairag.core.tenant.TenantSql.currentTenantId());
             } else {
                 jdbcTemplate.update("""
                         UPDATE rag_document_sync_run_items

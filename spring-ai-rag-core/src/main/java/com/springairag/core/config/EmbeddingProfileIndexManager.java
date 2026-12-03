@@ -115,6 +115,22 @@ public class EmbeddingProfileIndexManager {
         }
     }
 
+    /**
+     * 只读验证索引已由受控 DDL 角色创建且有效；供无 DDL 权限的 app 角色启动使用。
+     */
+    public void requireIndexReady(EmbeddingProfile profile) {
+        if (profile.id() <= 0) {
+            throw new IllegalArgumentException("Embedding profile ID must be positive");
+        }
+        String indexName = "idx_rag_emb_p_" + profile.id() + "_"
+                + profile.dimensions() + "_hnsw";
+        if (inspectIndex(indexName) != IndexStatus.READY) {
+            throw new IllegalStateException(
+                    "Embedding profile HNSW index is missing or invalid: " + indexName
+                            + "；请先以受控 DDL 角色执行 bootstrap 索引准备");
+        }
+    }
+
     public void dropIndex(EmbeddingProfile profile) {
         if (profile == null || profile.id() <= 0) {
             throw new IllegalArgumentException("Embedding profile ID must be positive");

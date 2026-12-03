@@ -17,7 +17,7 @@ import java.util.Map;
     @Index(name = "idx_rag_emb_doc_id", columnList = "document_id"),
     @Index(name = "idx_rag_emb_created", columnList = "created_at")
 })
-public class RagEmbedding {
+public class RagEmbedding extends TenantPrivateEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -17,7 +17,7 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "fs_import_batches")
-public class FsImportBatch {
+public class FsImportBatch extends TenantPrivateEntity {
 
     @Id
     @Column(name = "import_id", nullable = false)

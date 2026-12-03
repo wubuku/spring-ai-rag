@@ -21,7 +21,7 @@ import java.util.Map;
     @Index(name = "idx_rag_fb_type", columnList = "feedback_type"),
     @Index(name = "idx_rag_fb_created", columnList = "created_at")
 })
-public class RagUserFeedback {
+public class RagUserFeedback extends TenantPrivateEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

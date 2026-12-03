@@ -7,6 +7,7 @@ import com.springairag.core.entity.RagDocument;
 import com.springairag.core.logging.SensitiveDataMaskingConverter;
 import com.springairag.core.retrieval.EmbeddingBatchService;
 import com.springairag.core.retrieval.RetrievalUtils;
+import com.springairag.core.tenant.TenantSql;
 import com.springairag.documents.chunk.TextChunk;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -213,10 +214,11 @@ public class EmbeddingPersistenceService {
                 documentId,
                 profile.id());
         if (!chunks.isEmpty()) {
+            String tenantId = TenantSql.currentTenantId();
             String sql = "INSERT INTO rag_embeddings "
                     + "(document_id, chunk_text, chunk_index, " + column + ", "
-                    + "embedding_profile_id, chunk_start_pos, chunk_end_pos, created_at) "
-                    + "VALUES (?, ?, ?, ?::vector, ?, ?, ?, NOW())";
+                    + "embedding_profile_id, chunk_start_pos, chunk_end_pos, created_at, tenant_id) "
+                    + "VALUES (?, ?, ?, ?::vector, ?, ?, ?, NOW(), COALESCE(?, 'default'))";
             long profileId = profile.id();
             List<TextChunk> batchChunks = chunks;
             List<EmbeddingBatchService.EmbeddingResult> batchResults = results;
@@ -234,6 +236,7 @@ public class EmbeddingPersistenceService {
                     ps.setLong(5, profileId);
                     ps.setInt(6, chunk.startPos());
                     ps.setInt(7, chunk.endPos());
+                    ps.setString(8, tenantId);
                 }
 
                 @Override
@@ -247,8 +250,8 @@ public class EmbeddingPersistenceService {
                 "INSERT INTO rag_document_embedding_state "
                         + "(document_id, embedding_profile_id, content_hash, chunker_version, "
                         + "status, chunk_count, request_generation, processing_error, "
-                        + "completed_at, updated_at) "
-                        + "VALUES (?, ?, ?, ?, 'COMPLETED', ?, 1, NULL, NOW(), NOW()) "
+                        + "completed_at, updated_at, tenant_id) "
+                        + "VALUES (?, ?, ?, ?, 'COMPLETED', ?, 1, NULL, NOW(), NOW(), COALESCE(?, 'default')) "
                         + "ON CONFLICT (document_id, embedding_profile_id) DO UPDATE SET "
                         + "content_hash = EXCLUDED.content_hash, "
                         + "chunker_version = EXCLUDED.chunker_version, "
@@ -259,7 +262,8 @@ public class EmbeddingPersistenceService {
                 profile.id(),
                 expectedContentHash,
                 chunkerVersion,
-                chunks.size());
+                chunks.size(),
+                TenantSql.currentTenantId());
         int updated = jdbcTemplate.update(
                 "UPDATE rag_documents SET processing_status = 'COMPLETED', "
                         + "processing_error = NULL, embedded_content_hash = ?, "
@@ -305,8 +309,8 @@ public class EmbeddingPersistenceService {
                 "INSERT INTO rag_document_embedding_state "
                         + "(document_id, embedding_profile_id, content_hash, chunker_version, "
                         + "status, chunk_count, request_generation, "
-                        + "processing_error, updated_at) "
-                        + "VALUES (?, ?, ?, ?, 'FAILED', 0, 1, ?, NOW()) "
+                        + "processing_error, updated_at, tenant_id) "
+                        + "VALUES (?, ?, ?, ?, 'FAILED', 0, 1, ?, NOW(), COALESCE(?, 'default')) "
                         + "ON CONFLICT (document_id, embedding_profile_id) DO UPDATE SET "
                         + "content_hash = EXCLUDED.content_hash, "
                         + "chunker_version = EXCLUDED.chunker_version, status = 'FAILED', "
@@ -316,7 +320,8 @@ public class EmbeddingPersistenceService {
                 profile.id(),
                 expectedContentHash,
                 chunkerVersion,
-                safeError);
+                safeError,
+                TenantSql.currentTenantId());
         int updated = jdbcTemplate.update(
                 "UPDATE rag_documents SET processing_status = 'FAILED', processing_error = ?, "
                         + "version = version + 1, updated_at = NOW() WHERE id = ? AND version = ?",

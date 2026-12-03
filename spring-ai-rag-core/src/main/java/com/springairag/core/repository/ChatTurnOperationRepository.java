@@ -98,10 +98,11 @@ public class ChatTurnOperationRepository {
                     session_id, turn_id, transport, status, operation_token,
                     lease_expires_at, attempt_count, row_version,
                     response_version, execution_snapshot,
-                    authorization_scope_snapshot)
+                    authorization_scope_snapshot, tenant_id)
                 VALUES (?, ?, ?, 1, ?, ?, ?, 'IN_PROGRESS', ?,
                         clock_timestamp() + (? * interval '1 millisecond'),
-                        1, 0, 1, ?::jsonb, ?::jsonb)
+                        1, 0, 1, ?::jsonb, ?::jsonb,
+                        COALESCE(?, 'default'))
                 ON CONFLICT (owner_principal_id, idempotency_key_sha256)
                 DO NOTHING
                 """,
@@ -114,7 +115,8 @@ public class ChatTurnOperationRepository {
                 operationToken,
                 leaseMs,
                 executionSnapshot,
-                authorizationSnapshot);
+                authorizationSnapshot,
+                com.springairag.core.tenant.TenantSql.currentTenantId());
         return affected == 1;
     }
 

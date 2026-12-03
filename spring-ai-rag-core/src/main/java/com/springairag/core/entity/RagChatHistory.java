@@ -24,7 +24,7 @@ import java.util.UUID;
     @Index(name = "idx_rag_chat_owner_session_created",
             columnList = "owner_principal_id,session_id,created_at,id")
 })
-public class RagChatHistory {
+public class RagChatHistory extends TenantPrivateEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

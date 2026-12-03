@@ -18,7 +18,7 @@ import java.time.LocalDateTime;
         uniqueConstraints = @UniqueConstraint(
                 name = "uk_rag_collection_provisioning_owner_key",
                 columnNames = {"owner_id", "idempotency_key_hash"}))
-public class CollectionProvisioningOperation {
+public class CollectionProvisioningOperation extends TenantPrivateEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

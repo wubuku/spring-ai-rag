@@ -442,13 +442,15 @@ public class RagChatHistoryRepository {
         entity.setContentReferenceIndexComplete(false);
         RagChatHistory saved = jpaRepository.saveAndFlush(entity);
         if (!references.documentIds().isEmpty()) {
+            String tenantId = com.springairag.core.tenant.TenantSql.currentTenantId();
             List<Object[]> rows = references.documentIds().stream()
-                    .map(documentId -> new Object[] { saved.getId(), documentId })
+                    .map(documentId -> new Object[] {
+                            saved.getId(), documentId, tenantId })
                     .toList();
             int[] inserted = jdbcTemplate.batchUpdate("""
                     INSERT INTO rag_chat_history_source_document(
-                        history_id, document_id
-                    ) VALUES (?, ?)
+                        history_id, document_id, tenant_id
+                    ) VALUES (?, ?, COALESCE(?, 'default'))
                     """, rows);
             for (int count : inserted) {
                 if (count != 1) {

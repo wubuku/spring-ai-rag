@@ -84,6 +84,7 @@ docker compose -f "$COMPOSE_FILE" exec -T postgres \
 
 # 初始化 SQL 可重跑；在已有数据卷上也会把角色密码对齐到当前受控 Secret。
 docker compose -f "$COMPOSE_FILE" run --rm migrate
+"$ROOT_DIR/scripts/prepare-multi-tenant-embedding-index.sh"
 docker compose -f "$COMPOSE_FILE" up -d --build rag-service operator-console
 
 echo "waiting for RAG service..."

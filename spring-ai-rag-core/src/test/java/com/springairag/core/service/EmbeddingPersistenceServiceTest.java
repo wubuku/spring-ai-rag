@@ -288,6 +288,7 @@ class EmbeddingPersistenceServiceTest {
         verify(first).setLong(5, 7L);
         verify(first).setInt(6, 0);
         verify(first).setInt(7, 5);
+        verify(first).setString(8, null);
         PreparedStatement second = mock(PreparedStatement.class);
         batchSetter.setValues(second, 1);
         verify(second).setLong(1, 1L);
@@ -297,13 +298,14 @@ class EmbeddingPersistenceServiceTest {
         verify(second).setLong(5, 7L);
         verify(second).setInt(6, 6);
         verify(second).setInt(7, 10);
+        verify(second).setString(8, null);
         verify(jdbc, org.mockito.Mockito.never()).update(
                 contains("embedding, embedding_1024"), any(Object[].class));
         // The chunker version is no longer passed in, so the assertion can no
         // longer name whatever the caller happened to type: it has to equal the
         // value the retrieval scope will filter on, derived from the document.
         verify(jdbc).update(contains("rag_document_embedding_state"),
-                eq(1L), eq(7L), eq("h3"), eq(TEXT_CHUNKER_VERSION), eq(2));
+                eq(1L), eq(7L), eq("h3"), eq(TEXT_CHUNKER_VERSION), eq(2), eq(null));
         verify(jdbc).update(contains("processing_status = 'COMPLETED'"),
                 eq("h3"), eq(1L), eq(3L));
         org.mockito.Mockito.verify(jdbc, org.mockito.Mockito.never()).update(
@@ -321,7 +323,7 @@ class EmbeddingPersistenceServiceTest {
                 List.of(result("alpha", new float[] {0.1f})),
                 EmbeddingCommitGuard.allowAll());
         verify(jdbc).update(contains("rag_document_embedding_state"),
-                eq(1L), eq(7L), eq("h3"), eq(TEXT_CHUNKER_VERSION), eq(1));
+                eq(1L), eq(7L), eq("h3"), eq(TEXT_CHUNKER_VERSION), eq(1), eq(null));
 
         when(jdbc.queryForList(anyString(), any(Object[].class)))
                 .thenReturn(List.of(documentRow(3L, "h3", true, "json-record")));
@@ -330,7 +332,7 @@ class EmbeddingPersistenceServiceTest {
                 List.of(result("alpha", new float[] {0.1f})),
                 EmbeddingCommitGuard.allowAll());
         verify(jdbc).update(contains("rag_document_embedding_state"),
-                eq(1L), eq(7L), eq("h3"), eq(JSON_CHUNKER_VERSION), eq(1));
+                eq(1L), eq(7L), eq("h3"), eq(JSON_CHUNKER_VERSION), eq(1), eq(null));
     }
 
     @Test
@@ -360,7 +362,7 @@ class EmbeddingPersistenceServiceTest {
                 .chunkerVersion();
         assertEquals("bounded-v3:512:64:32:1000000:20000", expected);
         verify(jdbc).update(contains("rag_document_embedding_state"),
-                eq(1L), eq(7L), eq("h3"), eq(expected), eq(1));
+                eq(1L), eq(7L), eq("h3"), eq(expected), eq(1), eq(null));
     }
 
     @Test
@@ -429,7 +431,8 @@ class EmbeddingPersistenceServiceTest {
         service.recordFailureIfNoCompleted(1L, 3L, "h3", PROFILE, TEXT_DOCUMENT_TYPE, "  ");
 
         verify(jdbc).update(contains("rag_document_embedding_state"),
-                eq(1L), eq(7L), eq("h3"), eq(TEXT_CHUNKER_VERSION), eq("Embedding failed"));
+                eq(1L), eq(7L), eq("h3"), eq(TEXT_CHUNKER_VERSION),
+                eq("Embedding failed"), eq(null));
         verify(jdbc).update(contains("processing_status = 'FAILED'"),
                 eq("Embedding failed"), eq(1L), eq(3L));
     }
@@ -449,7 +452,8 @@ class EmbeddingPersistenceServiceTest {
                 eq(1L), eq(7L), eq("h3"), eq(TEXT_CHUNKER_VERSION),
                 ArgumentMatchers.<String>argThat(error -> error != null
                         && error.length() <= 500
-                        && !error.contains("hunter2")));
+                        && !error.contains("hunter2")),
+                eq(null));
     }
 
     @Test

@@ -161,12 +161,13 @@ class EmbeddingJobRepositoryTest {
         assertEquals(EmbeddingJobStatus.QUEUED, result.job().status());
         // captor 命中 varargs 槽位：getValue() 只含 varargs——
         // [0]=id、[8]=origin、[9]=principal、[10]=generation、
-        // [11]=documentKind、[12]=chunkerVersion。
+        // [11]=documentKind、[12]=chunkerVersion、[13]=tenantId。
         assertEquals("API", args.getValue()[8]);
         assertEquals("db:unit", args.getValue()[9]);
         assertEquals(1L, args.getValue()[10]);
         assertEquals("TEXT", args.getValue()[11]);
         assertEquals("legacy-compatible", args.getValue()[12]);
+        assertEquals(null, args.getValue()[13]);
     }
 
     // ── readiness/listPage/字段 rowMapper（Batch 357 第四批）──────────
@@ -392,13 +393,14 @@ class EmbeddingJobRepositoryTest {
         assertEquals(5L, repository.allocateGeneration(
                 11L, 7L, "hash-1", "v2", true));
         // 参数顺序：documentId → profileId → contentHash →
-        // chunkerVersion → preserveCompleted×2。
+        // chunkerVersion → tenantId → preserveCompleted×2。
         assertEquals(11L, args.getValue()[0]);
         assertEquals(7L, args.getValue()[1]);
         assertEquals("hash-1", args.getValue()[2]);
         assertEquals("v2", args.getValue()[3]);
-        assertEquals(Boolean.TRUE, args.getValue()[4]);
+        assertEquals(null, args.getValue()[4]);
         assertEquals(Boolean.TRUE, args.getValue()[5]);
+        assertEquals(Boolean.TRUE, args.getValue()[6]);
 
         // RETURNING 为 null（理论上不该发生）→ 代际回退 1。
         when(jdbcTemplate.queryForObject(anyString(), eq(Long.class),

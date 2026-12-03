@@ -40,14 +40,17 @@ public class FeedbackDocumentReferenceStore {
             return;
         }
         jdbcTemplate.batchUpdate("""
-                INSERT INTO rag_user_feedback_document(feedback_id, document_id)
-                VALUES (?, ?)
+                INSERT INTO rag_user_feedback_document(
+                    feedback_id, document_id, tenant_id)
+                VALUES (?, ?, COALESCE(?, 'default'))
                 """,
                 documentIds,
                 documentIds.size(),
                 (PreparedStatement statement, Long documentId) -> {
                     statement.setLong(1, feedbackId);
                     statement.setLong(2, documentId);
+                    statement.setString(3,
+                            com.springairag.core.tenant.TenantSql.currentTenantId());
                 });
     }
 

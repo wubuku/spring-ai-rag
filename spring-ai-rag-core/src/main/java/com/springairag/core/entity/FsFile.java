@@ -22,7 +22,7 @@ import java.time.OffsetDateTime;
  */
 @Entity
 @Table(name = "fs_files")
-public class FsFile {
+public class FsFile extends TenantPrivateEntity {
 
     /**
      * File path, used as primary key.

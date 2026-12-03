@@ -353,12 +353,13 @@ class DocumentSyncRunServiceTest {
                 contains("INSERT INTO rag_document_sync_runs"),
                 insertArgs.capture());
         Object[] args = insertArgs.getValue();
-        assertEquals(10, args.length);
+        assertEquals(11, args.length);
         assertEquals("client-run-1", args[3]);
         assertEquals(com.springairag.core.util.DigestUtils.sha256("lease-1"),
                 args[4]);
         assertEquals(5L, args[5]);
         assertEquals(DocumentSyncSnapshotMode.EXCLUSIVE_OFFLINE.name(), args[7]);
+        assertEquals(null, args[10]);
     }
 
     @Test

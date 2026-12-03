@@ -257,9 +257,10 @@ public class DocumentRelocationService {
                 """
                 INSERT INTO rag_document_idempotency_operations (
                     owner_principal_id, operation_type, idempotency_key_hash,
-                    request_fingerprint, status, expires_at
+                    request_fingerprint, status, expires_at, tenant_id
                 ) VALUES (?, ?, ?, ?, 'IN_PROGRESS',
-                    CURRENT_TIMESTAMP + (? * INTERVAL '1 hour'))
+                    CURRENT_TIMESTAMP + (? * INTERVAL '1 hour'),
+                    COALESCE(?, 'default'))
                 ON CONFLICT (owner_principal_id, operation_type, idempotency_key_hash)
                 DO NOTHING
                 RETURNING id
@@ -270,6 +271,8 @@ public class DocumentRelocationService {
                     ps.setString(3, keyHash);
                     ps.setString(4, fingerprint);
                     ps.setInt(5, properties.getIdempotencyTtlHours());
+                    ps.setString(6,
+                            com.springairag.core.tenant.TenantSql.currentTenantId());
                 },
                 (rs, rowNum) -> rs.getLong(1));
         if (!inserted.isEmpty()) {
@@ -392,10 +395,13 @@ public class DocumentRelocationService {
     private long allocateSourceSequence(long collectionId, String namespace) {
         jdbcTemplate.update(
                 """
-                INSERT INTO rag_document_source_namespaces (collection_id, source_namespace)
-                VALUES (?, ?) ON CONFLICT (collection_id, source_namespace) DO NOTHING
+                INSERT INTO rag_document_source_namespaces (
+                    collection_id, source_namespace, tenant_id)
+                VALUES (?, ?, COALESCE(?, 'default'))
+                ON CONFLICT (collection_id, source_namespace) DO NOTHING
                 """,
-                collectionId, namespace);
+                collectionId, namespace,
+                com.springairag.core.tenant.TenantSql.currentTenantId());
         Long result = jdbcTemplate.queryForObject(
                 """
                 UPDATE rag_document_source_namespaces

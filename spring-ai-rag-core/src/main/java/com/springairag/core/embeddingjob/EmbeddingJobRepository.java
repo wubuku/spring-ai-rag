@@ -5,6 +5,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import com.springairag.core.tenant.TenantSql;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -91,8 +92,8 @@ public class EmbeddingJobRepository {
                     id, batch_id, document_id, embedding_profile_id,
                     force, content_hash, document_version, max_attempts,
                     origin, requested_by_principal_id, request_generation,
-                    document_kind, chunker_version
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    document_kind, chunker_version, tenant_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'default'))
                 ON CONFLICT (
                     document_id, embedding_profile_id, request_generation
                 ) WHERE status IN ('QUEUED', 'RUNNING')
@@ -132,7 +133,8 @@ public class EmbeddingJobRepository {
                 requestedByPrincipalId,
                 requestGeneration,
                 documentKind,
-                chunkerVersion);
+                chunkerVersion,
+                TenantSql.currentTenantId());
         if (rows.isEmpty()) {
             throw new IllegalStateException("Failed to create embedding job");
         }
@@ -1133,8 +1135,9 @@ public class EmbeddingJobRepository {
                 INSERT INTO rag_document_embedding_state (
                     document_id, embedding_profile_id, content_hash,
                     chunker_version, status, chunk_count,
-                    request_generation, active_job_id, updated_at
-                ) VALUES (?, ?, ?, ?, 'QUEUED', 0, 1, NULL, CURRENT_TIMESTAMP)
+                    request_generation, active_job_id, updated_at, tenant_id
+                ) VALUES (?, ?, ?, ?, 'QUEUED', 0, 1, NULL, CURRENT_TIMESTAMP,
+                          COALESCE(?, 'default'))
                 ON CONFLICT (document_id, embedding_profile_id) DO UPDATE SET
                     content_hash = EXCLUDED.content_hash,
                     chunker_version = EXCLUDED.chunker_version,
@@ -1168,6 +1171,7 @@ public class EmbeddingJobRepository {
                 profileId,
                 contentHash,
                 chunkerVersion,
+                TenantSql.currentTenantId(),
                 preserveCompleted,
                 preserveCompleted);
         return generation == null ? 1L : generation;
@@ -1198,8 +1202,9 @@ public class EmbeddingJobRepository {
                 INSERT INTO rag_document_embedding_state (
                     document_id, embedding_profile_id, content_hash,
                     chunker_version, status, chunk_count,
-                    request_generation, active_job_id, updated_at
-                ) VALUES (?, ?, ?, ?, 'QUEUED', 0, 1, NULL, CURRENT_TIMESTAMP)
+                    request_generation, active_job_id, updated_at, tenant_id
+                ) VALUES (?, ?, ?, ?, 'QUEUED', 0, 1, NULL, CURRENT_TIMESTAMP,
+                          COALESCE(?, 'default'))
                 ON CONFLICT (document_id, embedding_profile_id) DO UPDATE SET
                     content_hash = EXCLUDED.content_hash,
                     chunker_version = EXCLUDED.chunker_version,
@@ -1278,6 +1283,7 @@ public class EmbeddingJobRepository {
                 profileId,
                 contentHash,
                 chunkerVersion,
+                TenantSql.currentTenantId(),
                 preserveCompleted,
                 preserveCompleted);
         return generation == null ? 1L : generation;
@@ -1293,8 +1299,9 @@ public class EmbeddingJobRepository {
                 INSERT INTO rag_document_embedding_state (
                     document_id, embedding_profile_id, content_hash,
                     chunker_version, status, chunk_count,
-                    request_generation, active_job_id, updated_at
-                ) VALUES (?, ?, ?, ?, 'NOT_REQUESTED', 0, 1, NULL, CURRENT_TIMESTAMP)
+                    request_generation, active_job_id, updated_at, tenant_id
+                ) VALUES (?, ?, ?, ?, 'NOT_REQUESTED', 0, 1, NULL, CURRENT_TIMESTAMP,
+                          COALESCE(?, 'default'))
                 ON CONFLICT (document_id, embedding_profile_id) DO UPDATE SET
                     content_hash = EXCLUDED.content_hash,
                     chunker_version = EXCLUDED.chunker_version,
@@ -1311,7 +1318,8 @@ public class EmbeddingJobRepository {
                 documentId,
                 profileId,
                 contentHash,
-                chunkerVersion);
+                chunkerVersion,
+                TenantSql.currentTenantId());
         cancelSuperseded(documentId, profileId, generation == null ? 1L : generation);
         return generation == null ? 1L : generation;
     }

@@ -20,7 +20,7 @@ import java.util.Map;
     @Index(name = "idx_rag_doc_hash", columnList = "content_hash"),
     @Index(name = "idx_rag_doc_status", columnList = "processing_status")
 })
-public class RagDocument {
+public class RagDocument extends TenantPrivateEntity {
 
     public static final String JSON_RECORD = "json-record";
 

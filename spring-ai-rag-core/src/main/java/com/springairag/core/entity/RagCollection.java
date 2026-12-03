@@ -19,7 +19,7 @@ import java.util.Map;
 }, uniqueConstraints = {
     @UniqueConstraint(name = "uk_rag_collection_collection_key", columnNames = "collection_key")
 })
-public class RagCollection {
+public class RagCollection extends TenantPrivateEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

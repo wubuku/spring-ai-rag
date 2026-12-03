@@ -4,6 +4,7 @@ import com.springairag.core.entity.RagDocument;
 import com.springairag.core.logging.SensitiveDataMaskingConverter;
 import com.springairag.core.util.DigestUtils;
 import com.springairag.documents.chunk.TextChunk;
+import com.springairag.core.tenant.TenantSql;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -87,8 +88,8 @@ public class KeywordIndexPersistenceService {
                 INSERT INTO rag_document_chunks (
                     document_id, local_index_generation, content_hash,
                     chunker_version, chunk_text, chunk_index,
-                    chunk_start_pos, chunk_end_pos, metadata, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                    chunk_start_pos, chunk_end_pos, metadata, created_at, tenant_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, COALESCE(?, 'default'))
                 """,
                 prepared.chunks(),
                 100,
@@ -103,6 +104,7 @@ public class KeywordIndexPersistenceService {
                     ps.setInt(7, chunk.startPos());
                     ps.setInt(8, chunk.endPos());
                     ps.setObject(9, null);
+                    ps.setString(10, TenantSql.currentTenantId());
                 });
 
         int updated = jdbcTemplate.update(
@@ -301,16 +303,18 @@ public class KeywordIndexPersistenceService {
                 INSERT INTO rag_document_local_index_state (
                     document_id, local_index_status, content_hash,
                     chunker_version, local_index_generation, chunk_count,
-                    updated_at
+                    updated_at, tenant_id
                 )
-                SELECT document.id, 'FAILED', ?, ?, 0, 0, CURRENT_TIMESTAMP
+                SELECT document.id, 'FAILED', ?, ?, 0, 0, CURRENT_TIMESTAMP,
+                       COALESCE(?, 'default')
                 FROM rag_documents document
                 WHERE document.id = ?
                   AND document.content_hash IS NOT DISTINCT FROM ?
                 """
                         + enabledPredicate
                         + "\nON CONFLICT (document_id) DO NOTHING\n",
-                contentHash, chunkerVersion, documentId, contentHash);
+                contentHash, chunkerVersion, TenantSql.currentTenantId(),
+                documentId, contentHash);
 
         updated = jdbcTemplate.query(
                 """

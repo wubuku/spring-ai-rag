@@ -1337,12 +1337,13 @@ public class DocumentMutationService {
             String namespace) {
         jdbcTemplate.update("""
                 INSERT INTO rag_document_source_namespaces (
-                    collection_id, source_namespace
-                ) VALUES (?, ?)
+                    collection_id, source_namespace, tenant_id
+                ) VALUES (?, ?, COALESCE(?, 'default'))
                 ON CONFLICT (collection_id, source_namespace) DO NOTHING
                 """,
                 collectionId,
-                namespace);
+                namespace,
+                com.springairag.core.tenant.TenantSql.currentTenantId());
         Long sequence = jdbcTemplate.queryForObject("""
                 UPDATE rag_document_source_namespaces
                 SET mutation_sequence = mutation_sequence + 1,
@@ -1580,15 +1581,17 @@ public class DocumentMutationService {
                 INSERT INTO rag_document_idempotency_operations (
                     owner_principal_id, operation_type,
                     idempotency_key_hash, request_fingerprint,
-                    status, expires_at
+                    status, expires_at, tenant_id
                 ) VALUES (?, ?, ?, ?, 'IN_PROGRESS',
-                    CURRENT_TIMESTAMP + (? * INTERVAL '1 hour'))
+                    CURRENT_TIMESTAMP + (? * INTERVAL '1 hour'),
+                    COALESCE(?, 'default'))
                 ON CONFLICT (
                     owner_principal_id, operation_type, idempotency_key_hash
                 ) DO NOTHING
                 """,
                 owner, operationType, keyHash, fingerprint,
-                properties.getIdempotencyTtlHours());
+                properties.getIdempotencyTtlHours(),
+                com.springairag.core.tenant.TenantSql.currentTenantId());
         if (inserted == 1) {
             return new IdempotencyReservation(
                     owner, operationType, keyHash, null);
