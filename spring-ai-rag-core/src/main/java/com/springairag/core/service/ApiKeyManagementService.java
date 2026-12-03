@@ -972,10 +972,20 @@ public class ApiKeyManagementService {
         return revoke(keyId, false);
     }
 
-    /** 租户管理员轮换本租户 key；跨租户 404。 */
+    /**
+     * 租户管理员轮换本租户 NORMAL key；跨租户 404。
+     *
+     * <p>ADMIN 凭据只能由运营方（environment root）轮换：租户管理员
+     * 即使能看到本租户 ADMIN 的元数据，也不能通过轮换取得其明文，
+     * 否则等同于自助获得/恢复 ADMIN 权限。</p>
+     */
     @Transactional
     public ApiKeyCreatedResponse rotateKeyForTenant(String tenantId, String keyId) {
-        requireTenantPrincipal(tenantId, keyId);
+        RagApiPrincipal target = requireTenantPrincipal(tenantId, keyId);
+        if (target.getRole() == ApiKeyRole.ADMIN) {
+            throw new RagException(ErrorCode.FORBIDDEN,
+                    "Tenant admins cannot rotate ADMIN credentials");
+        }
         return rotate(keyId);
     }
 

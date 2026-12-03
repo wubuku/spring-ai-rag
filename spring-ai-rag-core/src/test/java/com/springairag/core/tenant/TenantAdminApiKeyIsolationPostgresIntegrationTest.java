@@ -3,6 +3,7 @@ package com.springairag.core.tenant;
 import com.springairag.api.dto.ApiKeyCreateRequest;
 import com.springairag.api.dto.ApiKeyCreatedResponse;
 import com.springairag.api.dto.ApiPrincipalPolicyUpdateRequest;
+import com.springairag.api.enums.ErrorCode;
 import com.springairag.core.config.RagProperties;
 import com.springairag.core.controller.ApiKeyController;
 import com.springairag.core.entity.ApiKeyRole;
@@ -150,6 +151,10 @@ class TenantAdminApiKeyIsolationPostgresIntegrationTest {
         RagException rotateError = assertThrows(RagException.class,
                 () -> service.rotateKeyForTenant("t1", t2Normal.getKeyId()));
         assertEquals(HttpStatus.NOT_FOUND.value(), rotateError.getHttpStatus());
+        RagException adminRotateError = assertThrows(RagException.class,
+                () -> service.rotateKeyForTenant("t1", t1Admin.getKeyId()));
+        assertEquals(HttpStatus.FORBIDDEN.value(), adminRotateError.getHttpStatus());
+        assertNotNull(service.authenticate(t1Admin.getRawKey()));
 
         AuthenticatedApiPrincipal admin = service.authenticate(t1Admin.getRawKey());
         RagException rotationError = assertThrows(RagException.class,
@@ -258,6 +263,24 @@ class TenantAdminApiKeyIsolationPostgresIntegrationTest {
         assertEquals("t2 user", jdbc.queryForObject(
                 "SELECT name FROM rag_api_principal WHERE principal_id=?",
                 String.class, t2Normal.getPrincipalId()));
+    }
+
+    @Test
+    @DisplayName("租户管理员轮换 ADMIN 经 Controller 统一返回 403，且跨租户仍为 404")
+    void tenantAdminCannotRotateAdminThroughController() {
+        MockHttpServletRequest adminRequest = requestWithCaller(
+                service.authenticate(t1Admin.getRawKey()));
+
+        RagException ownAdminError = assertThrows(RagException.class,
+                () -> controller.rotateKey(t1Admin.getKeyId(), adminRequest));
+        assertEquals(HttpStatus.FORBIDDEN.value(), ownAdminError.getHttpStatus());
+        assertEquals(ErrorCode.FORBIDDEN, ownAdminError.getErrorCodeEnum());
+        assertNotNull(service.authenticate(t1Admin.getRawKey()));
+
+        RagException crossTenantError = assertThrows(RagException.class,
+                () -> controller.rotateKey(t2Normal.getKeyId(), adminRequest));
+        assertEquals(HttpStatus.NOT_FOUND.value(), crossTenantError.getHttpStatus());
+        assertEquals(ErrorCode.NOT_FOUND, crossTenantError.getErrorCodeEnum());
     }
 
     private Integer adminGuardCount() {
