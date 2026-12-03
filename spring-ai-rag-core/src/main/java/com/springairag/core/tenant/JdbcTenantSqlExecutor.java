@@ -34,16 +34,34 @@ public final class JdbcTenantSqlExecutor implements TenantSqlExecutor {
 
     @Override
     public void insertInitialPrincipal(String tenantId, String principalId) {
+        insertInitialPrincipal(tenantId, principalId, com.springairag.core.entity.ApiKeyRole.NORMAL);
+    }
+
+    @Override
+    public void insertInitialPrincipal(String tenantId, String principalId,
+                                       com.springairag.core.entity.ApiKeyRole role) {
+        com.springairag.core.entity.ApiKeyRole effective = role == null
+                ? com.springairag.core.entity.ApiKeyRole.NORMAL : role;
         // 初始 principal：最小可用记录（role=NORMAL、默认 capabilities）。
         // 真实 key 仍由 ApiKeyManagementService 后续轮换/签发；这里只建立绑定关系。
         jdbc.update("INSERT INTO rag_api_principal "
                         + "(principal_id, name, role, allowed_collection_ids, expires_at, "
                         + " requests_per_minute, capabilities, policy_version, "
                         + " next_credential_version, created_at, updated_at, tenant_id) "
-                        + "VALUES (?, ?, 'NORMAL', NULL, NULL, NULL, "
+                        + "VALUES (?, ?, ?, NULL, NULL, NULL, "
                         + " 'RAG_READ,RAG_WRITE', 1, 2, CURRENT_TIMESTAMP, "
                         + " CURRENT_TIMESTAMP, ?)",
-                principalId, "tenant-" + tenantId + "-bootstrap", tenantId);
+                principalId, "tenant-" + tenantId + "-bootstrap", effective.name(), tenantId);
+        if (effective == com.springairag.core.entity.ApiKeyRole.ADMIN) {
+            // CREDENTIAL 表无 RLS；guard 单例行是「最后管理员保护」的唯一事实源，
+            // 新增可用 ADMIN 必须与 principal 插入同事务原子加一。
+            jdbc.update("""
+                    UPDATE rag_api_admin_guard
+                    SET non_revoked_admin_count = non_revoked_admin_count + 1,
+                        version = version + 1
+                    WHERE singleton = TRUE
+                    """);
+        }
     }
 
     @Override

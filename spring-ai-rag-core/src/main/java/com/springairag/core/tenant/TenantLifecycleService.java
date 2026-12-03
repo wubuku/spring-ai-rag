@@ -96,9 +96,12 @@ public final class TenantLifecycleService {
                 throw new IllegalStateException("租户已存在：" + tenantId);
             }
             sql.insertTenant(tenantId, command.displayName());
-            sql.insertInitialPrincipal(tenantId, principalId);
+            sql.insertInitialPrincipal(tenantId, principalId, command.bootstrapRole());
             audit.record("CREATE", tenantId, command.actorId(),
-                    "租户行 + 初始 principal 同事务创建；principalId=" + principalId);
+                    "租户行 + 初始 principal 同事务创建；principalId=" + principalId
+                    + ";role=" + (command.bootstrapRole() == null
+                        ? com.springairag.core.entity.ApiKeyRole.NORMAL.name()
+                        : command.bootstrapRole().name()));
             return new TenantProjection(tenantId, TenantStatus.ACTIVE.name());
         });
         if (created == null) {

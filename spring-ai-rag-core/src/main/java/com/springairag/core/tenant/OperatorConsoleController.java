@@ -81,6 +81,7 @@ public class OperatorConsoleController {
                     body.tenantId(),
                     body.displayName(),
                     body.issueBootstrapKey() == null || body.issueBootstrapKey(),
+                    body.bootstrapRole(),
                     body.reason(),
                     resolveActorId(request),
                     resolveActorType(request),
@@ -165,6 +166,7 @@ public class OperatorConsoleController {
                     tenantId,
                     body == null ? null : body.principalId(),
                     body == null ? null : body.label(),
+                    body == null ? null : body.role(),
                     body == null ? "" : body.reason(),
                     resolveActorId(request),
                     resolveActorType(request),
@@ -336,6 +338,7 @@ public class OperatorConsoleController {
             @NotBlank String tenantId,
             String displayName,
             Boolean issueBootstrapKey,
+            String bootstrapRole,
             String reason) {
     }
 
@@ -347,7 +350,7 @@ public class OperatorConsoleController {
     public record ReasonRequest(String reason) {
     }
 
-    public record IssueKeyRequest(String principalId, String label, String reason) {
+    public record IssueKeyRequest(String principalId, String label, String role, String reason) {
     }
 
     public record UpdateQuotaRequest(boolean enabled, Long maxTokens, Double maxCostUsd, String reason) {

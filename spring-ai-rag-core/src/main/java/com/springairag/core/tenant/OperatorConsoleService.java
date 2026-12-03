@@ -121,7 +121,7 @@ public class OperatorConsoleService {
                     orphanCount,
                     dayTokenUsed,
                     dayTokenLimit,
-                    resources.estimatedStorageMb(),
+                    0.0,
                     null,
                     resources.collectionCount(),
                     resources.documentCount(),
@@ -143,10 +143,12 @@ public class OperatorConsoleService {
                 .filter(q -> tenantId.equals(q.tenantId()))
                 .toList();
         List<CredentialDto> credentials = listCredentials(tenantId, null, false);
+        TenantQueueCounts detailQueues = queryTenantQueueCounts(tenantId);
         KnowledgeHealthDto health = new KnowledgeHealthDto(
                 summary.tenantId(), summary.displayName(), summary.status(),
                 summary.collectionCount(), summary.documentCount(), summary.embeddingCount(),
-                0.0, 0L, 0L, 0L, "UNVERIFIED", null);
+                0.0, detailQueues.embeddingPending(), detailQueues.purgePending(),
+                detailQueues.failed24h(), "UNVERIFIED", null);
         List<JdbcTenantLifecycleAudit.AuditEventRow> recentAudits =
                 audit.listEvents(tenantId, null, 20);
         return new TenantDetailDto(summary, quotas, credentials, health, recentAudits);
@@ -155,12 +157,16 @@ public class OperatorConsoleService {
     public CreateTenantResultDto createTenant(String tenantId,
                                               String displayName,
                                               boolean issueBootstrapKey,
+                                              String bootstrapRole,
                                               String reason,
                                               String actor,
                                               String actorType,
                                               boolean managedExpiry) {
         String bootstrapPrincipalId = "rag_t_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
-        TenantCreateCommand cmd = new TenantCreateCommand(tenantId, displayName, actor, bootstrapPrincipalId);
+        com.springairag.core.entity.ApiKeyRole role = parseRole(bootstrapRole,
+                com.springairag.core.entity.ApiKeyRole.ADMIN);
+        TenantCreateCommand cmd = new TenantCreateCommand(
+                tenantId, displayName, actor, bootstrapPrincipalId, role);
         lifecycleService.create(cmd);
         IssuedApiKeyDto bootstrapKey = null;
         if (issueBootstrapKey) {
@@ -176,6 +182,20 @@ public class OperatorConsoleService {
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("Created tenant not found: " + tenantId));
         return new CreateTenantResultDto(summary, bootstrapKey);
+    }
+
+    /** 运营方入参角色解析：空值取 defaultRole，非法值抛 400（IllegalArgumentException）。 */
+    private static com.springairag.core.entity.ApiKeyRole parseRole(
+            String raw, com.springairag.core.entity.ApiKeyRole defaultRole) {
+        if (raw == null || raw.isBlank()) {
+            return defaultRole;
+        }
+        try {
+            return com.springairag.core.entity.ApiKeyRole.valueOf(raw.trim().toUpperCase(
+                    java.util.Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("role must be ADMIN or NORMAL: " + raw);
+        }
     }
 
     public TenantSummaryDto updateTenant(String tenantId, String displayName, String reason,
@@ -261,10 +281,13 @@ public class OperatorConsoleService {
     public IssuedApiKeyDto issueTenantApiKey(String tenantId,
                                              String existingPrincipalId,
                                              String label,
+                                             String role,
                                              String reason,
                                              String actor,
                                              String actorType,
                                              boolean managedExpiry) {
+        com.springairag.core.entity.ApiKeyRole effectiveRole =
+                parseRole(role, com.springairag.core.entity.ApiKeyRole.NORMAL);
         LocalDateTime expiry = managedExpiry ? LocalDateTime.now().plusDays(90) : null;
         ApiKeyCreatedResponse created;
         if (existingPrincipalId != null && !existingPrincipalId.isBlank()) {
@@ -274,7 +297,7 @@ public class OperatorConsoleService {
             ApiKeyCreateRequest req = new ApiKeyCreateRequest();
             req.setName(label == null || label.isBlank() ? "tenant-" + tenantId + "-key" : label.trim());
             req.setExpiresAt(expiry);
-            created = apiKeyService.issueKeyForTenant(tenantId, req, managedExpiry);
+            created = apiKeyService.issueKeyForTenant(tenantId, req, effectiveRole, managedExpiry);
         }
         audit.recordEvent(actor, actorType, "API_KEY_ISSUE", tenantId,
                 created.getKeyId(), safeReason(reason), "SUCCESS");
@@ -494,12 +517,42 @@ public class OperatorConsoleService {
         String currentUser = "unknown";
         boolean isSuper = false;
         boolean hasBypass = false;
+        boolean isTableOwner = false;
+        long rlsEnabledTables = 0L;
+        long tenantPrivateWithRls = 0L;
         try {
             Map<String, Object> role = jdbcTemplate.queryForMap(
                     "SELECT current_user AS usr, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user");
             currentUser = String.valueOf(role.get("usr"));
             isSuper = Boolean.TRUE.equals(role.get("rolsuper"));
             hasBypass = Boolean.TRUE.equals(role.get("rolbypassrls"));
+            // 真实属主判定：当前用户是否拥有本仓核心业务表（owner 才能建/改策略）。
+            Long owned = jdbcTemplate.queryForObject("""
+                    SELECT count(*) FROM pg_tables t
+                     WHERE t.schemaname = 'public'
+                       AND t.tableowner = current_user
+                       AND t.tablename IN ('rag_documents', 'rag_embeddings',
+                                           'rag_collection', 'rag_tenant')
+                    """, Long.class);
+            isTableOwner = owned != null && owned >= 4;
+            // STRICT RLS 覆盖：TENANT_PRIVATE 表里 ENABLE+FORCE 的占比（真实 pg_class 查询）。
+            List<String> privateTables = entries.stream()
+                    .filter(e -> e.ownership() == TenantTableCatalog.TableOwnership.TENANT_PRIVATE)
+                    .map(TenantTableCatalog.TableEntry::tableName)
+                    .toList();
+            if (!privateTables.isEmpty()) {
+                String inList = privateTables.stream()
+                        .map(t -> "'" + t.replace("'", "''") + "'")
+                        .reduce((a, b) -> a + "," + b)
+                        .orElse("''");
+                Long enabled = jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM pg_class c "
+                                + "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                                + "WHERE n.nspname = 'public' AND c.relname IN (" + inList + ") "
+                                + "AND c.relrowsecurity AND c.relforcerowsecurity",
+                        Long.class);
+                tenantPrivateWithRls = enabled == null ? 0 : enabled;
+            }
         } catch (DataAccessException ignored) {
             // H2 / non-PG test context fallback
         }
@@ -513,6 +566,11 @@ public class OperatorConsoleService {
             findings.add(new ComplianceFindingDto("INFO", "SINGLE_MODE_ACTIVE",
                     "当前处于 SINGLE 单租户模式；上线多租户前请切换 rag.tenant.mode=STRICT 并通过 RLS 校验"));
         }
+        if (mode == TenantMode.STRICT && tenantPrivateWithRls < tenantPrivate) {
+            findings.add(new ComplianceFindingDto("P0", "STRICT_RLS_COVERAGE_INCOMPLETE",
+                    "STRICT 模式下 ENABLE+FORCE RLS 的 TENANT_PRIVATE 表不足（"
+                            + tenantPrivateWithRls + "/" + tenantPrivate + "）"));
+        }
         String rlsStatus = (isSuper || hasBypass) ? "FAIL" : "PASS";
         return new ComplianceSnapshotDto(
                 mode.name(),
@@ -521,7 +579,7 @@ public class OperatorConsoleService {
                 findings,
                 new TableCatalogCountsDto(entries.size(), tenantPrivate, platformGlobal, credential),
                 new EndpointGuardCountsDto(totalRoutes, totalRoutes, platformRoutes),
-                new DbRoleCheckDto(currentUser, isSuper, hasBypass, false));
+                new DbRoleCheckDto(currentUser, isSuper, hasBypass, isTableOwner));
     }
 
     public List<JdbcTenantLifecycleAudit.AuditEventRow> listAuditEvents(String tenantId, String action, int limit) {

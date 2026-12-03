@@ -624,11 +624,44 @@ public class ApiKeyManagementService {
             String tenantId,
             ApiKeyCreateRequest request,
             boolean managed) {
+        return issueKeyForTenant(tenantId, request, ApiKeyRole.NORMAL, managed);
+    }
+
+    /**
+     * 多租户 MVP：运营方按指定角色为 ACTIVE 租户签发 API Key。
+     *
+     * <p>{@code role == ADMIN} 时强制 full capabilities，并与 principal 插入同事务
+     * 把 {@code rag_api_admin_guard.non_revoked_admin_count} 原子加一（CREDENTIAL 表
+     * 无 RLS，guard 是最后管理员保护的唯一事实源）。旧 3 参签名委托
+     * {@code NORMAL}，保持既有调用方零改动。</p>
+     */
+    @Transactional
+    public ApiKeyCreatedResponse issueKeyForTenant(
+            String tenantId,
+            ApiKeyCreateRequest request,
+            ApiKeyRole role,
+            boolean managed) {
         requireActiveTenant(tenantId);
         if (managed) {
             validateManagedExpiry(request.getExpiresAt());
         }
-        return createPrincipal(request, ApiKeyRole.NORMAL, tenantId);
+        ApiKeyRole effective = role == null ? ApiKeyRole.NORMAL : role;
+        if (effective == ApiKeyRole.ADMIN) {
+            // ADMIN 强制 full capabilities（effectiveForRole 同一语义），并同步 guard。
+            request.setCapabilities(ApiCapabilitySupport.fullCapabilities());
+        }
+        ApiKeyCreatedResponse created = createPrincipal(request, effective, tenantId);
+        if (effective == ApiKeyRole.ADMIN) {
+            // 新增可用 ADMIN 与 principal 插入同事务原子加一（guard 单例行，
+            // 最后管理员保护的唯一事实源；递减在 revoke 路径已有对应实现）。
+            jdbcTemplate.update("""
+                    UPDATE rag_api_admin_guard
+                    SET non_revoked_admin_count = non_revoked_admin_count + 1,
+                        version = version + 1
+                    WHERE singleton = TRUE
+                    """);
+        }
+        return created;
     }
 
     /**
