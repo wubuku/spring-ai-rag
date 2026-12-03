@@ -95,6 +95,12 @@ Active plans are listed here and in `docs/index*`.
   (Chinese only): product-manager and full-stack UI/UX audits benchmarking against BOS and
   ESA's shared `classic-light`/`classic-dark` design language and company glossary, covering
   Operator Console polish and conservative token/copy alignment for `spring-ai-rag-webui`.
+- [Multi-tenant production MVP plan](MULTI_TENANT_PRODUCTION_MVP_PLAN.md) and
+  [progress ledger](MULTI_TENANT_PRODUCTION_MVP_PROGRESS.md) (Chinese only): the
+  operator / tenant-admin / tenant-user API and WebUI closure, including
+  tenant-admin API-key isolation, tenant quota self-service, real STRICT E2E,
+  and single-tenant zero-regression evidence. The work is on
+  `feat/multi-tenant-production-mvp` pending user approval to merge.
 - [Scenemill system seam alignment and hardening plan](SCENEMILL_SEAM_ALIGNMENT_AND_HARDENING_PLAN.md)
   (Chinese only): code-level seam hardening plan (3/3 reviewed) for upstream Scenemill's N:1
   shared-collection and multi-tenancy evolution, covering P0s (pgvector `hnsw.iterative_scan`,

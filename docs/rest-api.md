@@ -1244,12 +1244,77 @@ Hi!
 
 ---
 
-## API Keys — Key Management
+## Multi-Tenant Roles And API Key Management
 
-In root mode, every endpoint in this section requires the environment root.
-Root-created keys have database role `NORMAL` and configurable read-only or
-read/write RAG data-plane capabilities, but cannot manage keys. Without a root
-credential, legacy ADMIN/NORMAL management semantics remain.
+In root mode, management access is decided for three caller classes:
+
+| Caller | Management permissions |
+|---|---|
+| environment root (operator) | Global tenant, credential, quota, audit, and read-only support control |
+| database `ADMIN` (tenant admin) | API key list, policy, immediate/staged rotation, and revocation for its own tenant only |
+| database `NORMAL` (tenant user) | No API key management; can read `/tenant/quota` and authorized data-plane routes |
+
+A tenant admin can create only `NORMAL` principals and cannot create or
+promote `ADMIN`; only the operator creates `ADMIN` keys. The CREDENTIAL tables
+have no RLS, so every tenant-admin operation addressed by principal or key
+checks tenant ownership in the service layer and returns `404` across tenants
+to prevent enumeration. A tenant admin cannot revoke its own current
+credential or the tenant's last usable `ADMIN` (`409`).
+
+The operator console uses routes under `/api/v1/rag/operator`; tenant
+credentials receive `403`. Tenant admins use only the
+`/api/v1/rag/api-keys` management routes in this section.
+Without a root credential, legacy ADMIN/NORMAL management semantics remain.
+
+### `GET /api/v1/rag/tenant/quota`
+
+Returns read-only quota policy and UTC day/month usage for the tenant bound to
+the current credential. Tenant identity comes only from the server-side
+`TenantContext`; query/header tenant parameters are ignored and missing context
+returns `403`. An unconfigured or disabled policy returns `enabled=false`
+without falling back to another tenant. Every response uses
+`Cache-Control: no-store`.
+
+```json
+{
+  "tenantId": "acme",
+  "enabled": true,
+  "dailyTokenLimit": 10000,
+  "monthlyTokenLimit": 100000,
+  "day": {"reservedTokens": 200, "settledTokens": 800},
+  "month": {"reservedTokens": 1000, "settledTokens": 9000}
+}
+```
+
+### Operator Console Management Endpoints
+
+The following routes live under `/api/v1/rag/operator` and allow only the
+environment root or an operator actor authorized by
+`rag.tenant.lifecycle-actors`. Successful responses use
+`Cache-Control: no-store`; tenant bootstrap and issued-key secrets are shown
+once.
+
+| Endpoint | Semantics |
+|---|---|
+| `GET /tenants` | Tenant directory with read-only aggregate counts |
+| `GET /tenants/{tenantId}` | Tenant detail, quotas, credentials, queue health, recent audit |
+| `POST /tenants` | Create tenant; `bootstrapRole` defaults to `ADMIN`, `NORMAL` accepted |
+| `PATCH /tenants/{tenantId}` | Update display name |
+| `POST /tenants/{tenantId}/suspend\|resume\|disable` | Lifecycle transitions |
+| `DELETE /tenants/{tenantId}` | Soft delete; `default` is protected |
+| `POST /tenants/{tenantId}/api-keys` | Issue tenant key; `role` defaults to `NORMAL` |
+| `PUT /tenants/{tenantId}/quotas/{DAY\|MONTH}` | Update quota |
+| `GET /knowledge-health` | Per-tenant integer counts and task-queue health |
+| `GET /compliance` | Runtime mode, database role, and RLS coverage |
+| `GET /audit-events` | Platform audit ordered by `seq DESC` |
+| `GET/POST /support-sessions` and `POST /support-sessions/{id}/revoke` | Read-only support sessions |
+
+Disabling or soft-deleting `default` returns
+`409 DEFAULT_TENANT_PROTECTED`. A database key for a non-`ACTIVE` tenant is
+short-circuited with `403` and
+`$.error=TENANT_SUSPENDED`, `TENANT_DISABLED`, or `TENANT_INACTIVE`. That
+explicit error code is a stable contract and must not be rewritten into a
+legacy `$.code` field.
 
 ### `GET /api/v1/rag/api-keys`
 

@@ -1053,11 +1053,67 @@ cleanup 删除后，原 key 才允许重新使用。
 等公式触发符（前缀 `'`），防止表格公式注入。
 
 ---
-## API 密钥管理
+## 多租户角色与 API 密钥管理
 
-root 模式下，本节所有管理端点只允许 environment root。通过 root 创建的 Key固定为
-数据库 `NORMAL` 角色，可配置为只读或读写 RAG 数据面，但不能管理 Key。
-未配置 root 时保留 legacy ADMIN/NORMAL 管理语义。
+root 模式下，管理面按三类调用者裁决：
+
+| 调用者 | 管理面权限 |
+|---|---|
+| environment root（运营方） | 全局：租户、凭据、配额、审计和只读支持 |
+| 数据库 `ADMIN`（租户管理员） | 仅本租户的 API Key 列表、策略、即时/分阶段轮换和吊销 |
+| 数据库 `NORMAL`（租户普通用户） | 不可调用 API Key 管理端点；读取 `/tenant/quota` 和已授权数据面 |
+
+租户管理员新建 principal 时强制为 `NORMAL`，不能自建或提权 `ADMIN`；`ADMIN` 只能由
+运营方在开户或签发 Key 时创建。CREDENTIAL 表族没有 RLS，因此所有按 principal/key
+寻址的租户管理员操作都在 Service 层校验租户归属，跨租户统一返回 `404` 以防枚举。
+租户管理员不能吊销自己的当前凭据，也不能吊销本租户最后一个可用 `ADMIN`（`409`）。
+
+运营方控制台使用 `/api/v1/rag/operator` 下的路由，普通租户 Key 一律 `403`；租户管理员
+只使用本节 `/api/v1/rag/api-keys` 管理端点。未配置 root 时保留 legacy ADMIN/NORMAL
+管理语义。
+
+### `GET /api/v1/rag/tenant/quota`
+
+返回当前凭据绑定租户的只读配额与 UTC 日/月窗口用量。租户身份只取自服务端
+`TenantContext`，忽略任何 query/header 租户参数；无租户上下文返回 `403`。策略未配置或
+未启用时返回 `enabled=false`，不会回退到其他租户。响应始终带
+`Cache-Control: no-store`。
+
+```json
+{
+  "tenantId": "acme",
+  "enabled": true,
+  "dailyTokenLimit": 10000,
+  "monthlyTokenLimit": 100000,
+  "day": {"reservedTokens": 200, "settledTokens": 800},
+  "month": {"reservedTokens": 1000, "settledTokens": 9000}
+}
+```
+
+### 运营方控制台管理端点
+
+以下端点位于 `/api/v1/rag/operator`，只允许 environment root 或
+`rag.tenant.lifecycle-actors` 中授权的运营主体。所有成功响应带
+`Cache-Control: no-store`；创建租户和签发 Key 的明文只返回一次。
+
+| 端点 | 语义 |
+|---|---|
+| `GET /tenants` | 租户目录与只读聚合计数 |
+| `GET /tenants/{tenantId}` | 租户详情、配额、凭据、队列健康与近期审计 |
+| `POST /tenants` | 开户；`bootstrapRole` 缺省 `ADMIN`，可选 `NORMAL` |
+| `PATCH /tenants/{tenantId}` | 更新展示名称 |
+| `POST /tenants/{tenantId}/suspend\|resume\|disable` | 生命周期迁移 |
+| `DELETE /tenants/{tenantId}` | 软删；`default` 受保护 |
+| `POST /tenants/{tenantId}/api-keys` | 为租户签发 Key；`role` 缺省 `NORMAL` |
+| `PUT /tenants/{tenantId}/quotas/{DAY\|MONTH}` | 更新配额 |
+| `GET /knowledge-health` | 逐租户整数计数与任务队列健康 |
+| `GET /compliance` | 运行模式、数据库角色与 RLS 覆盖 |
+| `GET /audit-events` | 按 `seq DESC` 查询平台审计 |
+| `GET/POST /support-sessions` 与 `POST /support-sessions/{id}/revoke` | 只读支持会话 |
+
+`default` 租户的禁用和软删返回 `409 DEFAULT_TENANT_PROTECTED`。非 `ACTIVE` 租户的数据库
+Key 在边缘统一返回 `403` 和 `$.error=TENANT_SUSPENDED`、`TENANT_DISABLED` 或
+`TENANT_INACTIVE`；该显式错误码是稳定契约，不得为兼容旧客户端改写。
 
 ### `GET /api/v1/rag/api-keys`
 

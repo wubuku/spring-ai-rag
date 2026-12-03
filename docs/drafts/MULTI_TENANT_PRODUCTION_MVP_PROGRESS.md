@@ -17,7 +17,8 @@
 | WP-MVP-7 | ✅ 完成 | ~23m | PG16 版本矩阵 88 migrations / 48 private RLS tables PASS；倾斜 HNSW Recall@10 1.0000、P95 14.891ms、计划命中 HNSW |
 | WP-MVP-8 前置 | ✅ 完成 | ~45m | 真实 `rag_app`（NOSUPERUSER NOBYPASSRLS）STRICT HTTP 建 Collection 写入绑定 `tenant_id`；跨租户不可见；实体/raw SQL 写入租户绑定补齐；应用无 DDL 启动边界已验证 |
 | WP-MVP-8 | ✅ 完成 | ~70m | 一次性 PG16 + `rag_app` STRICT HTTP 三角色闭环；双端 Real Playwright 2+3 全绿；suspend/resume 403→200；RLS 红绿与审计 `seq DESC` 通过 |
-| WP-MVP-9..10 | 进行中 | — | 文档门禁、全量回归与三轮只读审查待完成 |
+| WP-MVP-9 | ✅ 完成 | ~55m | 双语文档与门禁注册落盘；REST 通配端点文档漂移已修正；`verify-project-docs.sh` 与 `verify-project-tests.sh`（76 checks）全绿 |
+| WP-MVP-10 | 🔄 进行中 | ~20m+ | 空杯全量回归、双前端复验、真实 STRICT/单租户长跑与连续 3/3 审查 |
 
 ## 2. Checkpoint
 
@@ -32,6 +33,7 @@
 | WP-MVP-6 完成 | `a1814105` | 多租户生产 compose、三角色初始化与运营控制台托管 |
 | WP-MVP-8 前置 | `0d14b832` | STRICT 真实 HTTP 写入租户绑定 + app 角色无 DDL 索引启动边界 |
 | WP-MVP-8 | 本次提交 | 真实三角色 E2E、生产条件装配修复、初始化 SQL 幂等修复 |
+| WP-MVP-9 | 本次提交 | 双语文档、三角色契约与真实 STRICT 门禁注册 |
 
 ## 3. 验证记录
 
@@ -247,6 +249,26 @@
   尝试按旧结果成功收口，失败则记为 `STALE`，不再 `NON_RETRYABLE`；新增单元
   回归 `documentSnapshotChangeEndsStaleInsteadOfPermanentFailure`，readiness
   连续两处 `ASYNC embedding converged to fresh` 实测通过。
+
+### WP-MVP-9（完成）
+
+- 成对更新 REST API、部署、验证基线和 drafts 导航，登记三角色权限矩阵、
+  `/tenant/quota`、运营端点、CREDENTIAL 表显式隔离和 `403 TENANT_SUSPENDED`
+  稳定错误位置。
+- `DEPLOYMENT.md` 更新 Flyway 范围为 V1–V88，并补充多租户 compose、
+  `rag_migrator`/`rag_app`、运营控制台托管和三角色边界。
+- 验证基线新增多租户生产级 MVP 实测；PG 版本矩阵 RLS 探针从“脚本漂移”
+  更正为“已修复”。
+- 双语测试指南登记一次性真实 STRICT 三角色门禁；`scripts/gate-registry.mjs`
+  将其登记为 manual 长跑门禁。
+
+验证：
+
+- `./scripts/verify-no-pessimistic-locks.sh` → PASS。
+- `./scripts/verify-project-docs.sh` → PASS；首轮发现的
+  `/api/v1/rag/api-keys/**` 文档漂移已改为实际管理端点前缀。
+- `./scripts/verify-project-tests.sh` → PASS；仓库门禁链 76 checks passed。
+- `git diff --check` → PASS。
 
 ## 4. 红绿证明
 

@@ -1354,6 +1354,41 @@ other Maven processes that share the worktree's `target/` directories.
 See the [Business Service Integration Guide](business-client-integration.md)
 for integration semantics.
 
+### Multi-Tenant Three-Role Real STRICT Gate
+
+```bash
+./scripts/verify-multi-tenant-mvp-e2e.sh
+```
+
+The disposable script creates PostgreSQL 16 + pgvector, the `rag_migrator`
+role, and a `rag_app NOSUPERUSER NOBYPASSRLS` role; applies V1–V88 migrations
+and the active-profile partial HNSW preparation; then starts a STRICT backend,
+the real operator console, and the customer WebUI against a mock upstream.
+Defaults are ports `18094`/`15174`, with automatic fallback when occupied.
+Logs, Playwright output, and database facts go to
+`.verification/multi-tenant-mvp-e2e/<run>/`; traps reclaim processes and the
+container.
+
+The flow covers:
+
+- operator creation of `acme`/`beta`, `ADMIN` and `NORMAL` keys, acme-owned
+  Collection creation, and rejection of cross-tenant reads;
+- tenant-admin landing on `/dashboard` with own-tenant key management, while a
+  tenant user lands on `/chat` and sees business navigation only;
+- rejection of tenant credentials by the operator console, and ROOT access to
+  real STRICT compliance and tenant data;
+- day/month quota updates taking effect through `/tenant/quota`, plus `403` for
+  NORMAL calls to `/api-keys` and `/operator/**`;
+- suspension returning `403 TENANT_SUSPENDED` from `/collections`,
+  `/v1/chat/completions`, and `/auth/me`, with `200` restored after resume and
+  audit rows ordered strictly by `seq DESC`.
+
+Single-tenant zero regression remains independently proven by the
+[business-service readiness gate](#business-service-integration-readiness-gate).
+`verify-multi-tenant-mvp-e2e.sh` is registered as a manual long-running gate;
+PR checks use `mvn test`, frontend mocks, and static gates, while nightly may
+invoke it explicitly.
+
 <a id="document-lifecycle-verification"></a>
 
 ### Document CRUD And Derived-Index Lifecycle Gate

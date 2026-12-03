@@ -325,6 +325,32 @@ CI 在 WebUI job 的 `Committed static build matches a fresh build` 步骤执行
 - **细节**：见[全量契约修复进度账本](drafts/SCENEMILL_FULL_CONTRACT_REMEDIATION_PROGRESS_2026-11-29.md)；
   该账本是当前批次证据入口，稳定契约以上文业务接入指南为准。
 
+### 9.3 多租户生产级 MVP（2026-12-03）
+
+- **三角色闭环**：运营方（environment root）、企业管理员（租户 `ADMIN`）与企业普通用户
+  （租户 `NORMAL`）均具备 API 与 WebUI 主路径。运营控制台可开户、签发
+  `ADMIN`/`NORMAL` Key、调配额、暂停/恢复并查询审计；客户 WebUI 按角色收敛导航，
+  `TENANT_USER` 默认 `/chat` 且只能访问业务路由。
+- **单租户零破坏**：`rag.tenant.mode` 默认仍为 `SINGLE`；原
+  `docker/docker-compose.yml`、`scripts/dev.sh`、`scripts/start-real-e2e-server.sh`
+  未改。客户 WebUI 的 `ROOT` 默认 `/dashboard`、13 个菜单顺序和
+  `data-testid="root-api-key"` 保持不变；未启用配额策略时不渲染配额卡。
+- **真实 STRICT 实测**：一次性 PostgreSQL 16 + pgvector，`rag_app
+  NOSUPERUSER NOBYPASSRLS`；开户 `acme`/`beta`，运营方签发 `ADMIN`，acme 管理员签发
+  `NORMAL`，两租户 Collection 严格隔离；暂停后 `/collections`、OpenAI 兼容 chat 和
+  `/auth/me` 均为 `403 TENANT_SUSPENDED`，恢复后为 `200`。运营台 Real Playwright
+  `2 passed`，客户 WebUI Real Playwright `3 passed`。
+- **安全边界**：租户管理员只管理本租户 API Key，跨租户统一 `404`；不能创建/提权
+  `ADMIN`、不能自删、不能删最后可用 `ADMIN`；普通用户调用 `/api-keys` 和
+  `/operator/**` 均为 `403`；API Key 只驻留内存。`default` 禁用/软删返回
+  `409 DEFAULT_TENANT_PROTECTED`。
+- **单租户回归**：隔离端口执行 `BUSINESS_CLIENT_VERIFY_PHASE=real
+  scripts/verify-business-client-readiness.sh` 通过 6 个阶段、261 项 HTTP 契约断言与
+  真实 WebUI `1 passed`；共享集合 ASYNC create→update→tombstone→restore 均收敛 fresh。
+- **证据入口**：[多租户生产级 MVP 进度账本](drafts/MULTI_TENANT_PRODUCTION_MVP_PROGRESS.md)。
+  `scripts/verify-multi-tenant-mvp-e2e.sh` 是一次性全链路入口，单租户 readiness 仍是
+  独立回归门禁。
+
 ## 10. 已知红 / 跳过 / 未实施（及原因）
 
 | 项 | 状态 | 原因 / 边界 | 落档位置 |
@@ -343,7 +369,7 @@ CI 在 WebUI job 的 `Committed static build matches a fresh build` 步骤执行
 | 多租户：真实外部 Provider 回调 | 未走通 | WP8 以计数器/探针证明「任意 task ID 不触发外部 Provider」，真实回调模拟属红队后续项 | [实施进度账本](drafts/MULTI_TENANCY_IMPLEMENTATION_PROGRESS.md) |
 | 多租户：真实 LLM 本地运行时 HTTP E2E | 跳过 | `--with-local-runtime` 需 `.env` 凭据与独占 18081 端口；显式 opt-in，不以 Mock 冒充 | 本文 §6 |
 | 多租户 SSE 接线范围 | 单端点 | 逐次授权已实现，但当前仅 `embedDocumentStream` 一个 request-scoped 短流接线，无长期订阅注册表 | [SSE 协议](SSE-PROTOCOL.md#81-多租户逐次授权wp8) |
-| 多租户：PG 版本矩阵脚本 RLS 断言滞后 | 脚本漂移 | `scripts/verify-postgres-version-matrix.py` 仍保留 V80 前「全库无 RLS / 0 policy」检查，尚未更新为逐表策略断言；PG 16 RLS 由多租户门控套件验证，PG 15/17/18 待补 | [PostgreSQL 支持矩阵](postgres-support-matrix-zh-CN.md) |
+| 多租户：PG 版本矩阵脚本 RLS 断言滞后 | 已修复 | 矩阵脚本已改为逐 `TENANT_PRIVATE` 表校验 `ENABLE + FORCE` 与唯一 `tenant_isolation` 策略，并核对 `PLATFORM_GLOBAL` / `CREDENTIAL` 排除项；PG 16 已实测，PG 15/17/18 仍以 nightly 结果为准 | [PostgreSQL 支持矩阵](postgres-support-matrix-zh-CN.md) |
 
 ## 11. 下一步还能往哪打（候选，未承诺）
 

@@ -1166,6 +1166,32 @@ DOM、网络请求/响应和 JSON，不以截图作为正确性证据。该脚�
 
 接入语义见[业务服务接入指南](business-client-integration-zh-CN.md)。
 
+### 多租户三角色真实 STRICT 全链路门禁
+
+```bash
+./scripts/verify-multi-tenant-mvp-e2e.sh
+```
+
+该一次性脚本自动创建 PostgreSQL 16 + pgvector、`rag_migrator` 与
+`rag_app NOSUPERUSER NOBYPASSRLS` 角色，执行 V1–V88 迁移和活动 Profile 的部分 HNSW
+准备，再用 mock upstream 启动 STRICT 后端、真实运营控制台和客户 WebUI。默认端口
+`18094`/`15174`，冲突时自动向后选择；日志、Playwright 输出和数据库事实写入
+`.verification/multi-tenant-mvp-e2e/<run>/`，进程与容器由 trap 回收。
+
+覆盖链路：
+
+- 运营方开户 `acme`/`beta`，签发 `ADMIN` 与 `NORMAL` Key；acme 管理员建立 Collection，
+  beta 数据不可跨租户读取；
+- 租户管理员默认 `/dashboard`、本租户 API Key 管理；普通用户默认 `/chat`，仅见业务菜单；
+- 运营控制台租户 Key 拒登，ROOT 可读取真实 `STRICT` 合规快照与租户目录；
+- 日/月配额写入后 `/tenant/quota` 生效；NORMAL 调 `/api-keys` 与 `/operator/**` 均 `403`；
+- 暂停后 `/collections`、`/v1/chat/completions`、`/auth/me` 返回 `403 TENANT_SUSPENDED`，
+  恢复后恢复 `200`；审计包含创建、Key、配额、暂停和恢复且 `seq` 严格倒序。
+
+单租户零破坏仍由独立
+[业务服务接入就绪门禁](#业务服务接入就绪验收门禁)证明。`verify-multi-tenant-mvp-e2e.sh`
+登记为人工长跑门禁；日常 PR 使用 `mvn test`、前端 Mock 与静态门禁，nightly 可显式执行。
+
 <a id="document-lifecycle-verification"></a>
 
 ### 文档 CRUD 与派生索引生命周期门禁

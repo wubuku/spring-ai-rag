@@ -81,6 +81,18 @@ export const GATES = [
   manual('scripts/verify-openapi-breaking-change.mjs'),
   manual('scripts/verify-api-key-expiry-alerts.sh'),
   manual('scripts/verify-business-client-readiness.sh'),
+  manual('scripts/verify-multi-tenant-mvp-e2e.sh'),
+  // 多租户静态门禁由 verify-project-docs.sh 统一执行；单列登记是为了让
+  // gate-wiring 能区分“有运行入口的自动门禁”与“需要真实运行栈的人工脚本”。
+  manual('scripts/verify-multi-tenancy-endpoint-guard.sh'),
+  manual('scripts/verify-multi-tenancy-guc.sh'),
+  manual('scripts/verify-multi-tenancy-jobs.sh'),
+  manual('scripts/verify-multi-tenancy-lifecycle.sh'),
+  manual('scripts/verify-multi-tenancy-quota.sh'),
+  manual('scripts/verify-multi-tenancy-redteam.sh'),
+  manual('scripts/verify-multi-tenancy-rls.sh'),
+  manual('scripts/verify-multi-tenancy-wp8.sh'),
+  manual('scripts/verify-p05-pg-benchmark.sh'),
   manual('scripts/verify-client-api-e2e.sh'),
   manual('scripts/verify-client-contract-governance.sh'),
   manual('scripts/verify-client-sdk-quickstart.sh'),

@@ -344,6 +344,41 @@ CI runs the same rebuild and directory comparison in the WebUI job step
   the ledger is the current batch evidence entry, while the business-client guide
   above remains the stable contract source.
 
+### 9.3 Multi-tenant production MVP (2026-12-03)
+
+- **Three-role closure**: operator (environment root), tenant administrator
+  (tenant `ADMIN`), and tenant user (tenant `NORMAL`) now have API and WebUI main
+  paths. The operator console creates tenants, issues `ADMIN`/`NORMAL` keys,
+  updates quotas, suspends/resumes tenants, and queries audit history. The
+  customer WebUI narrows navigation by role; `TENANT_USER` lands on `/chat` and
+  can access only business routes.
+- **Single-tenant compatibility**: `rag.tenant.mode` still defaults to `SINGLE`.
+  The original `docker/docker-compose.yml`, `scripts/dev.sh`, and
+  `scripts/start-real-e2e-server.sh` are unchanged. For `ROOT`, the customer
+  WebUI still lands on `/dashboard`, preserves all 13 menu items in order, and
+  keeps `data-testid="root-api-key"`. Quota cards render only when the policy is
+  enabled.
+- **Measured STRICT flow**: a disposable PostgreSQL 16 + pgvector database and a
+  real `rag_app NOSUPERUSER NOBYPASSRLS` role created `acme` and `beta`, issued
+  an operator-created `ADMIN`, then an acme-admin-created `NORMAL`, and proved
+  strict Collection isolation. After suspension, `/collections`, the
+  OpenAI-compatible chat route, and `/auth/me` all return
+  `403 TENANT_SUSPENDED`; resume restores `200`. Operator Real Playwright passed
+  `2/2` and customer WebUI Real Playwright passed `3/3`.
+- **Security boundary**: tenant admins manage API keys only in their own tenant,
+  receive `404` across tenants, cannot create/promote `ADMIN`, cannot revoke
+  themselves, and cannot revoke the last usable `ADMIN`. Tenant users receive
+  `403` from `/api-keys` and `/operator/**`. API keys remain memory-only.
+  Disabling or soft-deleting `default` returns
+  `409 DEFAULT_TENANT_PROTECTED`.
+- **Single-tenant regression**: `BUSINESS_CLIENT_VERIFY_PHASE=real
+  scripts/verify-business-client-readiness.sh` passed six phases, 261 HTTP
+  contract assertions, and real WebUI `1/1` on isolated ports. Shared-collection
+  ASYNC create→update→tombstone→restore converged to fresh.
+- **Evidence entry**: [multi-tenant production MVP progress ledger](drafts/MULTI_TENANT_PRODUCTION_MVP_PROGRESS.md).
+  `scripts/verify-multi-tenant-mvp-e2e.sh` is the disposable end-to-end entry;
+  the single-tenant readiness gate remains independent.
+
 ## 10. Known Red / Skipped / Not Implemented (And Why)
 
 | Item | Status | Reason / boundary | Where documented |
@@ -362,7 +397,7 @@ CI runs the same rebuild and directory comparison in the WebUI job step
 | Multi-tenancy: real external Provider callback | Not exercised | WP8 uses counters/probes to prove that an arbitrary task ID does not trigger a Provider; a real callback simulation remains a red-team follow-up | [progress ledger](drafts/MULTI_TENANCY_IMPLEMENTATION_PROGRESS.md) |
 | Multi-tenancy: real-LLM local-runtime HTTP E2E | Skipped | `--with-local-runtime` needs `.env` credentials and a dedicated port 18081; explicitly opt-in, never substituted with mocks | section 6 here |
 | Multi-tenancy SSE wiring scope | Single endpoint | Per-delivery reauthorization is implemented, but only `embedDocumentStream` is wired as a request-scoped short stream; there is no long-lived subscription registry | [SSE protocol](SSE-PROTOCOL.md#81-多租户逐次授权wp8) |
-| Multi-tenancy: PG version-matrix script RLS assertion drift | Script drift | `scripts/verify-postgres-version-matrix.py` still runs its pre-V80 "no RLS / 0 policies" check and has not been updated to per-table policy assertions; PG 16 RLS is covered by multi-tenancy gated suites, while PG 15/17/18 remain open | [PostgreSQL support matrix](postgres-support-matrix.md) |
+| Multi-tenancy: PG version-matrix script RLS assertion drift | Fixed | The matrix now checks `ENABLE + FORCE` and the single `tenant_isolation` policy for every `TENANT_PRIVATE` table and verifies `PLATFORM_GLOBAL` / `CREDENTIAL` exclusions. PG 16 is measured; PG 15/17/18 remain governed by nightly results | [PostgreSQL support matrix](postgres-support-matrix.md) |
 
 ## 11. Where To Push Next (Candidates, Not Commitments)
 

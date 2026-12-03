@@ -31,7 +31,7 @@ CREATE DATABASE spring_ai_rag
 ### 2.3 迁移
 
 项目使用 Flyway 自动迁移。首次启动时按顺序执行
-`db/migration/V1__*.sql` 至当前最新迁移（V1–V86）。
+`db/migration/V1__*.sql` 至当前最新迁移（V1–V88）。
 V74 存量库到最新迁移的双路径升级演练由
 `scripts/verify-flyway-schema-paths.sh --early 74` 覆盖；迁移链全部为事务内 DDL，
 不把 `CREATE INDEX CONCURRENTLY` 放进版本链。
@@ -43,6 +43,38 @@ V74 存量库到最新迁移的双路径升级演练由
 `TenantRlsVerifier` 启动校验通过，并按[备份与恢复](backup-restore-zh-CN.md)留升级前备份点。
 `STRICT → SINGLE` 回退会因非 `default` 凭据被 `TenantModeGuard` 拒绝启动（fail-closed），
 回退前置条件见 `docs/drafts/MULTI_TENANCY_UPGRADE_REHEARSAL.md` §5.2。
+
+#### 多租户生产级 MVP 编排
+
+单租户客户继续使用原有 `docker/docker-compose.yml`，默认模式与启动入口不变。
+需要运营方、企业管理员和企业普通用户三角色闭环时，使用独立编排：
+
+```bash
+cp .env.example docker/.env.multi-tenant
+# 只在该受控文件中填写 POSTGRES_PASSWORD、RAG_MIGRATOR_PASSWORD、
+# RAG_APP_PASSWORD、RAG_ROOT_API_KEY 和模型凭据
+scripts/bootstrap-multi-tenant-prod.sh --check
+scripts/bootstrap-multi-tenant-prod.sh
+```
+
+`docker/docker-compose.multi-tenant.yml` 将 PostgreSQL、迁移、STRICT RAG 服务和运营方
+控制台分开：`rag_migrator` 只执行 Flyway 与受控索引准备，`rag_app` 以
+`NOSUPERUSER NOBYPASSRLS` 运行并关闭自身 Flyway；运营控制台默认只绑定
+`127.0.0.1:5174`，通过同源 `/api` 代理访问 RAG。`RAG_EMBEDDING_MANAGE_PROFILE_INDEXES`
+在该编排中为 `false`，活动 Profile 的部分 HNSW 索引由
+`scripts/prepare-multi-tenant-embedding-index.sh` 在应用启动前准备。
+
+三角色边界如下：
+
+- 运营方使用 environment root 解锁 `spring-ai-rag-operator-console/`，开户、签发
+  `ADMIN`/`NORMAL` Key、调配额、暂停/恢复和查询审计；
+- 企业管理员使用租户 `ADMIN` Key 解锁客户 WebUI，默认进入 `/dashboard`，只管理本租户
+  API Key 和业务数据面；
+- 企业普通用户使用 `NORMAL` Key，默认进入 `/chat`，只看到业务菜单和授权 Collection。
+
+API Key 在客户 WebUI 与运营控制台中都只驻留页面内存，不写
+`localStorage`/`sessionStorage`/cookie/URL。租户被暂停或禁用时，所有租户 Key 请求在
+边缘返回 `403`，显式错误码位于 `$.error`。
 
 如需手动迁移：
 
