@@ -57,6 +57,7 @@ export function ApiKeyAuthProvider({ children }: { children: ReactNode }) {
 
     setCredential(candidate);
     setIdentity(nextIdentity);
+    return role;
   }, []);
 
   const logout = useCallback(() => {

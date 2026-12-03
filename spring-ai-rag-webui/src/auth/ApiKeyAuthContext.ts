@@ -7,7 +7,7 @@ export interface ApiKeyAuthContextValue {
   identity: ApiKeyIdentity | null;
   workspaceRole: WorkspaceRole | null;
   isUnlocked: boolean;
-  unlock: (credential: string) => Promise<void>;
+  unlock: (credential: string) => Promise<WorkspaceRole>;
   logout: () => void;
 }
 

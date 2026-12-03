@@ -23,7 +23,7 @@ function takeExpiredNotice(t: (key: string) => string): string {
 
 export function Unlock() {
   const { t } = useTranslation();
-  const { isUnlocked, unlock } = useApiKeyAuth();
+  const { isUnlocked, workspaceRole, unlock } = useApiKeyAuth();
   const [wasUnlockedOnEntry] = useState(isUnlocked);
   const location = useLocation();
   const navigate = useNavigate();
@@ -32,7 +32,12 @@ export function Unlock() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (wasUnlockedOnEntry) {
-    return <Navigate to="/dashboard" replace />;
+    return (
+      <Navigate
+        to={workspaceRole === 'TENANT_USER' ? '/chat' : '/dashboard'}
+        replace
+      />
+    );
   }
 
   const handleSubmit = async (event: FormEvent) => {
@@ -40,10 +45,13 @@ export function Unlock() {
     setError('');
     setIsSubmitting(true);
     try {
-      await unlock(rootApiKey);
+      const unlockedRole = await unlock(rootApiKey);
       setRootApiKey('');
       const state = location.state as UnlockLocationState | null;
-      navigate(state?.from || '/dashboard', { replace: true });
+      navigate(
+        state?.from || (unlockedRole === 'TENANT_USER' ? '/chat' : '/dashboard'),
+        { replace: true },
+      );
     } catch (err) {
       const code = err instanceof Error ? err.message.replace(/\s+/g, '_').toUpperCase() : '';
       if (code === 'TENANT_SUSPENDED') {

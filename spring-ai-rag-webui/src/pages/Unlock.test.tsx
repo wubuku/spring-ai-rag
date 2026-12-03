@@ -3,15 +3,23 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { Unlock } from './Unlock';
-import { ApiKeyAuthContext, type ApiKeyAuthContextValue } from '../auth/ApiKeyAuthContext';
+import {
+  ApiKeyAuthContext,
+  type ApiKeyAuthContextValue,
+  type WorkspaceRole,
+} from '../auth/ApiKeyAuthContext';
 import { ApiRequestError } from '../api/client';
 
 const mockUnlock = vi.fn();
 
-function renderUnlock(options?: { isUnlocked?: boolean; from?: string }) {
+function renderUnlock(options?: {
+  isUnlocked?: boolean;
+  from?: string;
+  workspaceRole?: WorkspaceRole | null;
+}) {
   const value: ApiKeyAuthContextValue = {
     identity: null,
-    workspaceRole: null,
+    workspaceRole: options?.workspaceRole ?? null,
     isUnlocked: options?.isUnlocked ?? false,
     unlock: mockUnlock,
     logout: vi.fn(),
@@ -29,6 +37,7 @@ function renderUnlock(options?: { isUnlocked?: boolean; from?: string }) {
         <Routes>
           <Route path="/unlock" element={<Unlock />} />
           <Route path="/dashboard" element={<div>dashboard-page</div>} />
+          <Route path="/chat" element={<div>chat-page</div>} />
           <Route path="/collections" element={<div>collections-page</div>} />
         </Routes>
       </MemoryRouter>
@@ -42,9 +51,20 @@ describe('Unlock', () => {
   });
 
   it('redirects to dashboard immediately when already unlocked on entry', () => {
-    renderUnlock({ isUnlocked: true });
+    renderUnlock({ isUnlocked: true, workspaceRole: 'ROOT' });
     expect(screen.getByText('dashboard-page')).toBeInTheDocument();
     expect(screen.queryByTestId('root-api-key')).not.toBeInTheDocument();
+  });
+
+  it('redirects an already-unlocked tenant user to chat', () => {
+    renderUnlock({ isUnlocked: true, workspaceRole: 'TENANT_USER' });
+    expect(screen.getByText('chat-page')).toBeInTheDocument();
+    expect(screen.queryByTestId('root-api-key')).not.toBeInTheDocument();
+  });
+
+  it('keeps tenant admins on the dashboard when already unlocked', () => {
+    renderUnlock({ isUnlocked: true, workspaceRole: 'TENANT_ADMIN' });
+    expect(screen.getByText('dashboard-page')).toBeInTheDocument();
   });
 
   it('renders the unlock form with password input and disabled submit when empty', () => {
@@ -59,7 +79,7 @@ describe('Unlock', () => {
 
   it('submits the key and returns to the originating page after unlock', async () => {
     const user = userEvent.setup();
-    mockUnlock.mockResolvedValueOnce(undefined);
+    mockUnlock.mockResolvedValueOnce('ROOT');
     renderUnlock({ from: '/collections' });
 
     await user.type(screen.getByTestId('root-api-key'), 'root-key-1');
@@ -72,13 +92,24 @@ describe('Unlock', () => {
 
   it('navigates to dashboard when no origin was recorded', async () => {
     const user = userEvent.setup();
-    mockUnlock.mockResolvedValueOnce(undefined);
+    mockUnlock.mockResolvedValueOnce('ROOT');
     renderUnlock();
 
     await user.type(screen.getByTestId('root-api-key'), 'root-key-2');
     await user.click(screen.getByRole('button', { name: 'unlock.submit' }));
 
     expect(await screen.findByText('dashboard-page')).toBeInTheDocument();
+  });
+  it('navigates to chat when a tenant user unlocks without an origin', async () => {
+    const user = userEvent.setup();
+    mockUnlock.mockResolvedValueOnce('TENANT_USER');
+    renderUnlock();
+
+    await user.type(screen.getByTestId('root-api-key'), 'tenant-user-key');
+    await user.click(screen.getByRole('button', { name: 'unlock.submit' }));
+
+    expect(await screen.findByText('chat-page')).toBeInTheDocument();
+    expect(screen.queryByTestId('root-api-key')).not.toBeInTheDocument();
   });
 
   it('shows an alert and keeps the form when the key is rejected', async () => {
