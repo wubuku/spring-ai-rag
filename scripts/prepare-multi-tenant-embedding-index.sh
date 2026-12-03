@@ -76,8 +76,18 @@ SELECT format(
               AND regexp_replace(
                       pg_get_expr(i.indpred, i.indrelid), '[()\s]', '', 'g'
                   ) = 'embedding_profile_id=' || profile_id::text
+                      || 'ANDembedding_' || dimensions::text || 'ISNOTNULL'
         ) THEN
-            RAISE EXCEPTION 'active embedding profile HNSW is missing or invalid';
+            RAISE EXCEPTION 'active embedding profile HNSW is missing or invalid: %%',
+                (
+                    SELECT coalesce(string_agg(pg_get_expr(i.indpred, i.indrelid), ' | '), '<null>')
+                    FROM pg_index i
+                    JOIN pg_class idx ON idx.oid = i.indexrelid
+                    JOIN pg_namespace n ON n.oid = idx.relnamespace
+                    WHERE n.nspname = 'public'
+                      AND idx.relname = 'idx_rag_emb_p_' || profile_id::text
+                          || '_' || dimensions::text || '_hnsw'
+                );
         END IF;
     END
     $verify_block$;
