@@ -18,7 +18,7 @@
 | WP-MVP-8 前置 | ✅ 完成 | ~45m | 真实 `rag_app`（NOSUPERUSER NOBYPASSRLS）STRICT HTTP 建 Collection 写入绑定 `tenant_id`；跨租户不可见；实体/raw SQL 写入租户绑定补齐；应用无 DDL 启动边界已验证 |
 | WP-MVP-8 | ✅ 完成 | ~70m | 一次性 PG16 + `rag_app` STRICT HTTP 三角色闭环；双端 Real Playwright 2+3 全绿；suspend/resume 403→200；RLS 红绿与审计 `seq DESC` 通过 |
 | WP-MVP-9 | ✅ 完成 | ~55m | 双语文档与门禁注册落盘；REST 通配端点文档漂移已修正；`verify-project-docs.sh` 与 `verify-project-tests.sh`（76 checks）全绿 |
-| WP-MVP-10 | ✅ 完成 | ~95m | 空杯全量回归与双前端复验全绿；修复重启后 embedding job 恢复唤醒、TENANT_ADMIN 轮换 ADMIN 提权缺口与 TENANT_USER 解锁落地页；真实 STRICT 与单租户 readiness 最终复跑通过；连续 3/3 只读审查无实质缺陷 |
+| WP-MVP-10 | ✅ 完成 | ~135m | 空杯全量回归与双前端复验全绿；修复重启后 embedding job 恢复唤醒、TENANT_ADMIN 轮换 ADMIN 提权缺口与 TENANT_USER 解锁落地页；第二轮审查发现的 staged 生命周期、索引门禁与 init SQL 缺陷已修复；真实 STRICT 与单租户 readiness 在 clean HEAD 复跑通过；第三轮只读复核进行中 |
 
 ## 2. Checkpoint
 
@@ -41,6 +41,10 @@
 | 最终账本首检 | `7eb49089` | 记录全量回归、双真实门禁与首轮审查前状态 |
 | 分阶段轮换提权修复 | `bae5b217` | R1/R2 发现 staged rotation 可取得 ADMIN 明文；补真实 PG 403/404 用例 |
 | 生产 bootstrap 加固 | `cf6a0c2d` | R3 发现索引脚本事务化与 init SQL 弱密码/回显风险；补 STRICT E2E 门禁 |
+| 第二轮边界补强 | `7005494c` | R2 发现 TENANT_ADMIN 可 complete/cancel 既有 ADMIN rotation；统一限制为 NORMAL 并补 PG 用例 |
+| 索引/init SQL 修复 | `bfb26ffd` | R3 发现外层 format 转义错误与 compose/bootstrap 读不到 custom GUC；改为 SQL 层 fail-closed |
+| 初始化输出加固 | `bdc40513` | set_config 结果改用 `\\gset`，避免受控密码回显 |
+| 索引三态验证 | `6fc38b1b` / `a9160d31` | E2E 覆盖 happy、wrong-predicate negative、idempotent recovery，全绿 |
 
 ## 3. 验证记录
 
@@ -334,18 +338,6 @@
 - 新增 ROOT、TENANT_ADMIN、TENANT_USER 三类解锁落地回归；相关认证测试
   `20/20` 全绿。
 
-**最终门禁**
-
-- `./scripts/verify-project-tests.sh` → 76 checks passed。
-- `./scripts/verify-project-docs.sh` → 24 checks passed。
-- `./scripts/verify-no-pessimistic-locks.sh` → PASS。
-- `git diff --check` → PASS。
-- 真实 STRICT E2E：运营台 `2/2`、客户 WebUI `3/3`；暂停/恢复、审计、RLS
-  与越权拒绝全部通过。
-- 单租户 readiness：6 steps、261 HTTP contract checks、Real WebUI `1/1`、
-  重启后异步 embedding 收敛；证据
-  `.verification/business-client-readiness/20261203-181712-13134/summary.md`。
-
 **只读审查发现与修复后的复验**
 
 - R1/R2 独立发现同一高危缺口：即时轮换已禁用 ADMIN 后，租户管理员仍可
@@ -360,14 +352,28 @@
   24 字符密码。STRICT E2E 现在真实调用生产准备脚本，并加入弱密码负向断言。
 - R3 还发现 psql `\quit` 不保证非零退出；已避免依赖该语义，改为数据库
   错误 fail-closed，并在 E2E 断言错误文本。
-- 审查修复后真实 PG 隔离套件 `7/7`；真实 STRICT E2E 运营台 `2/2`、
-  客户 WebUI `3/3`，证据
-  `.verification/multi-tenant-mvp-e2e/20261203-183603/summary.md`。
-- 修复后全量后端 `mvn clean test`：API 572、Documents 90、Core 8683
-  （326 gated skips）、Starter 49；合计 9394，0 failures / 0 errors。
-- 修复后单租户 readiness：6 steps、261 HTTP contract checks、Real WebUI
-  `1/1`，证据
-  `.verification/business-client-readiness/20261203-183906-94332/summary.md`。
+- R1 第二轮确认 staged prepare 权限边界 0 findings，但指出 clean-HEAD
+  证据与索引校验 fail-open 问题；R2 确认明文泄漏已封堵，但发现租户管理员
+  仍可查看/完成/取消运营方预创建的 ADMIN rotation；R3 发现外层动态 SQL
+  format 转义错误和 compose/bootstrap 读不到 custom GUC。
+- 上述问题已修复：tenant 作用域的 rotation get/complete/cancel 同样要求
+  目标为 NORMAL；生产索引有效性改为 PL/pgSQL 异常 fail-closed；init SQL
+  通过 `\getenv` + `set_config` 传入会话 GUC 并用 `\\gset` 抑制输出；
+  compose/bootstrap 无需 PGOPTIONS 注入密码。
+- E2E 新增 profile index 三态验证：happy、wrong-predicate negative、
+  idempotent recovery 全部通过。
+
+**第三轮复核前最终门禁（HEAD `a9160d31`，初始树 CLEAN）**
+
+- 真实 PG 隔离套件：`8/8`，0 skipped。
+- 真实 STRICT E2E：运营台 `2/2`、客户 WebUI `3/3`；暂停/恢复、审计、RLS、
+  越权拒绝与索引三态全部通过；证据
+  `.verification/multi-tenant-mvp-e2e/20261203-190059/summary.md`。
+- 单租户 readiness：6 steps、261 HTTP contract checks、Real WebUI `1/1`、
+  重启后异步 embedding 收敛；证据
+  `.verification/business-client-readiness/20261203-190217-76616/summary.md`。
+- 全量后端 `mvn clean test`：API 572、Documents 90、Core 8684
+  （327 gated skips）、Starter 49；合计 9395，0 failures / 0 errors。
 - 最终仓库门禁：project tests `76 checks`、project docs `24 checks`、
   no pessimistic locks PASS、`git diff --check` PASS。
 
@@ -385,6 +391,8 @@ WP1–10 实际合计约 507 分钟（含并行重试和真实验证），计划
 | 租户 Key 解锁运营台 403 | PASS | Real Playwright 租户 Key 停留解锁页并显示无权提示 |
 | NORMAL 直调管理面 403 | PASS | `/api/v1/rag/api-keys` 与 `/operator/tenants` 均 HTTP 403 |
 | TENANT_ADMIN 轮换本租户 ADMIN 被拒 | PASS | 新增真实 PG Controller 用例断言 `403`，原 ADMIN 仍可认证 |
+| TENANT_ADMIN 操作既有 ADMIN staged rotation 被拒 | PASS | 真实 PG 用例断言 get/complete/cancel 均 `403`，ROOT 全局仍可查看且 PENDING |
+| 生产 profile HNSW wrong-predicate 必红 | PASS | E2E 破坏谓词后 prepare 非零失败，随后恢复重建成功 |
 | TENANT_USER 解锁落地 `/chat` | PASS | ROOT / TENANT_ADMIN / TENANT_USER 三态回归全绿 |
 
 ## 5. 恢复入口
