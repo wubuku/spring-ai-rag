@@ -1555,10 +1555,12 @@ reused; a later rotation creates the next version. Cancel after the deadline
 returns `409 CREDENTIAL_ROTATION_EXPIRED`.
 
 All four staged endpoints return `Cache-Control: no-store` on success and
-errors. In root mode only the environment root may call them. In legacy mode a
-database ADMIN may manage any principal; a NORMAL principal may prepare only
-from its own authenticated current credential and may inspect/complete/cancel
-only its own operation.
+errors. In root mode, the environment root may manage them globally; a tenant
+admin may use them only for own-tenant `NORMAL` rotations, while any `ADMIN`
+rotation lifecycle remains operator-only. In legacy mode a database ADMIN may
+manage any principal; a NORMAL principal may prepare only from its own
+authenticated current credential and may inspect/complete/cancel only its own
+operation.
 
 ### `DELETE /api/v1/rag/api-keys/{keyId}`
 

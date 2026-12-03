@@ -24,6 +24,9 @@ OPERATOR_BASE_URL="http://127.0.0.1:${OPERATOR_PORT}"
 PG_CONTAINER="spring-ai-rag-mvp-e2e-${RUN_ID}-$$"
 DB_NAME="spring_ai_rag_mvp_e2e"
 PROFILE_KEY="mvp-e2e-mock-embedding-1024-v1"
+GIT_COMMIT="$(git rev-parse HEAD)"
+GIT_BRANCH="$(git rev-parse --abbrev-ref HEAD)"
+if [[ -z "$(git status --porcelain)" ]]; then GIT_TREE="CLEAN"; else GIT_TREE="DIRTY"; fi
 
 MOCK_PID=""
 APP_PID=""
@@ -119,6 +122,9 @@ cleanup() {
     echo "- App: ${APP_BASE_URL}"
     echo "- Operator: ${OPERATOR_BASE_URL}"
     echo "- PostgreSQL: ${PG_CONTAINER}"
+    echo "- Branch: ${GIT_BRANCH}"
+    echo "- Commit: ${GIT_COMMIT}"
+    echo "- Initial tree: ${GIT_TREE}"
   } > "$RUN_DIR/summary.md"
 }
 trap 'rc=$?; cleanup; exit "$rc"' EXIT

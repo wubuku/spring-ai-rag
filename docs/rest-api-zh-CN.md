@@ -1328,9 +1328,11 @@ deadline 后调用返回 `409 CREDENTIAL_ROTATION_EXPIRED`。
 之后再次轮换会创建更高版本。deadline 后调用返回
 `409 CREDENTIAL_ROTATION_EXPIRED`。
 
-四个 staged endpoint 的成功和错误响应都带 `Cache-Control: no-store`。root 模式只允许
-environment root 调用；legacy 模式下数据库 ADMIN 可管理任意 principal，NORMAL principal
-只能从自己当前认证的 credential 发起 prepare，也只能查询、完成或取消自己的 operation。
+四个 staged endpoint 的成功和错误响应都带 `Cache-Control: no-store`。root 模式下
+environment root 可全局管理；租户管理员只能管理本租户 `NORMAL` rotation，任何
+`ADMIN` rotation 的生命周期仍由运营方执行。legacy 模式下数据库 ADMIN 可管理任意
+principal，NORMAL principal 只能从自己当前认证的 credential 发起 prepare，也只能查询、
+完成或取消自己的 operation。
 
 ### `DELETE /api/v1/rag/api-keys/{keyId}`
 
