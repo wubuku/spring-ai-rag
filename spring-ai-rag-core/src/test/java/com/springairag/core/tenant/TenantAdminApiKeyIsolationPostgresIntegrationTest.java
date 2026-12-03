@@ -49,6 +49,7 @@ import java.lang.reflect.Method;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -308,6 +309,31 @@ class TenantAdminApiKeyIsolationPostgresIntegrationTest {
                         adminRequest));
         assertEquals(HttpStatus.NOT_FOUND.value(), crossTenantError.getHttpStatus());
         assertEquals(ErrorCode.NOT_FOUND, crossTenantError.getErrorCodeEnum());
+    }
+
+    @Test
+    @DisplayName("运营方预创建的 ADMIN rotation 生命周期对租户管理员 403")
+    void tenantAdminCannotManageOperatorCreatedAdminRotation() {
+        AuthenticatedApiPrincipal caller = service.authenticate(t1Admin.getRawKey());
+        ApiKeyManagementService.RotationResult operatorPrepared =
+                service.prepareRotation(
+                        t1Admin.getKeyId(), 120, "b".repeat(64), caller, true);
+        UUID rotationId = operatorPrepared.response().getRotationId();
+        assertNotNull(service.authenticate(operatorPrepared.response().getRawKey()));
+
+        RagException getError = assertThrows(RagException.class, () ->
+                service.getRotationForTenant("t1", rotationId, caller));
+        RagException completeError = assertThrows(RagException.class, () ->
+                service.completeRotationForTenant("t1", rotationId, caller));
+        RagException cancelError = assertThrows(RagException.class, () ->
+                service.cancelRotationForTenant("t1", rotationId, caller));
+        assertEquals(HttpStatus.FORBIDDEN.value(), getError.getHttpStatus());
+        assertEquals(HttpStatus.FORBIDDEN.value(), completeError.getHttpStatus());
+        assertEquals(HttpStatus.FORBIDDEN.value(), cancelError.getHttpStatus());
+
+        assertEquals("PENDING", service.getRotation(rotationId, caller, true).getStatus());
+        assertNotNull(service.authenticate(t1Admin.getRawKey()));
+        assertNotNull(service.authenticate(operatorPrepared.response().getRawKey()));
     }
 
     private Integer adminGuardCount() {

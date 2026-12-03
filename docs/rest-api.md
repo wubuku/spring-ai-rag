@@ -1265,7 +1265,8 @@ immediately or through staged rotation. Attempting to rotate a tenant `ADMIN`,
 immediately or through staged rotation, returns `403`, while a cross-tenant
 target still returns `404`. Only the operator rotates `ADMIN` credentials, so a
 tenant admin cannot obtain an `ADMIN` plaintext through any rotation response
-and thereby self-promote.
+and thereby self-promote. A tenant admin also cannot inspect, complete, or
+cancel an operator-created `ADMIN` staged rotation.
 
 The operator console uses routes under `/api/v1/rag/operator`; tenant
 credentials receive `403`. Tenant admins use only the

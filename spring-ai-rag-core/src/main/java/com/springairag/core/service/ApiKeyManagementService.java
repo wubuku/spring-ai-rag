@@ -1572,6 +1572,13 @@ public class ApiKeyManagementService {
         }
         RagApiPrincipal principal = requireTenantPrincipalById(
                 tenantId, operation.getPrincipalId());
+        if (principal.getRole() == ApiKeyRole.ADMIN) {
+            // 即使 prepare 明文已被 tenant-scope 前置拒绝，运营方预创建的
+            // ADMIN rotation 也不能交给租户管理员 complete/cancel；否则会
+            // 形成对 ADMIN 凭据生命周期的越权控制。
+            throw new RagException(ErrorCode.FORBIDDEN,
+                    "Tenant admins cannot manage ADMIN credential rotations");
+        }
         RagApiKey source = apiKeyRepository
                 .findByKeyId(operation.getSourceCredentialId())
                 .orElseThrow(() -> new RagException(ErrorCode.NOT_FOUND,

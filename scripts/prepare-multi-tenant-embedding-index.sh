@@ -33,7 +33,7 @@ if [[ ! "$DIMENSIONS" =~ ^(512|768|1024|1536|2048|3072|4096)$ ]]; then
   exit 2
 fi
 
-sql="$(cat <<SQL
+sql="$(cat <<'SQL'
 INSERT INTO rag_embedding_profiles
     (profile_key, provider, model_name, model_revision, dimensions,
      distance_metric, normalization, enabled)
@@ -55,24 +55,34 @@ SELECT format(
     :profile_id, :dimensions, :dimensions, :profile_id, :dimensions)
 \gexec
 
-SELECT (
-    count(*) = 1
-    AND bool_and(i.indisvalid)
-    AND bool_and(pg_get_indexdef(i.indexrelid)
-        LIKE format('%%WHERE (embedding_profile_id = %s)%%', :profile_id))
-) AS index_ready
-FROM pg_index i
-JOIN pg_class idx ON idx.oid = i.indexrelid
-JOIN pg_namespace n ON n.oid = idx.relnamespace
-WHERE n.nspname = 'public'
-  AND idx.relname = format('idx_rag_emb_p_%s_%s_hnsw', :profile_id, :dimensions)
-\gset
-
-\if :index_ready
-\else
-\echo 'ERROR: active embedding profile HNSW is missing or invalid'
-\quit 1
-\endif
+-- psql 的 \\quit 不保证非零退出；索引有效性必须在 SQL 层 fail-closed。
+SELECT format(
+    $verify_template$
+    DO $verify_block$
+    DECLARE
+        matching_indexes int;
+    BEGIN
+        SELECT count(*)::int INTO matching_indexes
+        FROM pg_index i
+        JOIN pg_class idx ON idx.oid = i.indexrelid
+        JOIN pg_namespace n ON n.oid = idx.relnamespace
+        WHERE n.nspname = 'public'
+          AND idx.relname = format(
+              'idx_rag_emb_p_%s_%s_hnsw', %L, %L)
+          AND i.indisvalid
+          AND pg_get_indexdef(i.indexrelid) LIKE
+              format('%%WHERE (embedding_profile_id = %s)%%', %s);
+        IF matching_indexes <> 1 THEN
+            RAISE EXCEPTION 'active embedding profile HNSW is missing or invalid';
+        END IF;
+    END
+    $verify_block$;
+    $verify_template$,
+    :profile_id,
+    :dimensions,
+    :profile_id
+) AS verify_command
+\gexec
 SQL
 )"
 
