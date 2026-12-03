@@ -73,8 +73,9 @@ SELECT format(
                   || '_' || dimensions::text || '_hnsw'
               AND i.indisvalid
               AND i.indpred IS NOT NULL
-              AND pg_get_expr(i.indpred, i.indrelid) =
-                  'embedding_profile_id = ' || profile_id::text
+              AND regexp_replace(
+                      pg_get_expr(i.indpred, i.indrelid), '[()\s]', '', 'g'
+                  ) = 'embedding_profile_id=' || profile_id::text
         ) THEN
             RAISE EXCEPTION 'active embedding profile HNSW is missing or invalid';
         END IF;
