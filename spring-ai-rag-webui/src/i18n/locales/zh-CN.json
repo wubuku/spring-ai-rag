@@ -17,14 +17,17 @@
     "settings": "设置"
   },
   "tenant": {
-    "readOnly": "当前租户：{{tenantId}} · {{mode}} · {{status}}（只读）"
+    "readOnly": "当前租户：{{tenantId}} · {{role}} · {{mode}} · {{status}} · 受限集合 {{restrictedCollectionCount}} 个（只读）"
   },
   "unlock": {
     "title": "解锁知识库工作台",
-    "rootApiKey": "Root API Key",
+    "rootApiKey": "API Key（Root / 租户管理员 / 租户普通用户）",
     "submit": "解锁",
     "unlocking": "验证中…",
-    "invalidKey": "无法解锁：请确认使用有效的 Root API Key。",
+    "invalidKey": "无法解锁：请确认使用有效的 Root API Key 或租户 API Key。",
+    "tenantSuspended": "租户已暂停，暂时无法访问；请联系运营方恢复租户。",
+    "tenantDisabled": "租户已禁用，无法继续访问。",
+    "tenantInactive": "租户当前不可用，请联系管理员检查租户状态。",
     "sessionExpired": "当前凭据已失效，请重新输入以继续。",
     "memoryOnly": "凭证仅保存在当前页面内存中；刷新或退出后需要重新输入。",
     "logout": "退出工作台"
@@ -73,6 +76,8 @@
     "collections": "知识库",
     "cache": "缓存",
     "lastCheck": "最后检查",
+    "quotaDaily": "今日 Token 配额",
+    "quotaMonthly": "本月 Token 配额",
     "db": "数据库",
     "vector": "向量库",
     "healthLoadFailed": "无法连接健康检查端点",
@@ -567,6 +572,7 @@
   },
   "apiKeys": {
     "title": "API 密钥",
+    "tenantAdminScope": "租户管理员范围：仅显示本租户主体与密钥；新建密钥固定为 NORMAL。",
     "createKey": "创建密钥",
     "createFirst": "创建您的第一个 API 密钥",
     "noKeys": "未找到 API 密钥",

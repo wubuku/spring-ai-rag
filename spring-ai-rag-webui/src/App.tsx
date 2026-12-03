@@ -6,6 +6,7 @@ import { Layout } from './components/Layout/Layout';
 import { ToastProvider } from './components/Toast';
 import { ApiKeyAuthProvider } from './auth/ApiKeyAuthProvider';
 import { ProtectedRoute } from './auth/ProtectedRoute';
+import { useApiKeyAuth } from './auth/ApiKeyAuthContext';
 import { ThemeProvider } from './design-system/ThemeProvider';
 import { STALE_TIME_MS } from './utils/timing';
 
@@ -61,6 +62,11 @@ function PageFallback() {
   );
 }
 
+function WorkspaceHome() {
+  const { workspaceRole } = useApiKeyAuth();
+  return <Navigate to={workspaceRole === 'TENANT_USER' ? 'chat' : 'dashboard'} replace />;
+}
+
 export default function App() {
   return (
     <ThemeProvider>
@@ -79,7 +85,7 @@ export default function App() {
               />
               <Route element={<ProtectedRoute />}>
                 <Route path="/" element={<Layout />}>
-                  <Route index element={<Navigate to="dashboard" replace />} />
+                  <Route index element={<WorkspaceHome />} />
               <Route
                 path="dashboard"
                 element={

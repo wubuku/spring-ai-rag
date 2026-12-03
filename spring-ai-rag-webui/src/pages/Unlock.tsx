@@ -44,8 +44,17 @@ export function Unlock() {
       setRootApiKey('');
       const state = location.state as UnlockLocationState | null;
       navigate(state?.from || '/dashboard', { replace: true });
-    } catch {
-      setError(t('unlock.invalidKey'));
+    } catch (err) {
+      const code = err instanceof Error ? err.message.replace(/\s+/g, '_').toUpperCase() : '';
+      if (code === 'TENANT_SUSPENDED') {
+        setError(t('unlock.tenantSuspended'));
+      } else if (code === 'TENANT_DISABLED') {
+        setError(t('unlock.tenantDisabled'));
+      } else if (code === 'TENANT_INACTIVE') {
+        setError(t('unlock.tenantInactive'));
+      } else {
+        setError(t('unlock.invalidKey'));
+      }
     } finally {
       setIsSubmitting(false);
     }

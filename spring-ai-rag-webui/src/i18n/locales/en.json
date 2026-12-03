@@ -17,14 +17,17 @@
     "settings": "Settings"
   },
   "tenant": {
-    "readOnly": "Tenant: {{tenantId}} · {{mode}} · {{status}} (read-only)"
+    "readOnly": "Tenant: {{tenantId}} · {{role}} · {{mode}} · {{status}} · {{restrictedCollectionCount}} restricted collection(s) (read-only)"
   },
   "unlock": {
     "title": "Unlock Management Console",
-    "rootApiKey": "Root API Key",
+    "rootApiKey": "API Key (root, tenant admin, or tenant user)",
     "submit": "Unlock",
     "unlocking": "Verifying…",
-    "invalidKey": "Unable to unlock. Use a valid root API key.",
+    "invalidKey": "Unable to unlock. Use a valid root or tenant API key.",
+    "tenantSuspended": "This tenant is suspended. Ask the operator to resume it.",
+    "tenantDisabled": "This tenant is disabled and cannot be accessed.",
+    "tenantInactive": "This tenant is not currently available. Contact an administrator.",
     "sessionExpired": "Your credential is no longer accepted. Enter it again to continue.",
     "memoryOnly": "The credential remains in page memory only. Refreshing or signing out requires it again.",
     "logout": "Sign out"
@@ -73,6 +76,8 @@
     "collections": "Collections",
     "cache": "Cache",
     "lastCheck": "Last Check",
+    "quotaDaily": "Daily token quota",
+    "quotaMonthly": "Monthly token quota",
     "db": "DB",
     "vector": "Vector",
     "healthLoadFailed": "Could not reach the health endpoint",
@@ -567,6 +572,7 @@
   },
   "apiKeys": {
     "title": "API Keys",
+    "tenantAdminScope": "Tenant admin scope: only principals and keys belonging to this tenant are shown; new keys are always NORMAL.",
     "createKey": "Create Key",
     "createFirst": "Create your first API key",
     "noKeys": "No API keys found",

@@ -112,6 +112,12 @@ apiClient.interceptors.response.use(
       }
     }
     const message =
+      error.response?.status === 403
+      && (error.response?.data?.error === 'TENANT_SUSPENDED'
+        || error.response?.data?.error === 'TENANT_DISABLED'
+        || error.response?.data?.error === 'TENANT_INACTIVE')
+      ? error.response.data.error
+      :
       error.response?.data?.detail
       ?? error.response?.data?.message
       ?? error.message;

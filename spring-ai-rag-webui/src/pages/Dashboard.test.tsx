@@ -5,6 +5,7 @@ import { Dashboard } from './Dashboard';
 import { healthApi } from '../api/health';
 import { documentsApi } from '../api/documents';
 import { collectionsApi } from '../api/collections';
+import { quotaApi } from '../api/quota';
 import { TEST_LOCALE } from '../test/locale';
 
 const mockUseQuery = vi.fn();
@@ -25,6 +26,10 @@ vi.mock('../api/collections', () => ({
   collectionsApi: { list: vi.fn() },
 }));
 
+vi.mock('../api/quota', () => ({
+  quotaApi: { current: vi.fn() },
+}));
+
 describe('Dashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -34,6 +39,7 @@ describe('Dashboard', () => {
     health?: object;
     docs?: object;
     collections?: object;
+    quota?: object;
   }) {
     const defaults = {
       data: { data: {} },
@@ -42,11 +48,15 @@ describe('Dashboard', () => {
     const healthData = { ...defaults, ...overrides?.health };
     const docsData = { ...defaults, ...overrides?.docs };
     const collectionsData = { ...defaults, ...overrides?.collections };
+    const quotaData = { ...defaults, ...overrides?.quota };
     mockUseQuery.mockImplementation((options: { queryKey: string[] }) => {
       const key = options.queryKey[0];
       if (key === 'health') return healthData;
       if (key === 'documents') return docsData;
       if (key === 'collections') return collectionsData;
+      if (key === 'tenant-quota') {
+        return quotaData;
+      }
       return { data: undefined, isPending: false };
     });
   }
@@ -118,6 +128,31 @@ describe('Dashboard', () => {
     expect(screen.getByText('dashboard.lastCheck')).toBeInTheDocument();
   });
 
+  it('renders tenant quota cards only when the quota policy is enabled', () => {
+    mockQueries({
+      quota: {
+        data: {
+          data: {
+            enabled: true,
+            dailyTokenLimit: 10000,
+            monthlyTokenLimit: 100000,
+            day: { reservedTokens: 100, settledTokens: 900 },
+            month: { reservedTokens: 1000, settledTokens: 9000 },
+          },
+        },
+      },
+    });
+    render(<Dashboard />);
+    expect(screen.getByTestId('tenant-quota-cards')).toBeInTheDocument();
+    expect(screen.getByText('900 / 10000')).toBeInTheDocument();
+  });
+
+  it('does not render quota cards when policy is disabled', () => {
+    mockQueries();
+    render(<Dashboard />);
+    expect(screen.queryByTestId('tenant-quota-cards')).toBeNull();
+  });
+
   it('renders dash placeholder when query data is not yet available', () => {
     mockQueries({
       docs: { data: { data: {} }, isPending: false },
@@ -132,6 +167,9 @@ describe('Dashboard', () => {
     vi.mocked(healthApi.get).mockResolvedValue({ data: {} } as never);
     vi.mocked(documentsApi.list).mockResolvedValue({ data: {} } as never);
     vi.mocked(collectionsApi.list).mockResolvedValue({ data: {} } as never);
+    vi.mocked(quotaApi.current).mockResolvedValue({
+      data: { enabled: false },
+    } as never);
 
     mockQueries();
     render(<Dashboard />);
@@ -139,7 +177,7 @@ describe('Dashboard', () => {
     const calls = mockUseQuery.mock.calls as Array<
       [{ queryKey: string[]; queryFn: () => Promise<unknown> }]
     >;
-    expect(calls).toHaveLength(3);
+    expect(calls).toHaveLength(4);
 
     for (const [{ queryFn }] of calls) {
       await queryFn();
@@ -191,6 +229,14 @@ describe('Dashboard when reads fail', () => {
       }
       if (key === 'collections') {
         return { ...base, refetch: refetchCollections, ...overrides?.collections };
+      }
+      if (key === 'tenant-quota') {
+        return {
+          data: { data: { enabled: false } },
+          isPending: false,
+          isError: false,
+          refetch: vi.fn(),
+        };
       }
       return base;
     });

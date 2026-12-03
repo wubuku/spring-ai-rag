@@ -4,12 +4,14 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { Unlock } from './Unlock';
 import { ApiKeyAuthContext, type ApiKeyAuthContextValue } from '../auth/ApiKeyAuthContext';
+import { ApiRequestError } from '../api/client';
 
 const mockUnlock = vi.fn();
 
 function renderUnlock(options?: { isUnlocked?: boolean; from?: string }) {
   const value: ApiKeyAuthContextValue = {
     identity: null,
+    workspaceRole: null,
     isUnlocked: options?.isUnlocked ?? false,
     unlock: mockUnlock,
     logout: vi.fn(),
@@ -91,5 +93,32 @@ describe('Unlock', () => {
     expect(screen.getByTestId('root-api-key')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByTestId('root-api-key')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'unlock.submit' })).toBeEnabled();
+  });
+
+  it('maps suspended and disabled tenant states to distinct messages', async () => {
+    const user = userEvent.setup();
+    mockUnlock.mockRejectedValueOnce(new Error('TENANT_SUSPENDED'));
+    const view = renderUnlock();
+    await user.type(screen.getByTestId('root-api-key'), 'tenant-key');
+    await user.click(screen.getByRole('button', { name: 'unlock.submit' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('unlock.tenantSuspended');
+    view.unmount();
+
+    const disabledView = renderUnlock();
+    mockUnlock.mockRejectedValueOnce(new Error('TENANT_DISABLED'));
+    await user.type(screen.getByTestId('root-api-key'), 'tenant-key');
+    await user.click(screen.getByRole('button', { name: 'unlock.submit' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('unlock.tenantDisabled');
+    disabledView.unmount();
+
+    const inactiveView = renderUnlock();
+    mockUnlock.mockRejectedValueOnce(new ApiRequestError('TENANT_INACTIVE', {
+      status: 403,
+      reason: 'TENANT_INACTIVE',
+    }));
+    await user.type(screen.getByTestId('root-api-key'), 'tenant-key');
+    await user.click(screen.getByRole('button', { name: 'unlock.submit' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('unlock.tenantInactive');
+    inactiveView.unmount();
   });
 });

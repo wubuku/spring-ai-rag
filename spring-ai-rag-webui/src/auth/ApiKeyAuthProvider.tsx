@@ -8,9 +8,19 @@ import {
   subscribeToCredential,
 } from './credentialStore';
 import { ApiKeyAuthContext } from './ApiKeyAuthContext';
+import type { WorkspaceRole } from './ApiKeyAuthContext';
 
 const ROOT_PRINCIPAL_TYPE = 'ENVIRONMENT_ROOT';
-const KEY_MANAGEMENT_CAPABILITY = 'API_KEY_MANAGE';
+const DATABASE_PRINCIPAL_TYPE = 'DATABASE_API_KEY';
+function deriveWorkspaceRole(identity: ApiKeyIdentity | null): WorkspaceRole | null {
+  if (!identity) return null;
+  if (identity.principalType === ROOT_PRINCIPAL_TYPE) return 'ROOT';
+  if (identity.principalType === DATABASE_PRINCIPAL_TYPE) {
+    if (identity.principalRole === 'ADMIN') return 'TENANT_ADMIN';
+    if (identity.principalRole === 'NORMAL') return 'TENANT_USER';
+  }
+  return null;
+}
 
 export function ApiKeyAuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -34,10 +44,14 @@ export function ApiKeyAuthProvider({ children }: { children: ReactNode }) {
     const { authApi } = await import('../api/auth');
     const response = await authApi.currentIdentity(candidate);
     const nextIdentity = response.data;
-    const isRoot =
-      nextIdentity.principalType === ROOT_PRINCIPAL_TYPE
-      && nextIdentity.capabilities.includes(KEY_MANAGEMENT_CAPABILITY);
-    if (!isRoot) {
+    if (nextIdentity.tenantStatus === 'SUSPENDED') {
+      throw new Error('TENANT_SUSPENDED');
+    }
+    if (nextIdentity.tenantStatus === 'DISABLED') {
+      throw new Error('TENANT_DISABLED');
+    }
+    const role = deriveWorkspaceRole(nextIdentity);
+    if (!role) {
       throw new Error('This API key cannot unlock the management console');
     }
 
@@ -51,6 +65,7 @@ export function ApiKeyAuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => ({
     identity,
+    workspaceRole: deriveWorkspaceRole(identity),
     isUnlocked: identity !== null && getCredential() !== null,
     unlock,
     logout,

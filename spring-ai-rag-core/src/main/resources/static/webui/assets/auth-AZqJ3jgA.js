@@ -1,0 +1,1 @@
+import{r as e}from"./client-Dc9GMx3y.js";var t={currentIdentity:t=>e.get(`/auth/me`,{headers:{"X-API-Key":t}})};export{t as authApi};

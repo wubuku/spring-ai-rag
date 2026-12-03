@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { documentsApi } from '../api/documents';
 import { collectionsApi } from '../api/collections';
 import { healthApi } from '../api/health';
+import { quotaApi } from '../api/quota';
 import { PageHeader } from '../components/ui';
 import { Skeleton } from '../components/Skeleton';
 import { Card } from '../components/Card';
@@ -23,6 +24,12 @@ export function Dashboard() {
   const { data: docs, isPending: docsPending, isError: docsError, refetch: refetchDocs } = useQuery({
     queryKey: ['documents', 'stats'],
     queryFn: () => documentsApi.list({ page: 0, size: 1 }),
+  });
+
+  const { data: quota, isError: quotaError, refetch: refetchQuota } = useQuery({
+    queryKey: ['tenant-quota'],
+    queryFn: () => quotaApi.current(),
+    refetchInterval: POLL_INTERVAL_MS,
   });
 
   const {
@@ -48,6 +55,23 @@ export function Dashboard() {
         <QueryErrorBanner onRetry={() => void refetchHealth()} retryLabel={t('common.retry')}>
           {t('dashboard.healthLoadFailed')}
         </QueryErrorBanner>
+      )}
+
+      {quota?.data?.enabled === true && (
+        <div className={styles.grid} data-testid="tenant-quota-cards">
+          <Metric
+            label={t('dashboard.quotaDaily')}
+            failed={quotaError}
+            onRetry={() => void refetchQuota()}
+            value={`${quota.data.day?.settledTokens ?? 0} / ${quota.data.dailyTokenLimit ?? '—'}`}
+          />
+          <Metric
+            label={t('dashboard.quotaMonthly')}
+            failed={quotaError}
+            onRetry={() => void refetchQuota()}
+            value={`${quota.data.month?.settledTokens ?? 0} / ${quota.data.monthlyTokenLimit ?? '—'}`}
+          />
+        </div>
       )}
 
       <div className={styles.statusBanner} data-healthy={isHealthy}>

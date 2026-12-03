@@ -21,6 +21,7 @@ import { failureMessage } from '../utils/failureReason';
 import { EmptyState, QueryErrorBanner, StatusBadge } from '../components/ui';
 import styles from './ApiKeys.module.css';
 import { formatAbsolute, toDateTimeLocalValue } from '../utils/time';
+import { useOptionalApiKeyAuth } from '../auth/ApiKeyAuthContext';
 
 const DEFAULT_EXPIRY_DAYS = 365;
 const READ_ONLY_CAPABILITIES = ['RAG_READ'];
@@ -94,9 +95,15 @@ function principalFromCreatedKey(
 
 export function ApiKeys() {
   const { t } = useTranslation();
+  const workspaceRole = useOptionalApiKeyAuth()?.workspaceRole ?? null;
   return (
     <div>
       <PageHeader title={t('apiKeys.title')} description={t('apiKeys.subtitle')} />
+      {workspaceRole === 'TENANT_ADMIN' && (
+        <div data-testid="tenant-admin-scope-note" style={{ marginBottom: '1rem' }}>
+          {t('apiKeys.tenantAdminScope')}
+        </div>
+      )}
       <KeyList />
     </div>
   );

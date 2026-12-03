@@ -12,7 +12,8 @@
 | WP-MVP-2 | ✅ 完成 | ~55m | API Key 兼容回归 236 tests 全绿；真实 PG 隔离套件 5 tests / 0 failures / 0 skipped |
 | WP-MVP-3 | ✅ 完成 | ~12m | 新端点定向测试 60 tests / 0 failures；端点行为矩阵 201 routes；多租户 guard 与 SLO 覆盖通过 |
 | WP-MVP-4 | ✅ 完成 | ~35m | operator console typecheck/build 绿；Mock Playwright 7/7 绿 |
-| WP-MVP-5..10 | 待开始 | — | — |
+| WP-MVP-5 | ✅ 完成 | ~22m | Vitest 93 files / 1152 tests；20 项 lint；build、静态产物 `diff -r`、性能预算全绿 |
+| WP-MVP-6..10 | 待开始 | — | — |
 
 ## 2. Checkpoint
 
@@ -23,6 +24,7 @@
 | WP-MVP-2 完成 | `本 WP checkpoint commit` | TENANT_ADMIN CREDENTIAL 租户隔离、防提权、最后 ADMIN 保护与真实 PG 验证 |
 | WP-MVP-3 完成 | `67af80fd` | 租户自助只读配额/用量端点 |
 | WP-MVP-4 完成 | `本 WP checkpoint commit` | 运营控制台内存凭据解锁与真实/Mock 切换 |
+| WP-MVP-5 完成 | `本 WP checkpoint commit` | 客户 WebUI 三角色解锁、角色导航与配额显隐 |
 
 ## 3. 验证记录
 
@@ -78,6 +80,30 @@
 - `npm run typecheck` → PASS。
 - `npm run build` → PASS（249.61 kB JS / 25.21 kB CSS）。
 - `VITE_OPERATOR_CLIENT=mock npx playwright test` → 7 tests / 0 failures。
+
+### WP-MVP-5（完成）
+
+- `ApiKeyAuthProvider` 从 `DATABASE_API_KEY` 的 `ADMIN` / `NORMAL` 派生 `TENANT_ADMIN` /
+  `TENANT_USER`；`ENVIRONMENT_ROOT` 保持 `ROOT`，单租户 ROOT 体验不变。
+- 解锁识别 `TENANT_SUSPENDED` / `TENANT_DISABLED` / `TENANT_INACTIVE`；HTTP 403
+  的显式 `error` 代码原样进入错误归一化，供中英文提示使用。
+- `TENANT_USER` 默认落 `/chat`，导航仅保留文档、知识库、对话、检索、文件；管理路由
+  直访重定向 `/chat`。`ROOT` 与 `TENANT_ADMIN` 默认 `/dashboard`。
+- `tenant-info` 增加角色与受限集合数；租户管理员 API Key 页面显示本租户范围提示。
+- Dashboard 仅在 `GET /tenant/quota` 返回 `enabled === true` 时渲染配额卡。
+- 新增 `api/quota.ts`；新增 HTTP 403 生命周期码、真实路由直访、配额显隐和租户状态
+  提示测试。API Key 仍仅驻留内存。
+- 静态产物已同步到 `spring-ai-rag-core/src/main/resources/static/webui/`，`diff -r` 为空。
+
+验证：
+
+- `npx vitest run`（新增相关测试）→ 6 files / 69 tests 全绿。
+- `npm run test:run` → 93 files / 1152 tests 全绿。
+- `npm run lint` → ESLint 0 error（2 条既有 Fast Refresh warning）；设计系统 20 files /
+  525 tests 全绿；i18n、可访问性、查询失败、破坏性确认等 20 项门禁全绿。
+- `npm run build` → PASS。
+- `npm run check:performance-budget` → 首屏 7 资源、gzip 132.6 KB、Slow 4G FCP 2500 ms，
+  全部在预算内。
 
 ## 4. 红绿证明
 

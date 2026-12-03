@@ -52,11 +52,19 @@ const NAV_ITEMS: { to: string; labelKey: string; Icon: LucideIcon }[] = [
   { to: '/settings', labelKey: 'nav.settings', Icon: Settings },
 ];
 
+const TENANT_USER_NAV_PATHS = new Set([
+  '/chat',
+  '/search',
+  '/collections',
+  '/documents',
+  '/files',
+]);
+
 const MOBILE_BREAKPOINT = 768;
 
 export function Layout() {
   const { t } = useTranslation();
-  const { identity, logout } = useApiKeyAuth();
+  const { identity, workspaceRole, logout } = useApiKeyAuth();
   const location = useLocation();
   const navigationType = useNavigationType();
   const mainRef = useRef<HTMLElement>(null);
@@ -166,7 +174,9 @@ export function Layout() {
           <ThemeToggle />
         </div>
         <nav className={styles.nav}>
-          {NAV_ITEMS.map(({ to, labelKey, Icon }) => (
+          {NAV_ITEMS.filter(({ to }) =>
+            workspaceRole !== 'TENANT_USER' || TENANT_USER_NAV_PATHS.has(to)
+          ).map(({ to, labelKey, Icon }) => (
             <NavLink
               key={to}
               to={rememberedRouteFor(to)}
@@ -186,6 +196,9 @@ export function Layout() {
               tenantId: identity.tenantId ?? 'default',
               mode: identity.tenantMode ?? 'SINGLE',
               status: identity.tenantStatus ?? 'ACTIVE',
+              role: workspaceRole ?? 'TENANT_USER',
+              restrictedCollectionCount:
+                identity.allowedCollectionKeys?.length ?? 0,
             })}
           </div>
         )}

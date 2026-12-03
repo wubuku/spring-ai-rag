@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProtectedRoute } from './ProtectedRoute';
+import { tenantUserCanAccess } from './ProtectedRoute';
 import { ApiKeyAuthProvider } from './ApiKeyAuthProvider';
 import { useApiKeyAuth } from './ApiKeyAuthContext';
 import { clearCredential } from './credentialStore';
@@ -23,6 +24,19 @@ const rootIdentity = {
   principalRole: null,
   collectionAccessMode: 'UNRESTRICTED',
   allowedCollectionKeys: null,
+};
+
+const normalIdentity = {
+  principalType: 'DATABASE_API_KEY',
+  principalId: 'rag_p_user',
+  rootMode: false,
+  capabilities: ['RAG_READ'],
+  principalRole: 'NORMAL',
+  collectionAccessMode: 'RESTRICTED',
+  allowedCollectionKeys: ['acme:knowledge'],
+  tenantId: 'acme',
+  tenantMode: 'STRICT',
+  tenantStatus: 'ACTIVE',
 };
 
 function makeClient() {
@@ -79,11 +93,73 @@ function renderProtectedConsole(onContext?: (value: ReturnType<typeof useApiKeyA
   );
 }
 
+function renderTenantUserManagementBypass() {
+  function ContextProbe() {
+    const context = useApiKeyAuth();
+    const navigate = useNavigate();
+    return (
+      <button
+        type="button"
+        data-testid="unlock-tenant-user"
+        onClick={async () => {
+          await context.unlock('tenant-user-key');
+          navigate('/dashboard', { replace: true });
+        }}
+      >
+        unlock
+      </button>
+    );
+  }
+  return render(
+    <QueryClientProvider client={makeClient()}>
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <ApiKeyAuthProvider>
+          <ContextProbe />
+          <Routes>
+            <Route element={<ProtectedRoute />}>
+              <Route path="/dashboard" element={<div>MANAGEMENT CONTENT</div>} />
+              <Route path="/chat" element={<div>CHAT CONTENT</div>} />
+            </Route>
+            <Route path="/unlock" element={<UnlockProbe />} />
+          </Routes>
+        </ApiKeyAuthProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
 describe('ProtectedRoute', () => {
   beforeEach(() => {
     vi.mocked(authApi.currentIdentity).mockReset();
     clearCredential();
     localStorage.clear();
+  });
+
+  it('limits tenant users to business routes and redirects direct management access', async () => {
+    const { tenantUserCanAccess: allow } = await import('./ProtectedRoute');
+    expect(allow('/chat')).toBe(true);
+    expect(allow('/chat/session-1')).toBe(true);
+    expect(allow('/search')).toBe(true);
+    expect(allow('/collections')).toBe(true);
+    expect(allow('/documents')).toBe(true);
+    expect(allow('/files')).toBe(true);
+    expect(allow('/dashboard')).toBe(false);
+    expect(allow('/api-keys')).toBe(false);
+    expect(tenantUserCanAccess).toBe(allow);
+  });
+
+  it('redirects an unlocked tenant user away from a directly opened management route', async () => {
+    vi.mocked(authApi.currentIdentity).mockResolvedValue({
+      data: { ...normalIdentity },
+    } as never);
+    const { getByText, getByTestId, queryByText } = renderTenantUserManagementBypass();
+
+    await act(async () => {
+      getByTestId('unlock-tenant-user').click();
+    });
+
+    expect(queryByText('MANAGEMENT CONTENT')).toBeNull();
+    expect(getByText('CHAT CONTENT')).toBeTruthy();
   });
 
   it('redirects a locked console to /unlock carrying the origin path', () => {

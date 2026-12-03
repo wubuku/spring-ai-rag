@@ -29,6 +29,16 @@ const normalIdentity = {
   principalType: 'DATABASE_API_KEY',
   rootMode: false,
   capabilities: [],
+  principalRole: 'NORMAL',
+  tenantId: 'acme',
+  tenantMode: 'STRICT',
+  tenantStatus: 'ACTIVE',
+};
+
+const tenantAdminIdentity = {
+  ...normalIdentity,
+  principalRole: 'ADMIN',
+  capabilities: ['RAG_READ', 'RAG_WRITE'],
 };
 
 function makeClient() {
@@ -75,14 +85,35 @@ describe('ApiKeyAuthProvider', () => {
     expect(getCredential()).toBeNull();
   });
 
-  it('rejects a non-root identity without persisting the credential', async () => {
+  it('accepts a tenant user identity and derives TENANT_USER', async () => {
     vi.mocked(authApi.currentIdentity).mockResolvedValue({
       data: normalIdentity,
     } as never);
     renderConsole(value => { captured = value; });
-    await expect(actUnlock('normal-key')).rejects.toThrow(
-      'This API key cannot unlock the management console',
-    );
+    await act(async () => {
+      await captured!.unlock('normal-key');
+    });
+    expect(captured!.workspaceRole).toBe('TENANT_USER');
+    expect(getCredential()).toBe('normal-key');
+  });
+
+  it('accepts a tenant admin identity and derives TENANT_ADMIN', async () => {
+    vi.mocked(authApi.currentIdentity).mockResolvedValue({
+      data: tenantAdminIdentity,
+    } as never);
+    renderConsole(value => { captured = value; });
+    await act(async () => {
+      await captured!.unlock('tenant-admin-key');
+    });
+    expect(captured!.workspaceRole).toBe('TENANT_ADMIN');
+  });
+
+  it('rejects suspended tenants before persisting the credential', async () => {
+    vi.mocked(authApi.currentIdentity).mockResolvedValue({
+      data: { ...tenantAdminIdentity, tenantStatus: 'SUSPENDED' },
+    } as never);
+    renderConsole(value => { captured = value; });
+    await expect(actUnlock('suspended-key')).rejects.toThrow('TENANT_SUSPENDED');
     expect(getCredential()).toBeNull();
   });
 
@@ -109,6 +140,7 @@ describe('ApiKeyAuthProvider', () => {
       await captured!.unlock('root-key');
     });
     expect(captured!.identity?.principalType).toBe('ENVIRONMENT_ROOT');
+    expect(captured!.workspaceRole).toBe('ROOT');
     expect(captured!.isUnlocked).toBe(true);
 
     // 外部清空凭证（如 401 处理路径）→ 订阅回调重置身份。

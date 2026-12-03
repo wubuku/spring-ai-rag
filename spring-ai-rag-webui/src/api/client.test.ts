@@ -20,6 +20,7 @@ interface ResponseHandler {
       data?: {
         detail?: string;
         message?: string;
+        error?: string;
         failureDetails?: { reason?: string; retryable?: boolean };
       };
     };
@@ -131,6 +132,20 @@ describe('apiClient error normalization', () => {
     }).catch((caught: Error) => caught);
 
     expect((withAxiosMessage as Error).message).toBe('Network Error');
+    expect(clearCredential).not.toHaveBeenCalled();
+  });
+
+  it('preserves explicit tenant lifecycle codes on 403 for localized handling', async () => {
+    for (const errorCode of ['TENANT_SUSPENDED', 'TENANT_DISABLED', 'TENANT_INACTIVE']) {
+      const error = await responseRejectionHandler().rejected({
+        response: { status: 403, data: { error: errorCode } },
+        message: 'Request failed',
+      }).catch((caught: Error) => caught);
+
+      expect(error).toBeInstanceOf(ApiRequestError);
+      expect((error as ApiRequestError).status).toBe(403);
+      expect((error as Error).message).toBe(errorCode);
+    }
     expect(clearCredential).not.toHaveBeenCalled();
   });
 

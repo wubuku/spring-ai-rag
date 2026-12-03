@@ -330,6 +330,42 @@ describe('Layout responsive sidebar and logout', () => {
     expect(logoutMock).not.toHaveBeenCalled();
   });
 
+  it('filters navigation to business routes for TENANT_USER', async () => {
+    const authModule = await import('../../auth/ApiKeyAuthContext');
+    vi.spyOn(authModule, 'useApiKeyAuth').mockReturnValue({
+      identity: {
+        principalType: 'DATABASE_API_KEY',
+        principalId: 'rag_p_user',
+        rootMode: false,
+        capabilities: ['RAG_READ'],
+        principalRole: 'NORMAL',
+        collectionAccessMode: 'RESTRICTED',
+        allowedCollectionKeys: ['tenant:kb'],
+        tenantId: 'acme',
+        tenantMode: 'STRICT',
+        tenantStatus: 'ACTIVE',
+      },
+      workspaceRole: 'TENANT_USER',
+      isUnlocked: true,
+      unlock: vi.fn(),
+      logout: vi.fn(),
+    });
+
+    renderLayout();
+    const labels = within(screen.getByRole('navigation'))
+      .getAllByRole('link')
+      .map(link => link.textContent);
+    expect(labels).toEqual([
+      'nav.documents',
+      'nav.collections',
+      'nav.chat',
+      'nav.search',
+      'nav.files',
+    ]);
+    expect(screen.getByTestId('tenant-info')).toHaveTextContent('tenant.readOnly');
+    vi.restoreAllMocks();
+  });
+
   it('resets to desktop layout when resizing back above the breakpoint', async () => {
     setWindowWidth(500);
     const view = renderLayout();
@@ -376,6 +412,7 @@ describe('WP9 tenant read-only display', () => {
     const original = authModule.useApiKeyAuth;
     vi.spyOn(authModule, 'useApiKeyAuth').mockReturnValue({
       identity: identityWithTenant,
+      workspaceRole: 'TENANT_USER',
       isUnlocked: true,
       unlock: vi.fn(),
       logout: vi.fn(),
