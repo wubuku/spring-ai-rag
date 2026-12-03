@@ -10,21 +10,27 @@
 --     rag_app，避免每次迁移后手工补 GRANT；
 --   * 密码只从容器环境读取，不写入镜像、SQL、compose 或日志。
 
-\getenv rag_migrator_password RAG_MIGRATOR_PASSWORD
-\getenv rag_app_password RAG_APP_PASSWORD
+\getenv migrator_password RAG_MIGRATOR_PASSWORD
+\getenv app_password RAG_APP_PASSWORD
+\set ECHO none
+SELECT current_setting('rag.migrator_password', true) AS migrator_validated,
+       current_setting('rag.app_password', true) AS app_validated \gset
 
-SELECT (:'rag_migrator_password' = '') AS rag_migrator_password_empty \gset
-SELECT (:'rag_app_password' = '') AS rag_app_password_empty \gset
-
-\if :rag_migrator_password_empty
-\echo 'RAG_MIGRATOR_PASSWORD must be set to a non-empty value'
-\quit 1
-\endif
-
-\if :rag_app_password_empty
-\echo 'RAG_APP_PASSWORD must be set to a non-empty value'
-\quit 1
-\endif
+-- psql \quit 不保证非零退出；密码策略必须在 SQL 层 fail-closed，
+-- 覆盖 compose 直接初始化和 bootstrap 重跑两条路径。
+DO $$
+DECLARE
+    migrator_password text := current_setting('rag.migrator_password', true);
+    app_password text := current_setting('rag.app_password', true);
+BEGIN
+    IF coalesce(length(migrator_password), 0) < 24 THEN
+        RAISE EXCEPTION 'RAG_MIGRATOR_PASSWORD must be at least 24 characters';
+    END IF;
+    IF coalesce(length(app_password), 0) < 24 THEN
+        RAISE EXCEPTION 'RAG_APP_PASSWORD must be at least 24 characters';
+    END IF;
+END
+$$;
 
 -- 角色只创建一次；密码在每次 bootstrap 时更新，支持密钥轮换。
 SELECT 'CREATE ROLE rag_migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS'
@@ -33,10 +39,12 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rag_migrator') \gexec
 SELECT 'CREATE ROLE rag_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS'
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rag_app') \gexec
 
-ALTER ROLE rag_migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS
-    PASSWORD :'rag_migrator_password';
-ALTER ROLE rag_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS
-    PASSWORD :'rag_app_password';
+SELECT format(
+    'ALTER ROLE rag_migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS PASSWORD %L',
+    :'migrator_validated') \gexec
+SELECT format(
+    'ALTER ROLE rag_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS PASSWORD %L',
+    :'app_validated') \gexec
 
 -- 扩展创建需要超级用户；迁移角色只负责 DDL，不应被提升为超级用户。
 -- 缺少某个扩展时保留 V1/V88 的既有安全降级路径。

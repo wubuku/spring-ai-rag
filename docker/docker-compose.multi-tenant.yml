@@ -25,6 +25,24 @@ services:
       timeout: 5s
       retries: 10
 
+  # Flyway 只在独立迁移步骤中以 rag_migrator 运行；应用进程的 Flyway 被显式关闭，
+  # 避免 Spring 的单 DataSource 配置悄悄让 rag_app 获得 DDL 权限。
+  migrate:
+    image: ${FLYWAY_IMAGE:-flyway/flyway:11-alpine}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-spring_ai_rag}
+      FLYWAY_USER: rag_migrator
+      FLYWAY_PASSWORD: ${RAG_MIGRATOR_PASSWORD:?RAG_MIGRATOR_PASSWORD is required}
+      FLYWAY_BASELINE_ON_MIGRATE: "true"
+      FLYWAY_LOCATIONS: filesystem:/flyway/sql
+      FLYWAY_CONNECT_RETRIES: "60"
+    volumes:
+      - ../spring-ai-rag-core/src/main/resources/db/migration:/flyway/sql:ro
+    command: ["migrate"]
+
   rag-service:
     build:
       context: ..
@@ -34,6 +52,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     ports:
       - "${MULTI_TENANT_APP_PORT:-18081}:8081"
     stop_grace_period: 30s
@@ -75,24 +95,6 @@ services:
       timeout: 5s
       start_period: 90s
       retries: 5
-
-  # Flyway 只在独立迁移步骤中以 rag_migrator 运行；应用进程的 Flyway 被显式关闭，
-  # 避免 Spring 的单 DataSource 配置悄悄让 rag_app 获得 DDL 权限。
-  migrate:
-    image: ${FLYWAY_IMAGE:-flyway/flyway:11-alpine}
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      FLYWAY_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-spring_ai_rag}
-      FLYWAY_USER: rag_migrator
-      FLYWAY_PASSWORD: ${RAG_MIGRATOR_PASSWORD:?RAG_MIGRATOR_PASSWORD is required}
-      FLYWAY_BASELINE_ON_MIGRATE: "true"
-      FLYWAY_LOCATIONS: filesystem:/flyway/sql
-      FLYWAY_CONNECT_RETRIES: "60"
-    volumes:
-      - ../spring-ai-rag-core/src/main/resources/db/migration:/flyway/sql:ro
-    command: ["migrate"]
 
   operator-console:
     build:

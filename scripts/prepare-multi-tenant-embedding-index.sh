@@ -34,29 +34,70 @@ if [[ ! "$DIMENSIONS" =~ ^(512|768|1024|1536|2048|3072|4096)$ ]]; then
 fi
 
 sql="$(cat <<SQL
-BEGIN;
 INSERT INTO rag_embedding_profiles
     (profile_key, provider, model_name, model_revision, dimensions,
      distance_metric, normalization, enabled)
 VALUES
-    ('${PROFILE_KEY}', '${PROVIDER}', '${MODEL}', '${REVISION}', ${DIMENSIONS},
-     '${METRIC}', '${NORMALIZATION}', TRUE)
+    (:'profile_key', :'provider', :'model', :'revision', :dimensions,
+     :'metric', :'normalization', TRUE)
 ON CONFLICT (profile_key) DO UPDATE SET enabled = TRUE;
-COMMIT;
+
+SELECT id AS profile_id
+FROM rag_embedding_profiles
+WHERE profile_key = :'profile_key'
+\gset
+
 SELECT format(
     'CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_rag_emb_p_%s_%s_hnsw '
     'ON rag_embeddings USING hnsw (embedding_%s vector_cosine_ops) '
     'WITH (m=''16'', ef_construction=''64'') '
     'WHERE embedding_profile_id = %s AND embedding_%s IS NOT NULL',
-    id, dimensions, dimensions, id, dimensions)
-FROM rag_embedding_profiles
-WHERE profile_key = '${PROFILE_KEY}'
+    :profile_id, :dimensions, :dimensions, :profile_id, :dimensions)
 \gexec
+
+SELECT (
+    count(*) = 1
+    AND bool_and(i.indisvalid)
+    AND bool_and(pg_get_indexdef(i.indexrelid)
+        LIKE format('%%WHERE (embedding_profile_id = %s)%%', :profile_id))
+) AS index_ready
+FROM pg_index i
+JOIN pg_class idx ON idx.oid = i.indexrelid
+JOIN pg_namespace n ON n.oid = idx.relnamespace
+WHERE n.nspname = 'public'
+  AND idx.relname = format('idx_rag_emb_p_%s_%s_hnsw', :profile_id, :dimensions)
+\gset
+
+\if :index_ready
+\else
+\echo 'ERROR: active embedding profile HNSW is missing or invalid'
+\quit 1
+\endif
 SQL
 )"
 
-docker compose -f "$COMPOSE_FILE" exec -T postgres \
-  psql -v ON_ERROR_STOP=1 -U rag_migrator -d "${POSTGRES_DB:-spring_ai_rag}" \
-  -c "$sql" >/dev/null
+if [[ -n "${MULTI_TENANT_PREPARE_POSTGRES_CONTAINER:-}" ]]; then
+  docker exec -i \
+    -e PGPASSWORD="${RAG_MIGRATOR_PASSWORD:-}" \
+    "$MULTI_TENANT_PREPARE_POSTGRES_CONTAINER" \
+    psql -v ON_ERROR_STOP=1 -U rag_migrator -d "${POSTGRES_DB:-spring_ai_rag}" \
+    -v profile_key="$PROFILE_KEY" \
+    -v provider="$PROVIDER" \
+    -v model="$MODEL" \
+    -v revision="$REVISION" \
+    -v dimensions="$DIMENSIONS" \
+    -v metric="$METRIC" \
+    -v normalization="$NORMALIZATION" <<<"$sql"
+else
+  docker compose -f "$COMPOSE_FILE" exec -T postgres \
+    psql -v ON_ERROR_STOP=1 -U rag_migrator -d "${POSTGRES_DB:-spring_ai_rag}" \
+    -v profile_key="$PROFILE_KEY" \
+    -v provider="$PROVIDER" \
+    -v model="$MODEL" \
+    -v revision="$REVISION" \
+    -v dimensions="$DIMENSIONS" \
+    -v metric="$METRIC" \
+    -v normalization="$NORMALIZATION" <<<"$sql"
+fi
 
 echo "embedding profile index prepared: $PROFILE_KEY"

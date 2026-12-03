@@ -85,6 +85,8 @@ fi
 ROOT_KEY="${MULTI_TENANT_MVP_ROOT_API_KEY:-rag_root_$(openssl rand -hex 16)}"
 MIGRATOR_PASSWORD="rag_migrator_$(openssl rand -hex 16)"
 APP_PASSWORD="rag_app_$(openssl rand -hex 16)"
+export RAG_MIGRATOR_PASSWORD="$MIGRATOR_PASSWORD"
+export RAG_APP_PASSWORD="$APP_PASSWORD"
 export NO_PROXY="127.0.0.1,localhost,::1${NO_PROXY:+,$NO_PROXY}"
 export no_proxy="$NO_PROXY"
 
@@ -215,12 +217,22 @@ start_postgres() {
   docker cp docker/init-multi-tenant-roles.sql "$PG_CONTAINER:/tmp/init-multi-tenant-roles.sql" \
     || die "cannot copy role initializer"
   docker exec \
-    -e RAG_MIGRATOR_PASSWORD="$MIGRATOR_PASSWORD" \
-    -e RAG_APP_PASSWORD="$APP_PASSWORD" \
+    -e PGOPTIONS="-c rag.migrator_password=${MIGRATOR_PASSWORD} -c rag.app_password=${APP_PASSWORD}" \
     "$PG_CONTAINER" \
     psql -v ON_ERROR_STOP=1 -U postgres -d "$DB_NAME" \
     -f /tmp/init-multi-tenant-roles.sql > "$RUN_DIR/init-roles.log" 2>&1 \
     || { cat "$RUN_DIR/init-roles.log" >&2; die "minimal privilege roles failed"; }
+  if docker exec \
+      -e PGOPTIONS="-c rag.migrator_password=too-short -c rag.app_password=${APP_PASSWORD}" \
+      "$PG_CONTAINER" \
+      psql -v ON_ERROR_STOP=1 -U postgres -d "$DB_NAME" \
+      -f /tmp/init-multi-tenant-roles.sql > "$RUN_DIR/init-roles-weak-password.log" 2>&1; then
+    die "role initializer accepted a password shorter than 24 characters"
+  fi
+  if ! grep -q 'RAG_MIGRATOR_PASSWORD must be at least 24 characters' \
+      "$RUN_DIR/init-roles-weak-password.log"; then
+    die "role initializer weak-password rejection produced no fail-closed message"
+  fi
   psql_as postgres postgres -Atc \
     "SELECT rolname || '|' || rolsuper || '|' || rolbypassrls FROM pg_roles WHERE rolname IN ('rag_migrator','rag_app') ORDER BY rolname" \
     | tee "$RUN_DIR/role-attributes.txt"
@@ -277,25 +289,19 @@ JAVA
     || { cat "$RUN_DIR/flyway.log" >&2; die "Flyway failed"; }
   tail -5 "$RUN_DIR/flyway.log"
 
-  psql_as rag_migrator "$MIGRATOR_PASSWORD" <<SQL > "$RUN_DIR/profile-index.log" 2>&1
-INSERT INTO rag_embedding_profiles
-    (profile_key, provider, model_name, model_revision, dimensions,
-     distance_metric, normalization, enabled)
-VALUES
-    ('${PROFILE_KEY}', 'openai', 'mock-embedding', 'mvp-e2e', 1024,
-     'COSINE', 'PROVIDER_DEFAULT', TRUE)
-ON CONFLICT (profile_key) DO UPDATE SET enabled = TRUE;
-SELECT format(
-    'CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_rag_emb_p_%s_%s_hnsw '
-    'ON rag_embeddings USING hnsw (embedding_%s vector_cosine_ops) '
-    'WITH (m=''16'', ef_construction=''64'') '
-    'WHERE embedding_profile_id = %s AND embedding_%s IS NOT NULL',
-    id, dimensions, dimensions, id, dimensions)
-FROM rag_embedding_profiles
-WHERE profile_key = '${PROFILE_KEY}'
-\gexec
-SQL
-  [[ $? -eq 0 ]] || { cat "$RUN_DIR/profile-index.log" >&2; die "profile/HNSW preparation failed"; }
+  MULTI_TENANT_PREPARE_POSTGRES_CONTAINER="$PG_CONTAINER" \
+  POSTGRES_DB="$DB_NAME" \
+  RAG_MIGRATOR_PASSWORD="$MIGRATOR_PASSWORD" \
+  RAG_EMBEDDING_PROFILE_KEY="$PROFILE_KEY" \
+  RAG_EMBEDDING_PROVIDER=openai \
+  RAG_EMBEDDING_MODEL=mock-embedding \
+  RAG_EMBEDDING_MODEL_REVISION=mvp-e2e \
+  RAG_EMBEDDING_DIMENSIONS=1024 \
+  RAG_EMBEDDING_DISTANCE_METRIC=COSINE \
+  RAG_EMBEDDING_NORMALIZATION=PROVIDER_DEFAULT \
+    bash scripts/prepare-multi-tenant-embedding-index.sh \
+    > "$RUN_DIR/profile-index.log" 2>&1 \
+    || { cat "$RUN_DIR/profile-index.log" >&2; die "profile/HNSW preparation failed"; }
   echo "activity profile and partial HNSW prepared"
 }
 
