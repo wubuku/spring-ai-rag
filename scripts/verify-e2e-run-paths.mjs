@@ -32,13 +32,14 @@
  */
 
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
-import { join, basename } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from './lib/is-main-module.mjs';
 
 const projectRoot = fileURLToPath(new URL('..', import.meta.url));
 const E2E_DIR = join(projectRoot, 'spring-ai-rag-webui', 'e2e');
 const SCRIPT_DIR = join(projectRoot, 'scripts');
+const WORKFLOW_DIR = join(projectRoot, '.github', 'workflows');
 
 /**
  * Registered exemptions: specs that a script runs *by glob* rather than by
@@ -71,12 +72,17 @@ const INVOCATION = /playwright\s+test/g;
 /** One spec named on a command line. */
 const SPEC_TOKEN = /e2e\/([A-Za-z0-9._-]+\.spec\.ts)/g;
 
-function verificationScripts(dir) {
+/** One Playwright config path named on a command line. */
+const CONFIG_TOKEN = /--config(?:=|\s+)([A-Za-z0-9._/-]+\.config\.ts)/g;
+
+function verificationFiles(dir) {
   const out = [];
   for (const entry of readdirSync(dir)) {
     const path = join(dir, entry);
-    if (statSync(path).isDirectory()) out.push(...verificationScripts(path));
-    else if (entry.endsWith('.sh') || /^verify-.+\.py$/u.test(entry)) out.push(path);
+    if (statSync(path).isDirectory()) out.push(...verificationFiles(path));
+    else if (entry.endsWith('.sh')
+      || /^verify-.+\.py$/u.test(entry)
+      || /\.ya?ml$/u.test(entry)) out.push(path);
   }
   return out;
 }
@@ -107,6 +113,58 @@ function commandTextAt(source, from) {
 }
 
 /**
+ * Resolves a Playwright `--config` argument to its actual file.
+ *
+ * <p>Verification scripts usually run inside `spring-ai-rag-webui/`, while
+ * workflow steps run in that directory explicitly. Accept both by trying the
+ * repository root, the WebUI package, and the caller's directory.
+ */
+function resolveConfigPath(value, sourcePath) {
+  const candidates = [
+    join(projectRoot, value),
+    join(projectRoot, 'spring-ai-rag-webui', value),
+    join(sourcePath, '..', value),
+  ];
+  return candidates.find((candidate) => existsSync(candidate)) ?? null;
+}
+
+/**
+ * Reads the literal `testMatch` entries from a Playwright config.
+ *
+ * <p>Only simple string arrays are supported. A non-literal config stays
+ * unreachable instead of being guessed: this gate exists to distinguish a
+ * reproducible run path from a mention, not to infer one.
+ */
+export function parseConfigTestMatch(configPath) {
+  try {
+    const source = readFileSync(configPath, 'utf8');
+    const block = /testMatch\s*:\s*\[([^\]]*)\]/.exec(source);
+    if (!block) return [];
+    return [...block[1].matchAll(/['"`]([^'"`]+)['"`]/g)]
+      .map((match) => match[1]);
+  } catch {
+    return [];
+  }
+}
+
+function globToRegExp(pattern) {
+  const SENTINEL = '\u0000';
+  const escaped = pattern
+    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    .replace(/\*\*/g, SENTINEL)
+    .replace(/\*/g, '[^/]*')
+    .replace(new RegExp(SENTINEL, 'g'), '.*');
+  return new RegExp(`^${escaped}$`);
+}
+
+export function coveredByConfig(name, testMatchPatterns) {
+  const relative = `e2e/${name}`;
+  return testMatchPatterns
+    .map(globToRegExp)
+    .some((re) => re.test(relative));
+}
+
+/**
  * Maps each spec to the scripts that actually invoke it.
  *
  * <p>Every spec token inside a single invocation is attributed to it. Matching
@@ -119,7 +177,11 @@ function commandTextAt(source, from) {
  */
 export function collectRunPaths(scriptDir = SCRIPT_DIR) {
   const bySpec = new Map();
-  for (const path of verificationScripts(scriptDir)) {
+  const sources = [
+    ...verificationFiles(scriptDir),
+    ...verificationFiles(WORKFLOW_DIR),
+  ];
+  for (const path of sources) {
     const source = readFileSync(path, 'utf8');
     INVOCATION.lastIndex = 0;
     let match;
@@ -131,6 +193,18 @@ export function collectRunPaths(scriptDir = SCRIPT_DIR) {
         if (!bySpec.has(spec[1])) bySpec.set(spec[1], []);
         const owners = bySpec.get(spec[1]);
         if (!owners.includes(path)) owners.push(path);
+      }
+      CONFIG_TOKEN.lastIndex = 0;
+      let config;
+      while ((config = CONFIG_TOKEN.exec(command)) !== null) {
+        const configPath = resolveConfigPath(config[1], path);
+        if (!configPath) continue;
+        for (const name of collectSpecs()) {
+          if (!coveredByConfig(name, parseConfigTestMatch(configPath))) continue;
+          if (!bySpec.has(name)) bySpec.set(name, []);
+          const owners = bySpec.get(name);
+          if (!owners.includes(path)) owners.push(path);
+        }
       }
     }
   }
@@ -178,16 +252,6 @@ export function parsePreviewIgnore(configPath) {
  * file as binary and silently switch off its diff, blame and text search —
  * with nothing reporting an error. A sentinel is not worth that.
  */
-function globToRegExp(pattern) {
-  const SENTINEL = '\u0000';
-  const escaped = pattern
-    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-    .replace(/\*\*/g, SENTINEL)
-    .replace(/\*/g, '[^/]*')
-    .replace(new RegExp(SENTINEL, 'g'), '.*');
-  return new RegExp(`^${escaped}$`);
-}
-
 /** True when the preview suite would run this spec, i.e. nothing ignores it. */
 export function coveredByPreviewSuite(name, ignorePatterns = []) {
   const relative = `e2e/${name}`;

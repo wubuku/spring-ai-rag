@@ -3,7 +3,10 @@ package com.springairag.core.repository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.springairag.core.chat.ChatPrincipal;
 import com.springairag.core.entity.RagChatHistory;
+import com.springairag.core.tenant.TenantContext;
+import com.springairag.core.tenant.TenantMode;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -47,6 +51,7 @@ class RagChatHistorySaveAndIndexTest {
 
     @BeforeEach
     void setUp() {
+        TenantContext.clear();
         repository = new RagChatHistoryRepository(
                 jpaRepository, jdbcTemplate, new ObjectMapper());
         when(jpaRepository.saveAndFlush(any(RagChatHistory.class)))
@@ -55,6 +60,11 @@ class RagChatHistorySaveAndIndexTest {
                     entity.setId(7L);
                     return entity;
                 });
+    }
+
+    @AfterEach
+    void tearDown() {
+        TenantContext.clear();
     }
 
     private RagChatHistoryRepository.DurableContentReferences referencesWith(
@@ -92,10 +102,38 @@ class RagChatHistorySaveAndIndexTest {
                 rowsCaptor.capture());
         List<Object[]> rows = rowsCaptor.getValue();
         assertEquals(1, rows.size());
-        assertTrue(java.util.Arrays.equals(new Object[]{7L, 5L}, rows.get(0)));
+        assertEquals(3, rows.get(0).length);
+        assertEquals(7L, rows.get(0)[0]);
+        assertEquals(5L, rows.get(0)[1]);
+        // SINGLE/default 请求可能没有显式 tenant context；SQL 的
+        // COALESCE(?, 'default') 负责落默认租户。
+        assertNull(rows.get(0)[2]);
         verify(jdbcTemplate).update(
                 contains("SET content_reference_index_complete = TRUE"),
                 eq(7L));
+    }
+
+    @Test
+    void saveDurableBindsCurrentTenantOnReferenceRows() {
+        when(jdbcTemplate.batchUpdate(
+                anyString(), org.mockito.ArgumentMatchers
+                        .<List<Object[]>>any()))
+                .thenReturn(new int[]{1});
+        when(jdbcTemplate.update(anyString(), eq(7L))).thenReturn(1);
+        TenantContext.set(new TenantContext(
+                "acme", "principal-acme", TenantMode.STRICT));
+
+        RagChatHistory saved = saveDurable(5L);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<Object[]>> rowsCaptor =
+                ArgumentCaptor.forClass((Class<List<Object[]>>) (Class) List.class);
+        verify(jdbcTemplate).batchUpdate(
+                contains("INSERT INTO rag_chat_history_source_document"),
+                rowsCaptor.capture());
+        Object[] row = rowsCaptor.getValue().get(0);
+        assertEquals("acme", row[2]);
+        assertTrue(saved.getContentReferenceIndexComplete());
     }
 
     @Test

@@ -43,7 +43,7 @@ public class BudgetReservationService {
      *
      * <p>租户预留与 principal 预留同事务：任一层超限都整体回滚，不留半预留。</p>
      */
-    private final TenantQuotaEnforcer tenantQuotaEnforcer;
+    private final TenantQuotaEnforcer tenantQuotaEnforcer; // optional-claim: TenantQuotaEnforcer 是无条件 @Service；null 臂只保留给不装配多租户账本的旧构造器，生产 Spring 装配始终注入并在同一事务内执行租户硬阈值
 
     public BudgetReservationService(
             JdbcTemplate jdbcTemplate,

@@ -2704,6 +2704,25 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/rag/tenant/quota",
+      "canonicalPath": "/api/v1/rag/tenant/quota",
+      "auth": "required",
+      "unauth": {
+        "status": 401
+      },
+      "success": {
+        "status": 200,
+        "contentType": "application/json",
+        "requiredFields": []
+      },
+      "probes": {
+        "missing": null,
+        "invalid": null
+      },
+      "successProbe": null
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/rag/tenants/{tenantId}",
       "canonicalPath": "/api/v1/rag/tenants/{}",
       "auth": "required",

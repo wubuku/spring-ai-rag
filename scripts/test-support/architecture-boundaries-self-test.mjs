@@ -260,6 +260,19 @@ const cases = {
       `删边应命中 package-edge-removed，实际 ${JSON.stringify(packageRulesOf(root, baseline))}`,
     );
   },
+  '包级循环：显式债务边被独立报出': () => {
+    const root = baseRoot();
+    addCycle(root);
+    const baseline = packageBaselineOf(collectPackageGraph(root));
+    baseline.acceptedDebtEdges = [
+      ['com.springairag.core.chat', 'com.springairag.core.service'],
+    ];
+    const rules = packageRulesOf(root, baseline);
+    assert.ok(
+      rules.includes('package-edge-accepted-debt'),
+      `显式债务边应单独报出，实际 ${JSON.stringify(rules)}`,
+    );
+  },
   '包级循环：SCC 扩大被拦': () => {
     const root = baseRoot();
     addCycle(root);

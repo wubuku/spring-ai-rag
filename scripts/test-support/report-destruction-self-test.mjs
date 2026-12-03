@@ -164,12 +164,19 @@ test('the header stops at the first line of code', () => {
 test('the real scripts directory reports nothing', () => {
   const classified = collectReportDestruction(scriptsDir);
   assert.ok(classified.length >= 10, `expected the real inventory, found ${classified.length}`);
-  // The measurement the rule was calibrated on. If a future script stops
-  // restoring, this number moves and the assertion has to move with it.
+  // The measurement the rule was calibrated on. `verify-release.sh` now
+  // declares its report deletion, so four scripts restore the reports and nine
+  // declare the destruction in their own header. If either count moves, this
+  // assertion has to move with it.
   assert.equal(
     classified.filter(entry => entry.restores).length,
-    5,
+    4,
     'scripts that restore the reports by re-running an unscoped test',
+  );
+  assert.equal(
+    classified.filter(entry => entry.declared).length,
+    9,
+    'scripts that declare the reports are removed',
   );
   assert.deepEqual(unannouncedReportDestructions(classified), []);
 });

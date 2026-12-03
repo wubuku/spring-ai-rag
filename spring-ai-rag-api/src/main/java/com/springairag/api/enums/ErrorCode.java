@@ -58,6 +58,7 @@ public enum ErrorCode {
     SESSION_NOT_FOUND(404, "Chat Session Not Found"),
     CHAT_TURN_NOT_FOUND(404, "Chat Turn Not Found"),
     LONG_RUNNING_OPERATION_NOT_FOUND(404, "Long-Running Operation Not Found"),
+    TENANT_NOT_FOUND(404, "Tenant Not Found"),
 
     // ==================== 405 Method Not Allowed ====================
 

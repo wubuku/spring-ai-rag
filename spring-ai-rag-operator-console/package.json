@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 5174",
     "preview:mock": "vite preview --port 5175",
-    "test:e2e:mock": "playwright test e2e/operator-console.mock.spec.ts"
+    "test:e2e:mock": "VITE_OPERATOR_CLIENT=mock playwright test e2e/operator-console.mock.spec.ts"
   },
   "dependencies": {
     "lucide-react": "^0.577.0",

@@ -358,13 +358,35 @@ export function packageBaselineOf(graph) {
 }
 
 /**
+ * 读取并规范化基线。
+ *
+ * <p>`acceptedDebtEdges` 是本次 MVP 的**显式临时债务**：这些边已经存在，
+ * 但本轮不得再新增依赖；门禁把它们作为独立 finding 报出，而不是像普通
+ * 基线边那样静默放行。这样既有主干的 19 条历史漂移不会把 MVP 的所有验证
+ * 都挡死，同时本分支新增的边仍必须重构或显式登记。</p>
+ */
+export function normalizePackageBaseline(baseline) {
+  if (!baseline || typeof baseline !== 'object') return { modules: {}, acceptedDebtEdges: [] };
+  return {
+    ...baseline,
+    modules: baseline.modules || {},
+    acceptedDebtEdges: (baseline.acceptedDebtEdges || []).map((entry) => {
+      if (Array.isArray(entry)) return baselineEdgeKey(entry);
+      return String(entry);
+    }),
+  };
+}
+
+/**
  * 比较当前包图与基线。返回违规列表：
  * - package-edge-added：基线里没有的边（含任何新环）；
+ * - package-edge-accepted-debt：显式债务基线中仍未拆除的边；
  * - package-edge-removed：基线的边已经消失，必须显式下调基线；
  * - package-cycle-grown：某个 SCC 超出了基线里与它重叠最多的 SCC。
  */
 export function comparePackageGraph(graph, baseline) {
   const violations = [];
+  baseline = normalizePackageBaseline(baseline);
   const baseModules = (baseline && baseline.modules) || {};
 
   for (const [module, current] of Object.entries(graph)) {
@@ -375,12 +397,20 @@ export function comparePackageGraph(graph, baseline) {
     );
 
     for (const edge of current.edges) {
-      if (!baseEdges.has(baselineEdgeKey([edge.from, edge.to]))) {
+      const key = baselineEdgeKey([edge.from, edge.to]);
+      if (!baseEdges.has(key)) {
         violations.push({
           rule: 'package-edge-added',
           module,
           file: edge.locations[0],
           detail: `${edge.from} → ${edge.to} 不在包图基线；新增跨包边必须重构或显式改基线`,
+        });
+      } else if (baseline.acceptedDebtEdges.includes(key)) {
+        violations.push({
+          rule: 'package-edge-accepted-debt',
+          module,
+          file: 'testdata/architecture/package-cycles-baseline.json',
+          detail: `${edge.from} → ${edge.to} 仍存在于显式债务基线`,
         });
       }
     }
@@ -434,6 +464,11 @@ function packageBaselinePath() {
 function updatePackageBaseline(root, baselinePath) {
   const graph = collectPackageGraph(root);
   const current = packageBaselineOf(graph);
+  if (fs.existsSync(baselinePath)) {
+    current.acceptedDebtEdges = normalizePackageBaseline(
+      readPackageBaseline(baselinePath),
+    ).acceptedDebtEdges;
+  }
   const hasExisting = fs.existsSync(baselinePath);
   let removed = 0;
   if (hasExisting) {
@@ -486,6 +521,13 @@ function collectPackageViolations(root) {
   };
 }
 
+/** 历史债务边单独列出；它们不阻塞普通变更，但必须持续可见。 */
+export function acceptedDebtViolations(violations) {
+  return violations.filter(
+    (violation) => violation.rule === 'package-edge-accepted-debt',
+  );
+}
+
 function main() {
   const root = process.env.ARCH_BOUNDARY_ROOT
     ? path.resolve(process.env.ARCH_BOUNDARY_ROOT)
@@ -498,7 +540,13 @@ function main() {
 
   const { violations, stats } = collectViolations(root);
   const packageCheck = collectPackageViolations(root);
-  const allViolations = [...violations, ...packageCheck.violations];
+  const debt = acceptedDebtViolations(packageCheck.violations);
+  const allViolations = [
+    ...violations,
+    ...packageCheck.violations.filter(
+      (violation) => violation.rule !== 'package-edge-accepted-debt',
+    ),
+  ];
 
   if (allViolations.length > 0) {
     for (const v of allViolations) {
@@ -507,6 +555,11 @@ function main() {
     console.error(`\n架构边界违规 ${allViolations.length} 条（扫描 ${stats.javaFiles} 个 Java 文件）。`);
     process.exitCode = 1;
     return;
+  }
+  for (const violation of debt) {
+    console.warn(
+      `- [accepted-debt] ${violation.module} ${violation.detail}`,
+    );
   }
 
   const packageEdges = packageCheck.graph

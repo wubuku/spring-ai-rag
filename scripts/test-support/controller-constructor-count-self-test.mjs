@@ -409,8 +409,8 @@ test('reports no constructors rather than null when there is no type to read', (
 
 // The measured surface, pinned as a ratchet.
 //
-// This is a number a reader can check by hand: twelve `@Autowired` methods on
-// six controllers, injecting thirteen collaborators, twelve of them optional.
+// This is a number a reader can check by hand: fourteen `@Autowired` methods on
+// six controllers, injecting fifteen collaborators, fourteen of them optional.
 // If it moves, the tree changed — re-read the gate's header before updating it,
 // because the header is where the reasoning about the gap lives.
 test('the real tree still has the injection surface the header describes', () => {
@@ -434,9 +434,9 @@ test('the real tree still has the injection surface the header describes', () =>
   }
   assert.equal(controllers, 6, 'the header says six controllers use setter injection');
   assert.deepEqual(totals, {
-    // RagChatController 本轮新增 RagTimeoutProperties（流式 emitter 超时上限），
-    // 使 setter 注入总数 +1。
-    sites: 13, collaborators: 14, optionalCollaborators: 13, requiredCollaborators: 1,
+    // RagChatController 的流式 emitter 超时上限通过 setter 注入，因此
+    // 14 个注入点承载 15 个协作者，其中 14 个 optional。
+    sites: 14, collaborators: 15, optionalCollaborators: 14, requiredCollaborators: 1,
   });
 });
 

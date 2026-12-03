@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # Release verification entry point. Logs every gate under target/release-verification/.
+# This script runs `mvn clean verify`; if the verify phase does not produce the
+# complete Surefire report set, those reports are deleted. Run `mvn test` before
+# `verify-project-tests.sh` when the test-visibility gate needs them.
 set -uo pipefail
 
 cd "$(dirname "$0")/.."

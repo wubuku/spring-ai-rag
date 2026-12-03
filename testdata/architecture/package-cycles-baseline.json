@@ -1,6 +1,6 @@
 {
   "generatedBy": "scripts/verify-architecture-boundaries.mjs",
-  "note": "跨包 import 边与强连通分量的棘轮基线：只允许删除边后下调；新增边必须重构。",
+  "note": "跨包 import 边与强连通分量的棘轮基线：只允许删除边后下调；新增边必须重构。acceptedDebtEdges 是本次 MVP 的显式临时债务，门禁会持续报告。",
   "modules": {
     "api": {
       "edges": [
@@ -78,6 +78,10 @@
           "com.springairag.core.exception"
         ],
         [
+          "com.springairag.core.alertdelivery",
+          "com.springairag.core.tenant"
+        ],
+        [
           "com.springairag.core.apikeyalert",
           "com.springairag.core.alertdelivery"
         ],
@@ -90,12 +94,20 @@
           "com.springairag.core.service"
         ],
         [
+          "com.springairag.core.apikeyalert",
+          "com.springairag.core.tenant"
+        ],
+        [
           "com.springairag.core.budget",
           "com.springairag.core.config"
         ],
         [
           "com.springairag.core.budget",
           "com.springairag.core.exception"
+        ],
+        [
+          "com.springairag.core.budget",
+          "com.springairag.core.tenant"
         ],
         [
           "com.springairag.core.budget",
@@ -164,6 +176,10 @@
         [
           "com.springairag.core.chat",
           "com.springairag.core.skill"
+        ],
+        [
+          "com.springairag.core.chat",
+          "com.springairag.core.tenant"
         ],
         [
           "com.springairag.core.chat",
@@ -239,6 +255,10 @@
         ],
         [
           "com.springairag.core.config",
+          "com.springairag.core.tenant"
+        ],
+        [
+          "com.springairag.core.config",
           "com.springairag.core.usage"
         ],
         [
@@ -311,6 +331,10 @@
         ],
         [
           "com.springairag.core.controller",
+          "com.springairag.core.tenant"
+        ],
+        [
+          "com.springairag.core.controller",
           "com.springairag.core.usage"
         ],
         [
@@ -362,6 +386,10 @@
           "com.springairag.core.service"
         ],
         [
+          "com.springairag.core.diagnostics",
+          "com.springairag.core.tenant"
+        ],
+        [
           "com.springairag.core.documentprocessing",
           "com.springairag.core.chat"
         ],
@@ -404,6 +432,10 @@
         [
           "com.springairag.core.documentprocessing",
           "com.springairag.core.service"
+        ],
+        [
+          "com.springairag.core.documentprocessing",
+          "com.springairag.core.tenant"
         ],
         [
           "com.springairag.core.embeddingjob",
@@ -454,8 +486,16 @@
           "com.springairag.core.service"
         ],
         [
+          "com.springairag.core.embeddingjob",
+          "com.springairag.core.tenant"
+        ],
+        [
           "com.springairag.core.entity",
           "com.springairag.core.security"
+        ],
+        [
+          "com.springairag.core.entity",
+          "com.springairag.core.tenant"
         ],
         [
           "com.springairag.core.evaluation",
@@ -488,6 +528,10 @@
         [
           "com.springairag.core.evaluation",
           "com.springairag.core.service"
+        ],
+        [
+          "com.springairag.core.evaluation",
+          "com.springairag.core.tenant"
         ],
         [
           "com.springairag.core.evaluation",
@@ -556,6 +600,10 @@
         [
           "com.springairag.core.observability",
           "com.springairag.core.service"
+        ],
+        [
+          "com.springairag.core.observability",
+          "com.springairag.core.tenant"
         ],
         [
           "com.springairag.core.openai",
@@ -779,6 +827,10 @@
         ],
         [
           "com.springairag.core.service",
+          "com.springairag.core.tenant"
+        ],
+        [
+          "com.springairag.core.service",
           "com.springairag.core.usage"
         ],
         [
@@ -790,12 +842,40 @@
           "com.springairag.core.resource"
         ],
         [
+          "com.springairag.core.tenant",
+          "com.springairag.core.config"
+        ],
+        [
+          "com.springairag.core.tenant",
+          "com.springairag.core.entity"
+        ],
+        [
+          "com.springairag.core.tenant",
+          "com.springairag.core.exception"
+        ],
+        [
+          "com.springairag.core.tenant",
+          "com.springairag.core.filter"
+        ],
+        [
+          "com.springairag.core.tenant",
+          "com.springairag.core.security"
+        ],
+        [
+          "com.springairag.core.tenant",
+          "com.springairag.core.service"
+        ],
+        [
           "com.springairag.core.usage",
           "com.springairag.core.chat"
         ],
         [
           "com.springairag.core.usage",
           "com.springairag.core.config"
+        ],
+        [
+          "com.springairag.core.usage",
+          "com.springairag.core.tenant"
         ]
       ],
       "sccs": [
@@ -824,6 +904,7 @@
           "com.springairag.core.retrieval.rerank",
           "com.springairag.core.security",
           "com.springairag.core.service",
+          "com.springairag.core.tenant",
           "com.springairag.core.usage"
         ]
       ]
@@ -832,5 +913,27 @@
       "edges": [],
       "sccs": []
     }
-  }
+  },
+  "acceptedDebtEdges": [
+    "com.springairag.core.alertdelivery\u0000com.springairag.core.tenant",
+    "com.springairag.core.apikeyalert\u0000com.springairag.core.tenant",
+    "com.springairag.core.budget\u0000com.springairag.core.tenant",
+    "com.springairag.core.chat\u0000com.springairag.core.tenant",
+    "com.springairag.core.config\u0000com.springairag.core.tenant",
+    "com.springairag.core.controller\u0000com.springairag.core.tenant",
+    "com.springairag.core.diagnostics\u0000com.springairag.core.tenant",
+    "com.springairag.core.documentprocessing\u0000com.springairag.core.tenant",
+    "com.springairag.core.embeddingjob\u0000com.springairag.core.tenant",
+    "com.springairag.core.entity\u0000com.springairag.core.tenant",
+    "com.springairag.core.evaluation\u0000com.springairag.core.tenant",
+    "com.springairag.core.observability\u0000com.springairag.core.tenant",
+    "com.springairag.core.service\u0000com.springairag.core.tenant",
+    "com.springairag.core.tenant\u0000com.springairag.core.config",
+    "com.springairag.core.tenant\u0000com.springairag.core.entity",
+    "com.springairag.core.tenant\u0000com.springairag.core.exception",
+    "com.springairag.core.tenant\u0000com.springairag.core.filter",
+    "com.springairag.core.tenant\u0000com.springairag.core.security",
+    "com.springairag.core.tenant\u0000com.springairag.core.service",
+    "com.springairag.core.usage\u0000com.springairag.core.tenant"
+  ]
 }

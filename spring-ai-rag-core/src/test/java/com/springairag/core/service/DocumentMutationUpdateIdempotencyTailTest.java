@@ -115,7 +115,7 @@ class DocumentMutationUpdateIdempotencyTailTest {
                 .thenAnswer(invocation -> {
                     Object[] all = invocation.getArguments();
                     capturedFingerprint.set(
-                            (String) all[all.length - 2]);
+                            (String) all[all.length - 3]);
                     return 0;
                 });
         when(jdbcTemplate.queryForList(
@@ -230,7 +230,7 @@ class DocumentMutationUpdateIdempotencyTailTest {
                 .thenAnswer(invocation -> {
                     Object[] all = invocation.getArguments();
                     capturedFingerprint.set(
-                            (String) all[all.length - 2]);
+                            (String) all[all.length - 3]);
                     return insertCalls.updateAndGet(v -> v + 1) == 1 ? 0 : 1;
                 });
         when(jdbcTemplate.queryForList(
@@ -283,7 +283,7 @@ class DocumentMutationUpdateIdempotencyTailTest {
                 .thenAnswer(invocation -> {
                     Object[] all = invocation.getArguments();
                     capturedFingerprint.set(
-                            (String) all[all.length - 2]);
+                            (String) all[all.length - 3]);
                     return 0;
                 });
         when(jdbcTemplate.queryForList(

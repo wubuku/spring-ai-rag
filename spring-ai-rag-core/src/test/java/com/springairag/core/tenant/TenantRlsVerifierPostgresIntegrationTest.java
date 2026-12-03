@@ -102,7 +102,8 @@ class TenantRlsVerifierPostgresIntegrationTest {
         // 设计说明：TenantModeGuard 是唯一调用点；若 guard 未装配（条件装配关闭），
         // STRICT 启动不触发 verifier。该风险由 scripts/verify-multi-tenancy-rls.sh
         // 的「guard 装配存在性」静态门禁 + 本类的 STUB 负向用例共同覆盖。
-        assertTrue(true, "条件装配门禁见 verify-multi-tenancy-rls.sh §步骤 0");
+        assertDoesNotThrow(() -> TenantModeGuard.class.getMethod(
+                "verify", TenantMode.class));
     }
 
     @Test
