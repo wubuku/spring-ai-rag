@@ -13,7 +13,8 @@
 | WP-MVP-3 | ✅ 完成 | ~12m | 新端点定向测试 60 tests / 0 failures；端点行为矩阵 201 routes；多租户 guard 与 SLO 覆盖通过 |
 | WP-MVP-4 | ✅ 完成 | ~35m | operator console typecheck/build 绿；Mock Playwright 7/7 绿 |
 | WP-MVP-5 | ✅ 完成 | ~22m | Vitest 93 files / 1152 tests；20 项 lint；build、静态产物 `diff -r`、性能预算全绿 |
-| WP-MVP-6..10 | 待开始 | — | — |
+| WP-MVP-6 | ✅ 完成 | ~35m | 新旧 compose config、env 消费者、真实 PG 角色 init/权限、运营控制台镜像与 nginx 校验全绿 |
+| WP-MVP-7..10 | 待开始 | — | — |
 
 ## 2. Checkpoint
 
@@ -25,6 +26,7 @@
 | WP-MVP-3 完成 | `67af80fd` | 租户自助只读配额/用量端点 |
 | WP-MVP-4 完成 | `本 WP checkpoint commit` | 运营控制台内存凭据解锁与真实/Mock 切换 |
 | WP-MVP-5 完成 | `本 WP checkpoint commit` | 客户 WebUI 三角色解锁、角色导航与配额显隐 |
+| WP-MVP-6 完成 | `本 WP checkpoint commit` | 多租户生产 compose、三角色初始化与运营控制台托管 |
 
 ## 3. 验证记录
 
@@ -104,6 +106,33 @@
 - `npm run build` → PASS。
 - `npm run check:performance-budget` → 首屏 7 资源、gzip 132.6 KB、Slow 4G FCP 2500 ms，
   全部在预算内。
+
+### WP-MVP-6（完成）
+
+- 新增 `docker/init-multi-tenant-roles.sql`：幂等创建 `rag_migrator` / `rag_app`，
+  两者均 `NOSUPERUSER NOBYPASSRLS NOINHERIT`；密码只从环境读取；由超级用户一次性
+  创建扩展，迁移角色保留 DDL 权限，应用角色无 public schema CREATE 权限。
+- 新增 `docker/docker-compose.multi-tenant.yml`：原单租户 compose 零改动。PG 初始化后由
+  `flyway/flyway` 以 `rag_migrator` 独立迁移，应用以 `rag_app` 启动并关闭自身 Flyway；
+  `RAG_TENANT_MODE=STRICT`，运营控制台默认仅绑定 `127.0.0.1:5174`。
+- 新增运营控制台多阶段 Dockerfile、nginx 同源 `/api` 代理和安全响应头；镜像已实际构建并
+  启动验证首页与 nginx 配置。
+- 新增 `scripts/bootstrap-multi-tenant-prod.sh`：受控 env 文件、必填密钥/长度校验、
+  compose config、PG 健康等待、角色初始化幂等重跑、迁移、服务健康等待。
+- `.env.example` 增量登记 4 个有真实消费者的多租户变量；旧 compose 未改。
+- `docs/testing-guide*.md` 尚未登记 WP6 命令，留待 WP9 成对文档收口。
+
+验证：
+
+- `node scripts/verify-env-example-consumers.mjs` → 42 declared / PASS。
+- `docker compose -f docker/docker-compose.yml config --quiet` → PASS。
+- `docker compose -f docker/docker-compose.multi-tenant.yml config --quiet` → PASS。
+- `scripts/bootstrap-multi-tenant-prod.sh --check` → PASS。
+- 真实 `pgvector/pgvector:pg16` init：角色属性 `false:false:false`（非 superuser /
+  NOBYPASSRLS / NOINHERIT）；`rag_migrator` 建表后 `rag_app` 可读写；
+  `rag_app` 自建表被 `permission denied for schema public` 拒绝。
+- `docker build ... spring-ai-rag-operator-console:wp6-check` → PASS；容器首页 200，
+  `nginx -t` 通过。
 
 ## 4. 红绿证明
 
