@@ -18,7 +18,7 @@
 | WP-MVP-8 前置 | ✅ 完成 | ~45m | 真实 `rag_app`（NOSUPERUSER NOBYPASSRLS）STRICT HTTP 建 Collection 写入绑定 `tenant_id`；跨租户不可见；实体/raw SQL 写入租户绑定补齐；应用无 DDL 启动边界已验证 |
 | WP-MVP-8 | ✅ 完成 | ~70m | 一次性 PG16 + `rag_app` STRICT HTTP 三角色闭环；双端 Real Playwright 2+3 全绿；suspend/resume 403→200；RLS 红绿与审计 `seq DESC` 通过 |
 | WP-MVP-9 | ✅ 完成 | ~55m | 双语文档与门禁注册落盘；REST 通配端点文档漂移已修正；`verify-project-docs.sh` 与 `verify-project-tests.sh`（76 checks）全绿 |
-| WP-MVP-10 | ✅ 完成 | ~135m | 空杯全量回归与双前端复验全绿；修复重启后 embedding job 恢复唤醒、TENANT_ADMIN 轮换 ADMIN 提权缺口与 TENANT_USER 解锁落地页；第二轮审查发现的 staged 生命周期、索引门禁与 init SQL 缺陷已修复；真实 STRICT 与单租户 readiness 在 clean HEAD 复跑通过；第三轮只读复核进行中 |
+| WP-MVP-10 | ✅ 完成 | ~145m | 空杯全量回归与双前端复验全绿；修复重启后 embedding job 恢复唤醒、TENANT_ADMIN 轮换 ADMIN 提权缺口与 TENANT_USER 解锁落地页；第二轮审查发现的 staged 生命周期、索引门禁与 init SQL 缺陷已修复；第三轮 R2/R3 为 0 findings，R1 最后发现的契约文档与 E2E provenance 问题已修复并在 clean HEAD 复跑通过 |
 
 ## 2. Checkpoint
 
@@ -45,6 +45,7 @@
 | 索引/init SQL 修复 | `bfb26ffd` | R3 发现外层 format 转义错误与 compose/bootstrap 读不到 custom GUC；改为 SQL 层 fail-closed |
 | 初始化输出加固 | `bdc40513` | set_config 结果改用 `\\gset`，避免受控密码回显 |
 | 索引三态验证 | `6fc38b1b` / `a9160d31` | E2E 覆盖 happy、wrong-predicate negative、idempotent recovery，全绿 |
+| 第三轮文档/证据收口 | `e6224013` | staged rotation 双语文档与实现一致；E2E summary 记录 branch/commit/tree |
 
 ## 3. 验证记录
 
@@ -363,7 +364,7 @@
 - E2E 新增 profile index 三态验证：happy、wrong-predicate negative、
   idempotent recovery 全部通过。
 
-**第三轮复核前最终门禁（HEAD `a9160d31`，初始树 CLEAN）**
+**第二轮修复后、第三轮复核前门禁（HEAD `a9160d31`，初始树 CLEAN）**
 
 - 真实 PG 隔离套件：`8/8`，0 skipped。
 - 真实 STRICT E2E：运营台 `2/2`、客户 WebUI `3/3`；暂停/恢复、审计、RLS、
@@ -377,11 +378,28 @@
 - 最终仓库门禁：project tests `76 checks`、project docs `24 checks`、
   no pessimistic locks PASS、`git diff --check` PASS。
 
+**第三轮只读复核与最终修正**
+
+- R2 与 R3 分别对安全生命周期修复和生产索引/init SQL 修复给出
+  `0 findings`；R3 另通过真实 PG16 实测确认 happy、幂等、wrong-predicate、
+  弱密码和含单引号密码路径，均无明文泄漏。
+- R1 确认权限边界与功能无旁路，但发现 staged endpoint 旧段落仍写
+  “仅 environment root”，与三角色契约冲突；同时 STRICT E2E summary 缺少
+  commit/tree provenance。已将双语 staged 契约改为“ROOT 全局；租户管理员仅
+  本租户 NORMAL；ADMIN lifecycle 仅运营方”，并让 E2E summary 记录
+  branch、commit 与 initial tree。
+- R2 指出的 WP10 墙钟不一致也已修正。
+- 最终修正提交 `e6224013` 在初始树 `CLEAN` 下复跑真实 STRICT E2E：
+  profile index 三态通过，运营台 `2/2`、客户 WebUI `3/3`，生命周期、RLS、
+  审计与越权拒绝全部通过；证据
+  `.verification/multi-tenant-mvp-e2e/20261203-191454/summary.md`。
+- 三轮只读审查收口：R1/R2/R3 均无剩余实质缺陷。
+
 **实际墙钟对比**
 
-WP1–10 实际合计约 547 分钟（含并行重试和真实验证），计划
-570–720 分钟；偏差约 −4%，方向为提前完成，未以削减范围换时间。
-其中 WP1–9 约 412 分钟，WP10 约 135 分钟。
+WP1–10 实际合计约 557 分钟（含并行重试和真实验证），计划
+570–720 分钟；偏差约 −2%，方向为提前完成，未以削减范围换时间。
+其中 WP1–9 约 412 分钟，WP10 约 145 分钟。
 
 ## 4. 红绿证明
 
