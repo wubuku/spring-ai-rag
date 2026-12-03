@@ -38,6 +38,9 @@
 | WP-MVP-10 启动恢复修复 | `55de241e` | 启动时唤醒遗留 embedding job，修复重启后任务不收敛 |
 | WP-MVP-10 权限边界修复 | `97757b21` | TENANT_ADMIN 仅可轮换 NORMAL；ADMIN 轮换统一由运营方执行 |
 | WP-MVP-10 WebUI 落地修复 | `8ae8c005` | TENANT_USER 解锁后进入 `/chat`，同步静态产物与回归测试 |
+| 最终账本首检 | `7eb49089` | 记录全量回归、双真实门禁与首轮审查前状态 |
+| 分阶段轮换提权修复 | `bae5b217` | R1/R2 发现 staged rotation 可取得 ADMIN 明文；补真实 PG 403/404 用例 |
+| 生产 bootstrap 加固 | `cf6a0c2d` | R3 发现索引脚本事务化与 init SQL 弱密码/回显风险；补 STRICT E2E 门禁 |
 
 ## 3. 验证记录
 
@@ -342,6 +345,31 @@
 - 单租户 readiness：6 steps、261 HTTP contract checks、Real WebUI `1/1`、
   重启后异步 embedding 收敛；证据
   `.verification/business-client-readiness/20261203-181712-13134/summary.md`。
+
+**只读审查发现与修复后的复验**
+
+- R1/R2 独立发现同一高危缺口：即时轮换已禁用 ADMIN 后，租户管理员仍可
+  staged rotation 本租户 ADMIN 并取得新明文。已在 Service 层前置拒绝，
+  `prepareRotationForTenant` 本租户 ADMIN 返回 `403`，跨租户仍 `404`；
+  Controller 级真实 PostgreSQL 用例确认原 ADMIN Key 继续可用。
+- R3 发现两个 Medium 部署缺陷：生产索引准备脚本把
+  `CREATE INDEX CONCURRENTLY` 放进事务且未接 E2E；compose 直连 init 路径
+  可绕过密码长度校验。已拆分事务外索引执行、强制校验活动 partial HNSW
+  `indisvalid` 与谓词，把 compose 依赖改为
+  `migrate: service_completed_successfully`，并在 SQL 层 fail-closed 校验
+  24 字符密码。STRICT E2E 现在真实调用生产准备脚本，并加入弱密码负向断言。
+- R3 还发现 psql `\quit` 不保证非零退出；已避免依赖该语义，改为数据库
+  错误 fail-closed，并在 E2E 断言错误文本。
+- 审查修复后真实 PG 隔离套件 `7/7`；真实 STRICT E2E 运营台 `2/2`、
+  客户 WebUI `3/3`，证据
+  `.verification/multi-tenant-mvp-e2e/20261203-183603/summary.md`。
+- 修复后全量后端 `mvn clean test`：API 572、Documents 90、Core 8683
+  （326 gated skips）、Starter 49；合计 9394，0 failures / 0 errors。
+- 修复后单租户 readiness：6 steps、261 HTTP contract checks、Real WebUI
+  `1/1`，证据
+  `.verification/business-client-readiness/20261203-183906-94332/summary.md`。
+- 最终仓库门禁：project tests `76 checks`、project docs `24 checks`、
+  no pessimistic locks PASS、`git diff --check` PASS。
 
 **实际墙钟对比**
 
