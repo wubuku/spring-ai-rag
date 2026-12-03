@@ -71,7 +71,7 @@ SELECT format(
               'idx_rag_emb_p_%s_%s_hnsw', %L, %L)
           AND i.indisvalid
           AND pg_get_indexdef(i.indexrelid) LIKE
-              format('%%WHERE (embedding_profile_id = %s)%%', %s);
+              format('%%%%WHERE (embedding_profile_id = %%s)%%%%', %s);
         IF matching_indexes <> 1 THEN
             RAISE EXCEPTION 'active embedding profile HNSW is missing or invalid';
         END IF;
