@@ -10,7 +10,8 @@
 |---|---|---|---|
 | WP-MVP-1 | ✅ 完成 | ~50m | `mvn -pl spring-ai-rag-core -am -Dtest='OperatorConsole*,TenantWp9*,TenantLifecycleControllerTest' test`：25 tests / 0 failures / 5 skipped（PG IT 默认关闭） |
 | WP-MVP-2 | ✅ 完成 | ~55m | API Key 兼容回归 236 tests 全绿；真实 PG 隔离套件 5 tests / 0 failures / 0 skipped |
-| WP-MVP-3..10 | 待开始 | — | — |
+| WP-MVP-3 | ✅ 完成 | ~12m | 新端点定向测试 60 tests / 0 failures；端点行为矩阵 201 routes；多租户 guard 与 SLO 覆盖通过 |
+| WP-MVP-4..10 | 待开始 | — | — |
 
 ## 2. Checkpoint
 
@@ -19,6 +20,7 @@
 | 开工 | 待创建 | 规划 + 账本落盘 |
 | WP-MVP-1 完成 | `491ffbb7` | bootstrapRole 全链路（Command→SqlExecutor→Lifecycle→ApiKeyService→OperatorConsole）+ 聚合/合规修复 |
 | WP-MVP-2 完成 | `本 WP checkpoint commit` | TENANT_ADMIN CREDENTIAL 租户隔离、防提权、最后 ADMIN 保护与真实 PG 验证 |
+| WP-MVP-3 完成 | `67af80fd` | 租户自助只读配额/用量端点 |
 
 ## 3. 验证记录
 
@@ -45,6 +47,21 @@
 - `mvn -B -ntp -pl spring-ai-rag-core -am -Dtest='ApiKeyController*Test,ApiKeyManagement*Test,OpenApiContractTest' -Dsurefire.failIfNoSpecifiedTests=false test` → 236 tests / 0 failures / 0 errors。
 - `./scripts/verify-gated-it.sh TenantAdminApiKeyIsolationPostgresIntegrationTest` → 5 tests / 0 failures / 0 skipped，`BUILD SUCCESS`。
 - `node scripts/verify-integration-test-switches.mjs` → 48 switches / 314 tests，全部有运行路径。
+
+### WP-MVP-3（完成）
+
+- 新增 `GET /api/v1/rag/tenant/quota`，`@ApiRoutePolicy(READ)` 且响应 `Cache-Control: no-store`。
+- tenant 仅取自 `TenantContext.current()`；无上下文直接 403，忽略任何 query/header 租户参数。
+- 未配置或 disabled 策略返回 `enabled=false`；启用时返回日/月阈值、预留与已结算 token 整数。
+- 查询逻辑下沉到 `TenantQuotaSelfService`，避免 controller→repository 架构违规。
+
+验证：
+
+- `mvn -B -ntp -pl spring-ai-rag-core -am -Dtest='TenantQuotaSelfServiceControllerTest,TenantWp10*Test,OpenApiContractTest' -Dsurefire.failIfNoSpecifiedTests=false test` → 60 tests / 0 failures（8 个既有 gated PG 测试默认 skipped）。
+- `./scripts/verify-multi-tenancy-endpoint-guard.sh` → PASS。
+- `node scripts/verify-slo-endpoint-coverage.mjs` → 92 `@Timed` endpoints，全部可解析。
+- `node scripts/verify-endpoint-behavior-matrix.mjs` → 201 endpoints / 21 probes。
+- 架构门禁在 `main@fbc7fd70` 的独立只读 worktree 上复核同样存在 19 条 tenant 包图基线漂移，确认是既有债务而非本 WP 新增。
 
 ## 4. 红绿证明
 
