@@ -13,8 +13,10 @@
 \getenv migrator_password RAG_MIGRATOR_PASSWORD
 \getenv app_password RAG_APP_PASSWORD
 \set ECHO none
-SELECT current_setting('rag.migrator_password', true) AS migrator_validated,
-       current_setting('rag.app_password', true) AS app_validated \gset
+-- DO 块看不到 psql 变量；set_config 只作用于当前 psql 会话，
+-- 使 SQL 层校验可用，同时避免密码进入容器进程 argv。
+SELECT set_config('rag.migrator_password', :'migrator_password', false),
+       set_config('rag.app_password', :'app_password', false);
 
 -- psql \quit 不保证非零退出；密码策略必须在 SQL 层 fail-closed，
 -- 覆盖 compose 直接初始化和 bootstrap 重跑两条路径。

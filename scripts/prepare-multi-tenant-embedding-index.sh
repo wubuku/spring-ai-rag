@@ -72,9 +72,9 @@ SELECT format(
               AND idx.relname = 'idx_rag_emb_p_' || profile_id::text
                   || '_' || dimensions::text || '_hnsw'
               AND i.indisvalid
-              AND pg_get_indexdef(i.indexrelid) LIKE
-                  '%%WHERE (embedding_profile_id = '
-                  || profile_id::text || ')%%'
+              AND i.indpred IS NOT NULL
+              AND pg_get_expr(i.indpred, i.indrelid) =
+                  'embedding_profile_id = ' || profile_id::text
         ) THEN
             RAISE EXCEPTION 'active embedding profile HNSW is missing or invalid';
         END IF;

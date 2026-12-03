@@ -217,13 +217,15 @@ start_postgres() {
   docker cp docker/init-multi-tenant-roles.sql "$PG_CONTAINER:/tmp/init-multi-tenant-roles.sql" \
     || die "cannot copy role initializer"
   docker exec \
-    -e PGOPTIONS="-c rag.migrator_password=${MIGRATOR_PASSWORD} -c rag.app_password=${APP_PASSWORD}" \
+    -e RAG_MIGRATOR_PASSWORD="$MIGRATOR_PASSWORD" \
+    -e RAG_APP_PASSWORD="$APP_PASSWORD" \
     "$PG_CONTAINER" \
     psql -v ON_ERROR_STOP=1 -U postgres -d "$DB_NAME" \
     -f /tmp/init-multi-tenant-roles.sql > "$RUN_DIR/init-roles.log" 2>&1 \
     || { cat "$RUN_DIR/init-roles.log" >&2; die "minimal privilege roles failed"; }
   if docker exec \
-      -e PGOPTIONS="-c rag.migrator_password=too-short -c rag.app_password=${APP_PASSWORD}" \
+      -e RAG_MIGRATOR_PASSWORD=too-short \
+      -e RAG_APP_PASSWORD="$APP_PASSWORD" \
       "$PG_CONTAINER" \
       psql -v ON_ERROR_STOP=1 -U postgres -d "$DB_NAME" \
       -f /tmp/init-multi-tenant-roles.sql > "$RUN_DIR/init-roles-weak-password.log" 2>&1; then
@@ -260,6 +262,22 @@ PY
   echo "core runtime classpath ready"
 }
 
+run_profile_prepare() {
+  local output="$1"
+  env \
+    MULTI_TENANT_PREPARE_POSTGRES_CONTAINER="$PG_CONTAINER" \
+    POSTGRES_DB="$DB_NAME" \
+    RAG_MIGRATOR_PASSWORD="$MIGRATOR_PASSWORD" \
+    RAG_EMBEDDING_PROFILE_KEY="$PROFILE_KEY" \
+    RAG_EMBEDDING_PROVIDER=openai \
+    RAG_EMBEDDING_MODEL=mock-embedding \
+    RAG_EMBEDDING_MODEL_REVISION=mvp-e2e \
+    RAG_EMBEDDING_DIMENSIONS=1024 \
+    RAG_EMBEDDING_DISTANCE_METRIC=COSINE \
+    RAG_EMBEDDING_NORMALIZATION=PROVIDER_DEFAULT \
+    bash scripts/prepare-multi-tenant-embedding-index.sh > "$output" 2>&1
+}
+
 migrate_and_prepare() {
   log 'rag_migrator Flyway + profile index preparation'
   mkdir -p "$RUN_DIR/tools"
@@ -289,20 +307,33 @@ JAVA
     || { cat "$RUN_DIR/flyway.log" >&2; die "Flyway failed"; }
   tail -5 "$RUN_DIR/flyway.log"
 
-  MULTI_TENANT_PREPARE_POSTGRES_CONTAINER="$PG_CONTAINER" \
-  POSTGRES_DB="$DB_NAME" \
-  RAG_MIGRATOR_PASSWORD="$MIGRATOR_PASSWORD" \
-  RAG_EMBEDDING_PROFILE_KEY="$PROFILE_KEY" \
-  RAG_EMBEDDING_PROVIDER=openai \
-  RAG_EMBEDDING_MODEL=mock-embedding \
-  RAG_EMBEDDING_MODEL_REVISION=mvp-e2e \
-  RAG_EMBEDDING_DIMENSIONS=1024 \
-  RAG_EMBEDDING_DISTANCE_METRIC=COSINE \
-  RAG_EMBEDDING_NORMALIZATION=PROVIDER_DEFAULT \
-    bash scripts/prepare-multi-tenant-embedding-index.sh \
-    > "$RUN_DIR/profile-index.log" 2>&1 \
+  run_profile_prepare "$RUN_DIR/profile-index.log" \
     || { cat "$RUN_DIR/profile-index.log" >&2; die "profile/HNSW preparation failed"; }
   echo "activity profile and partial HNSW prepared"
+
+  local profile_id
+  profile_id="$(psql_as rag_migrator "$MIGRATOR_PASSWORD" -Atc \
+    "SELECT id FROM rag_embedding_profiles WHERE profile_key='${PROFILE_KEY}'")"
+  psql_as rag_migrator "$MIGRATOR_PASSWORD" <<SQL > "$RUN_DIR/profile-index-negative.log" 2>&1
+DROP INDEX idx_rag_emb_p_${profile_id}_1024_hnsw;
+CREATE INDEX CONCURRENTLY idx_rag_emb_p_${profile_id}_1024_hnsw
+    ON rag_embeddings USING hnsw (embedding_1024 vector_cosine_ops)
+    WITH (m='16', ef_construction='64')
+    WHERE embedding_profile_id = ${profile_id} + 1;
+SQL
+  if run_profile_prepare "$RUN_DIR/profile-index-negative-prepare.log"; then
+    die "profile/HNSW preparation accepted an invalid partial index"
+  fi
+  grep -q 'active embedding profile HNSW is missing or invalid' \
+    "$RUN_DIR/profile-index-negative-prepare.log" \
+    || die "profile/HNSW negative case failed for the wrong reason"
+
+  psql_as rag_migrator "$MIGRATOR_PASSWORD" -c \
+    'DROP INDEX idx_rag_emb_p_'"${profile_id}"'_1024_hnsw' \
+    > "$RUN_DIR/profile-index-recovery-drop.log" 2>&1
+  run_profile_prepare "$RUN_DIR/profile-index-recovery.log" \
+    || { cat "$RUN_DIR/profile-index-recovery.log" >&2; die "profile/HNSW idempotent recovery failed"; }
+  echo "profile index happy, negative, and idempotent recovery verified"
 }
 
 start_app() {
