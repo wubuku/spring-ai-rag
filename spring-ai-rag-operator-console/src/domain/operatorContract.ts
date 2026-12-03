@@ -2,6 +2,7 @@ export type TenantMode = 'SINGLE' | 'STRICT';
 export type TenantStatus = 'ACTIVE' | 'SUSPENDED' | 'DISABLED' | 'SOFT_DELETED';
 export type QuotaPeriod = 'DAY' | 'MONTH';
 export type CredentialStatus = 'ACTIVE' | 'ROTATING' | 'EXPIRED' | 'REVOKED' | 'ORPHAN_NO_KEY';
+export type ApiKeyRole = 'ADMIN' | 'NORMAL';
 export type OperatorErrorCode =
   | 'UNAUTHORIZED'
   | 'FORBIDDEN'
@@ -77,6 +78,15 @@ export interface IssuedApiKeyResult {
   keyPrefix: string;
   rawKeyOnce: string;
   createdAt: string;
+}
+
+export interface AuthenticatedOperator {
+  principalId: string;
+  principalType: string;
+  rootMode: boolean;
+  tenantId: string;
+  tenantMode: TenantMode;
+  tenantStatus: string;
 }
 
 export interface KnowledgeHealthRow {
@@ -169,13 +179,14 @@ export interface TenantDetail {
 
 export interface OperatorClient {
   readonly mode: 'mock' | 'real';
+  authenticate(apiKey: string): Promise<AuthenticatedOperator>;
   listTenants(params?: { status?: TenantStatus | 'ALL'; q?: string; includeDeleted?: boolean }): Promise<TenantSummary[]>;
   getTenantDetail(tenantId: string): Promise<TenantDetail>;
-  createTenant(input: { tenantId: string; displayName: string; issueBootstrapKey: boolean; reason: string }): Promise<{ tenant: TenantSummary; bootstrapKey?: IssuedApiKeyResult }>;
+  createTenant(input: { tenantId: string; displayName: string; issueBootstrapKey: boolean; bootstrapRole?: ApiKeyRole; reason: string }): Promise<{ tenant: TenantSummary; bootstrapKey?: IssuedApiKeyResult }>;
   updateTenant(tenantId: string, input: { displayName: string; reason: string }): Promise<TenantSummary>;
   transitionTenant(tenantId: string, action: 'suspend' | 'resume' | 'disable' | 'soft_delete', reason: string): Promise<TenantSummary>;
   listCredentials(params?: { tenantId?: string; status?: CredentialStatus | 'ALL'; orphanOnly?: boolean }): Promise<CredentialRecord[]>;
-  issueTenantApiKey(tenantId: string, input: { principalId?: string; label: string; reason: string }): Promise<IssuedApiKeyResult>;
+  issueTenantApiKey(tenantId: string, input: { principalId?: string; label: string; role?: ApiKeyRole; reason: string }): Promise<IssuedApiKeyResult>;
   revokeApiKey(keyId: string, reason: string): Promise<void>;
   listQuotas(params?: { period?: QuotaPeriod }): Promise<QuotaPolicyRecord[]>;
   updateQuota(tenantId: string, period: QuotaPeriod, input: { enabled: boolean; maxTokens: number | null; maxCostUsd: number | null; reason: string }): Promise<QuotaPolicyRecord>;

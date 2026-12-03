@@ -11,7 +11,8 @@
 | WP-MVP-1 | ✅ 完成 | ~50m | `mvn -pl spring-ai-rag-core -am -Dtest='OperatorConsole*,TenantWp9*,TenantLifecycleControllerTest' test`：25 tests / 0 failures / 5 skipped（PG IT 默认关闭） |
 | WP-MVP-2 | ✅ 完成 | ~55m | API Key 兼容回归 236 tests 全绿；真实 PG 隔离套件 5 tests / 0 failures / 0 skipped |
 | WP-MVP-3 | ✅ 完成 | ~12m | 新端点定向测试 60 tests / 0 failures；端点行为矩阵 201 routes；多租户 guard 与 SLO 覆盖通过 |
-| WP-MVP-4..10 | 待开始 | — | — |
+| WP-MVP-4 | ✅ 完成 | ~35m | operator console typecheck/build 绿；Mock Playwright 7/7 绿 |
+| WP-MVP-5..10 | 待开始 | — | — |
 
 ## 2. Checkpoint
 
@@ -21,6 +22,7 @@
 | WP-MVP-1 完成 | `491ffbb7` | bootstrapRole 全链路（Command→SqlExecutor→Lifecycle→ApiKeyService→OperatorConsole）+ 聚合/合规修复 |
 | WP-MVP-2 完成 | `本 WP checkpoint commit` | TENANT_ADMIN CREDENTIAL 租户隔离、防提权、最后 ADMIN 保护与真实 PG 验证 |
 | WP-MVP-3 完成 | `67af80fd` | 租户自助只读配额/用量端点 |
+| WP-MVP-4 完成 | `本 WP checkpoint commit` | 运营控制台内存凭据解锁与真实/Mock 切换 |
 
 ## 3. 验证记录
 
@@ -62,6 +64,20 @@
 - `node scripts/verify-slo-endpoint-coverage.mjs` → 92 `@Timed` endpoints，全部可解析。
 - `node scripts/verify-endpoint-behavior-matrix.mjs` → 201 endpoints / 21 probes。
 - 架构门禁在 `main@fbc7fd70` 的独立只读 worktree 上复核同样存在 19 条 tenant 包图基线漂移，确认是既有债务而非本 WP 新增。
+
+### WP-MVP-4（完成）
+
+- 新增 `operatorCredentialStore`：凭据仅驻留模块内存，订阅式驱动回锁，不写 localStorage/sessionStorage/cookie/URL。
+- 新增 `OperatorUnlockGate`，真实与 Mock 模式都先解锁；提供 `operator-api-key` 与 `operator-unlock-submit`。
+- `HttpOperatorClient` 自动带 `X-API-Key`；401 清空凭据回锁；`authenticate()` 串行校验 `/auth/me` 与 `/operator/compliance`，租户 Key 在第二步 403 拒登。
+- 运营控制台生产默认 real；`VITE_OPERATOR_CLIENT=mock` 保留原型预览。代理默认对齐 `http://localhost:8081`。
+- App 运行模式与身份来自真实合规/认证快照；增加退出锁定。租户开户与签发 Key 支持 `ADMIN`/`NORMAL` 角色。
+
+验证：
+
+- `npm run typecheck` → PASS。
+- `npm run build` → PASS（249.61 kB JS / 25.21 kB CSS）。
+- `VITE_OPERATOR_CLIENT=mock npx playwright test` → 7 tests / 0 failures。
 
 ## 4. 红绿证明
 

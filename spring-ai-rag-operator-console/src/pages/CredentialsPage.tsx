@@ -6,7 +6,7 @@ import {
   ACCESS_PRINCIPAL_LABEL,
   PENDING_KEY_PRINCIPAL_LABEL,
 } from '../domain/glossary';
-import type { CredentialRecord, CredentialStatus, IssuedApiKeyResult, TenantSummary } from '../domain/operatorContract';
+import type { ApiKeyRole, CredentialRecord, CredentialStatus, IssuedApiKeyResult, TenantSummary } from '../domain/operatorContract';
 import {
   AttentionStrip,
   Badge,
@@ -47,6 +47,7 @@ export function CredentialsPage({
   const [issueTarget, setIssueTarget] = useState<{ tenantId: string; principalId?: string } | null>(null);
   const [issueLabel, setIssueLabel] = useState('');
   const [issueReason, setIssueReason] = useState('');
+  const [issueRole, setIssueRole] = useState<ApiKeyRole>('NORMAL');
   const [issuedKey, setIssuedKey] = useState<IssuedApiKeyResult | null>(null);
   const [revokeKeyId, setRevokeKeyId] = useState<string | null>(null);
 
@@ -246,6 +247,7 @@ export function CredentialsPage({
                   const res = await operatorClient.issueTenantApiKey(issueTarget.tenantId, {
                     principalId: issueTarget.principalId,
                     label: issueLabel || 'tenant-key',
+                    role: issueRole,
                     reason: issueReason,
                   });
                   setIssueTarget(null);
@@ -290,6 +292,18 @@ export function CredentialsPage({
                   placeholder="例如：prod-ingestion-key"
                   className="mt-1 w-full rounded-[4px] border border-[var(--border-strong)] bg-[var(--background)] px-2.5 py-1.5 text-xs"
                 />
+              </div>
+              <div>
+                <label className="block font-medium">Key 角色</label>
+                <select
+                  data-testid="issue-key-role"
+                  value={issueRole}
+                  onChange={(event) => setIssueRole(event.target.value as ApiKeyRole)}
+                  className="mt-1 w-full rounded-[4px] border border-[var(--border-strong)] bg-[var(--background)] px-2.5 py-1.5 text-xs"
+                >
+                  <option value="NORMAL">NORMAL · 企业普通用户/服务</option>
+                  <option value="ADMIN">ADMIN · 企业管理员</option>
+                </select>
               </div>
               <div>
                 <label className="block font-medium">签发原因（写入平台审计）</label>

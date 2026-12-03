@@ -10,6 +10,8 @@ import {
 } from './fixtures';
 import {
   OperatorApiError,
+  type ApiKeyRole,
+  type AuthenticatedOperator,
   type ComplianceSnapshot,
   type CredentialRecord,
   type CredentialStatus,
@@ -66,6 +68,28 @@ class MockOperatorRepository implements OperatorClient {
 
   setFaultConfig(patch: Partial<MockFaultConfig>): void {
     this.fault = { ...this.fault, ...patch };
+  }
+
+  async authenticate(apiKey: string): Promise<AuthenticatedOperator> {
+    await this.maybeFailOrDelay();
+    if (apiKey.trim().startsWith('rag_sk_tenant_')) {
+      throw new OperatorApiError(
+        'FORBIDDEN',
+        403,
+        '租户业务 Key 无权访问运营方控制台',
+      );
+    }
+    if (!apiKey.trim().startsWith('rag_sk_')) {
+      throw new OperatorApiError('UNAUTHORIZED', 401, '模拟 401：运营方 API Key 无效。');
+    }
+    return {
+      principalId: 'environment-root',
+      principalType: 'ENVIRONMENT_ROOT',
+      rootMode: true,
+      tenantId: 'default',
+      tenantMode: this.compliance.tenantMode,
+      tenantStatus: 'ACTIVE',
+    };
   }
 
   private async maybeFailOrDelay(): Promise<void> {
@@ -159,7 +183,7 @@ class MockOperatorRepository implements OperatorClient {
     };
   }
 
-  async createTenant(input: { tenantId: string; displayName: string; issueBootstrapKey: boolean; reason: string }): Promise<{ tenant: TenantSummary; bootstrapKey?: IssuedApiKeyResult }> {
+  async createTenant(input: { tenantId: string; displayName: string; issueBootstrapKey: boolean; bootstrapRole?: ApiKeyRole; reason: string }): Promise<{ tenant: TenantSummary; bootstrapKey?: IssuedApiKeyResult }> {
     await this.maybeFailOrDelay();
     const slug = input.tenantId.trim().toLowerCase();
     if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(slug)) {
@@ -201,7 +225,7 @@ class MockOperatorRepository implements OperatorClient {
           principalId,
           tenantId: slug,
           tenantStatus: 'ACTIVE',
-          role: 'NORMAL',
+          role: input.bootstrapRole ?? 'ADMIN',
           keyId,
           keyPrefix: `${keyId.slice(0, 12)}...`,
           status: 'ACTIVE',
@@ -282,7 +306,7 @@ class MockOperatorRepository implements OperatorClient {
       .map((c) => ({ ...c }));
   }
 
-  async issueTenantApiKey(tenantId: string, input: { principalId?: string; label: string; reason: string }): Promise<IssuedApiKeyResult> {
+  async issueTenantApiKey(tenantId: string, input: { principalId?: string; label: string; role?: ApiKeyRole; reason: string }): Promise<IssuedApiKeyResult> {
     await this.maybeFailOrDelay();
     const tenant = this.tenants.find((t) => t.tenantId === tenantId);
     if (!tenant || tenant.status !== 'ACTIVE') {
@@ -310,7 +334,7 @@ class MockOperatorRepository implements OperatorClient {
           principalId,
           tenantId,
           tenantStatus: tenant.status,
-          role: 'NORMAL',
+          role: input.role ?? 'NORMAL',
           keyId,
           keyPrefix,
           status: 'ACTIVE',

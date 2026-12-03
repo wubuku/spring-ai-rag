@@ -8,7 +8,7 @@ import {
   DOCUMENT_LABEL,
   EMBEDDING_LABEL,
 } from '../domain/glossary';
-import type { IssuedApiKeyResult, TenantStatus, TenantSummary } from '../domain/operatorContract';
+import type { ApiKeyRole, IssuedApiKeyResult, TenantStatus, TenantSummary } from '../domain/operatorContract';
 import { statusTone } from '../components/TenantDrawer';
 import {
   AttentionStrip,
@@ -55,6 +55,7 @@ export function TenantsPage({
   const [newId, setNewId] = useState('');
   const [newName, setNewName] = useState('');
   const [issueKey, setIssueKey] = useState(true);
+  const [bootstrapRole, setBootstrapRole] = useState<ApiKeyRole>('ADMIN');
   const [reason, setReason] = useState('');
   const [issuedKey, setIssuedKey] = useState<IssuedApiKeyResult | null>(null);
   const rowRefs = useRef<Array<HTMLTableRowElement | null>>([]);
@@ -345,6 +346,7 @@ export function TenantsPage({
                     tenantId: newId.trim().toLowerCase(),
                     displayName: newName || newId,
                     issueBootstrapKey: issueKey,
+                    bootstrapRole,
                     reason,
                   });
                   setCreateOpen(false);
@@ -394,6 +396,20 @@ export function TenantsPage({
             <input type="checkbox" checked={issueKey} onChange={(e) => setIssueKey(e.target.checked)} />
             开户同时签发首把 API Key（一次性明文返回）
           </label>
+          {issueKey && (
+            <div>
+              <label className="block font-medium">首把 Key 角色</label>
+              <select
+                data-testid="new-tenant-bootstrap-role"
+                value={bootstrapRole}
+                onChange={(event) => setBootstrapRole(event.target.value as ApiKeyRole)}
+                className="mt-1 w-full rounded-[4px] border border-[var(--border-strong)] bg-[var(--background)] px-2.5 py-1.5 text-xs"
+              >
+                <option value="ADMIN">ADMIN · 企业管理员</option>
+                <option value="NORMAL">NORMAL · 企业普通用户/服务</option>
+              </select>
+            </div>
+          )}
           <div>
             <label className="block font-medium">开户原因（写入平台审计）</label>
             <input

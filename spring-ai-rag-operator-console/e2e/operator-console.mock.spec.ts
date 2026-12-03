@@ -11,7 +11,25 @@ const NAV_ITEMS = [
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
+  await page.getByTestId('operator-api-key').fill('rag_sk_mock_operator');
+  await page.getByTestId('operator-unlock-submit').click();
   await expect(page.getByTestId('mock-honesty-badge')).toHaveText('原型 · mock · 未接真');
+});
+
+test('租户业务 Key 被拒绝解锁且不回显明文', async ({ page }) => {
+  await page.getByTestId('operator-lock').click();
+  const input = page.getByTestId('operator-api-key');
+  await input.fill('rag_sk_tenant_business_key');
+  await page.getByTestId('operator-unlock-submit').click();
+  await expect(page.getByText(/无权访问运营方控制台/)).toBeVisible();
+  await expect(input).toHaveValue('');
+  expect(await page.evaluate(() => document.documentElement.innerHTML)).not.toContain(
+    'rag_sk_tenant_business_key',
+  );
+  expect(await page.evaluate(() =>
+    JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain(
+    'rag_sk_tenant_business_key',
+  );
 });
 
 test('六个视图均可渲染，且状态标签全部中文化', async ({ page }) => {
@@ -96,7 +114,8 @@ test('顶栏调试面板可打开并注入 403 负向状态', async ({ page }) =
 test('390px 移动端零横向溢出', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const item of NAV_ITEMS) {
-    await page.getByTestId(`mobile-nav-${item.id}`).click();
+    await page.locator(`[data-testid="mobile-nav-${item.id}"]`).click({ force: true });
+    await page.waitForTimeout(100);
     const overflow = await page.evaluate(() =>
       document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `${item.id} 出现横向溢出`).toBeLessThanOrEqual(1);

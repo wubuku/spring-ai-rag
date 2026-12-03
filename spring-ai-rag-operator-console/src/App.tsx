@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import {
   Activity,
   Building2,
@@ -12,10 +12,18 @@ import {
   ShieldCheck,
   Sun,
   Wrench,
+  LogOut,
 } from 'lucide-react';
 import { operatorClient } from './domain/clientFactory';
 import { TENANT_MODE_LABEL, ACCESS_PRINCIPAL_LABEL } from './domain/glossary';
 import type { TenantSummary } from './domain/operatorContract';
+import type { AuthenticatedOperator, ComplianceSnapshot } from './domain/operatorContract';
+import {
+  clearOperatorCredential,
+  getOperatorCredential,
+  subscribeOperatorCredential,
+} from './domain/operatorCredentialStore';
+import { OperatorUnlockGate } from './components/OperatorUnlockGate';
 import { CommandPalette, type NavRoute } from './components/CommandPalette';
 import { DevPanel } from './components/DevPanel';
 import { TenantDrawer } from './components/TenantDrawer';
@@ -37,6 +45,15 @@ const NAV_ITEMS: Array<{ id: NavRoute; label: string; icon: typeof Building2 }> 
 ];
 
 export function App() {
+  const credential = useSyncExternalStore(
+    subscribeOperatorCredential,
+    getOperatorCredential,
+    getOperatorCredential,
+  );
+  const [session, setSession] = useState<AuthenticatedOperator | null>(
+    null,
+  );
+  const [compliance, setCompliance] = useState<ComplianceSnapshot | null>(null);
   const [route, setRoute] = useState<NavRoute>('tenants');
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -70,6 +87,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if (!session) return;
     operatorClient
       .listTenants({ includeDeleted: true })
       .then((rows) => {
@@ -77,7 +95,24 @@ export function App() {
         setPageError(null);
       })
       .catch(handleError);
-  }, [refreshTick, handleError]);
+  }, [refreshTick, handleError, session]);
+
+  useEffect(() => {
+    if (!session) {
+      setCompliance(null);
+      return;
+    }
+    operatorClient
+      .getComplianceSnapshot()
+      .then(setCompliance)
+      .catch(handleError);
+  }, [session, handleError]);
+
+  useEffect(() => {
+    if (operatorClient.mode === 'real' && session && !credential) {
+      setSession(null);
+    }
+  }, [credential, session]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -100,6 +135,17 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [paletteOpen, devOpen]);
 
+  if (!session) {
+    return (
+      <OperatorUnlockGate
+        onUnlocked={(authenticated) => {
+          setSession(authenticated);
+          setPageError(null);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="flex h-full min-h-screen flex-col bg-[var(--background)] text-[var(--foreground)]">
       {/* Top Bar (48px) */}
@@ -114,7 +160,7 @@ export function App() {
             平台正常
           </span>
           <Badge tone="neutral" data-testid="tenant-mode-badge" title="当前运行模式">
-            {TENANT_MODE_LABEL.SINGLE}
+            {TENANT_MODE_LABEL[compliance?.tenantMode ?? session?.tenantMode ?? 'SINGLE']}
           </Badge>
           {operatorClient.mode === 'mock' ? (
             <Badge tone="warning" >
@@ -156,9 +202,26 @@ export function App() {
             data-testid="operator-signature"
           >
             <span aria-hidden className="grid h-7 w-7 place-items-center rounded-[4px] bg-[var(--muted)] text-xs font-semibold text-[var(--foreground)]">运</span>
-            <span className="max-w-[10rem] truncate text-xs text-[var(--foreground)]">{ACCESS_PRINCIPAL_LABEL} · environment-root</span>
+            <span className="max-w-[13rem] truncate text-xs text-[var(--foreground)]" data-testid="operator-identity">
+              {ACCESS_PRINCIPAL_LABEL} · {session?.principalId ?? 'environment-root'}
+            </span>
             <ChevronDown aria-hidden className="h-3.5 w-3.5 text-[var(--muted-foreground)]" />
           </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            data-testid="operator-lock"
+            onClick={() => {
+              clearOperatorCredential();
+              setSession(null);
+              setTenantsCache([]);
+              setSelectedTenantId(null);
+              setPageError(null);
+            }}
+          >
+            <LogOut className="h-4 w-4" />
+            <span className="hidden sm:inline">退出锁定</span>
+          </Button>
         </div>
         {operatorClient.mode === 'mock' && devOpen && (
           <DevPanel onRefresh={triggerRefresh} />

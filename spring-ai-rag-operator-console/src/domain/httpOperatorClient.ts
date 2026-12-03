@@ -1,5 +1,7 @@
 import {
   OperatorApiError,
+  type ApiKeyRole,
+  type AuthenticatedOperator,
   type ComplianceSnapshot,
   type CredentialRecord,
   type CredentialStatus,
@@ -15,6 +17,11 @@ import {
   type TenantStatus,
   type TenantSummary,
 } from './operatorContract';
+import {
+  clearOperatorCredential,
+  getOperatorCredential,
+  setOperatorCredential,
+} from './operatorCredentialStore';
 
 const BASE = '/api/v1/rag/operator';
 
@@ -34,6 +41,10 @@ export class HttpOperatorClient implements OperatorClient {
   private async request<T>(path: string, init?: RequestInit): Promise<T> {
     const headers = new Headers(init?.headers);
     headers.set('Accept', 'application/json');
+    const credential = getOperatorCredential();
+    if (credential) {
+      headers.set('X-API-Key', credential);
+    }
     if (init?.body && !headers.has('Content-Type')) {
       headers.set('Content-Type', 'application/json');
     }
@@ -50,6 +61,9 @@ export class HttpOperatorClient implements OperatorClient {
       } catch {
         // non-JSON error
       }
+      if (response.status === 401) {
+        clearOperatorCredential();
+      }
       throw new OperatorApiError(
         mapErrorCode(body.error, response.status),
         response.status,
@@ -60,6 +74,45 @@ export class HttpOperatorClient implements OperatorClient {
       return undefined as T;
     }
     return (await response.json()) as T;
+  }
+
+  async authenticate(apiKey: string): Promise<AuthenticatedOperator> {
+    const normalizedKey = apiKey.trim();
+    const headers = new Headers();
+    headers.set('Accept', 'application/json');
+    headers.set('X-API-Key', normalizedKey);
+    const identityResponse = await fetch('/api/v1/rag/auth/me', {
+      credentials: 'include',
+      cache: 'no-store',
+      headers,
+    });
+    if (!identityResponse.ok) {
+      throw new OperatorApiError(
+        identityResponse.status === 401 ? 'UNAUTHORIZED' : 'FORBIDDEN',
+        identityResponse.status,
+        '运营方 API Key 无效或无权访问控制台',
+      );
+    }
+    const identity = (await identityResponse.json()) as {
+      principalId?: string;
+      principalType?: string;
+      rootMode?: boolean;
+      tenantId?: string;
+      tenantMode?: 'SINGLE' | 'STRICT';
+      tenantStatus?: string;
+    };
+    const compliance = await this.request<ComplianceSnapshot>('/compliance', {
+      headers: { 'X-API-Key': normalizedKey },
+    });
+    setOperatorCredential(normalizedKey);
+    return {
+      principalId: identity.principalId ?? 'unknown',
+      principalType: identity.principalType ?? 'unknown',
+      rootMode: identity.rootMode === true,
+      tenantId: identity.tenantId ?? 'default',
+      tenantMode: compliance.tenantMode ?? identity.tenantMode ?? 'SINGLE',
+      tenantStatus: identity.tenantStatus ?? 'UNKNOWN',
+    };
   }
 
   listTenants(params?: { status?: TenantStatus | 'ALL'; q?: string; includeDeleted?: boolean }): Promise<TenantSummary[]> {
@@ -75,7 +128,7 @@ export class HttpOperatorClient implements OperatorClient {
     return this.request<TenantDetail>(`/tenants/${encodeURIComponent(tenantId)}`);
   }
 
-  createTenant(input: { tenantId: string; displayName: string; issueBootstrapKey: boolean; reason: string }) {
+  createTenant(input: { tenantId: string; displayName: string; issueBootstrapKey: boolean; bootstrapRole?: ApiKeyRole; reason: string }) {
     return this.request<{ tenant: TenantSummary; bootstrapKey?: IssuedApiKeyResult }>('/tenants', {
       method: 'POST',
       body: JSON.stringify(input),
@@ -111,7 +164,7 @@ export class HttpOperatorClient implements OperatorClient {
     return this.request<CredentialRecord[]>(`/credentials${qs ? `?${qs}` : ''}`);
   }
 
-  issueTenantApiKey(tenantId: string, input: { principalId?: string; label: string; reason: string }): Promise<IssuedApiKeyResult> {
+  issueTenantApiKey(tenantId: string, input: { principalId?: string; label: string; role?: ApiKeyRole; reason: string }): Promise<IssuedApiKeyResult> {
     return this.request<IssuedApiKeyResult>(`/tenants/${encodeURIComponent(tenantId)}/api-keys`, {
       method: 'POST',
       body: JSON.stringify(input),
