@@ -13,6 +13,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import jakarta.annotation.PreDestroy;
+import jakarta.annotation.PostConstruct;
 
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -77,6 +78,18 @@ public class EmbeddingJobWorker {
         this(repository, new EmbeddingJobExecutor(
                 repository, documentEmbedService, profileProvider, properties),
                 properties);
+    }
+
+    /**
+     * 启动后立即恢复上一次进程遗留的 QUEUED/RUNNING 到期任务。
+     *
+     * <p>重启后没有事务提交事件；若只依赖下一次定时扫描，短暂运行或
+     * 就绪探针场景会把可恢复任务留在队列里。这里与事件入口共用合并调度，
+     * 数据库不可用时由 dispatchLoop 记录警告并等待下一次恢复扫描。</p>
+     */
+    @PostConstruct
+    void resumeQueuedJobsOnStartup() {
+        wakeUp();
     }
 
     @Scheduled(

@@ -18,13 +18,13 @@
 | WP-MVP-8 前置 | ✅ 完成 | ~45m | 真实 `rag_app`（NOSUPERUSER NOBYPASSRLS）STRICT HTTP 建 Collection 写入绑定 `tenant_id`；跨租户不可见；实体/raw SQL 写入租户绑定补齐；应用无 DDL 启动边界已验证 |
 | WP-MVP-8 | ✅ 完成 | ~70m | 一次性 PG16 + `rag_app` STRICT HTTP 三角色闭环；双端 Real Playwright 2+3 全绿；suspend/resume 403→200；RLS 红绿与审计 `seq DESC` 通过 |
 | WP-MVP-9 | ✅ 完成 | ~55m | 双语文档与门禁注册落盘；REST 通配端点文档漂移已修正；`verify-project-docs.sh` 与 `verify-project-tests.sh`（76 checks）全绿 |
-| WP-MVP-10 | 🔄 进行中 | ~20m+ | 空杯全量回归、双前端复验、真实 STRICT/单租户长跑与连续 3/3 审查 |
+| WP-MVP-10 | 🔄 进行中 | ~60m+ | 空杯全量回归与双前端复验全绿；修复重启后 embedding job 恢复唤醒；真实 STRICT 与单租户 readiness 复跑通过；连续 3/3 审查收口中 |
 
 ## 2. Checkpoint
 
 | 时刻 | Commit | 说明 |
 |---|---|---|
-| 开工 | 待创建 | 规划 + 账本落盘 |
+| 开工 | `3b992d0b` | 规划 + 账本落盘 |
 | WP-MVP-1 完成 | `491ffbb7` | bootstrapRole 全链路（Command→SqlExecutor→Lifecycle→ApiKeyService→OperatorConsole）+ 聚合/合规修复 |
 | WP-MVP-2 完成 | `4cb5f5c7` | TENANT_ADMIN CREDENTIAL 租户隔离、防提权、最后 ADMIN 保护与真实 PG 验证 |
 | WP-MVP-3 完成 | `67af80fd` | 租户自助只读配额/用量端点 |
@@ -32,8 +32,9 @@
 | WP-MVP-5 完成 | `3551756d` | 客户 WebUI 三角色解锁、角色导航与配额显隐 |
 | WP-MVP-6 完成 | `a1814105` | 多租户生产 compose、三角色初始化与运营控制台托管 |
 | WP-MVP-8 前置 | `0d14b832` | STRICT 真实 HTTP 写入租户绑定 + app 角色无 DDL 索引启动边界 |
-| WP-MVP-8 | 本次提交 | 真实三角色 E2E、生产条件装配修复、初始化 SQL 幂等修复 |
-| WP-MVP-9 | 本次提交 | 双语文档、三角色契约与真实 STRICT 门禁注册 |
+| WP-MVP-8 | `01b15c11` | 真实三角色 E2E、生产条件装配修复、初始化 SQL 幂等修复 |
+| WP-MVP-9 | `1ae85d4e` | 双语文档、三角色契约与真实 STRICT 门禁注册 |
+| WP-MVP-10 门禁加固 | `8211cb3d` | E2E 可达性、架构债务基线、测试可见性与稳定错误码覆盖 |
 
 ## 3. 验证记录
 
@@ -269,6 +270,53 @@
   `/api/v1/rag/api-keys/**` 文档漂移已改为实际管理端点前缀。
 - `./scripts/verify-project-tests.sh` → PASS；仓库门禁链 76 checks passed。
 - `git diff --check` → PASS。
+
+### WP-MVP-10（进行中）
+
+**空杯全量回归**
+
+- `mvn -B -ntp clean test` → `BUILD SUCCESS`：API 572、Documents 90、
+  Core 8681（324 个 gated PostgreSQL 测试按设计跳过）、Starter 49；
+  0 failures / 0 errors。
+- `./scripts/verify-project-tests.sh` → 76 checks passed；测试可见性确认
+  1127 个 class、8681 个 test、324 个 skip，没有测试类静默消失。
+- `./scripts/verify-project-docs.sh` → 24 checks passed。
+- `./scripts/verify-no-pessimistic-locks.sh` → PASS。
+- `git diff --check` → PASS。
+
+**双前端最终复验**
+
+- 运营控制台：`npx tsc --noEmit`、`npm run build`、Mock Playwright
+  `7 passed`。
+- 客户 WebUI：`npx tsc -b`、20 项 lint/设计门禁、93 files / 1152 tests、
+  20 files / 525 design-system tests、production build、静态产物 `diff -r`
+  与性能预算全绿。
+
+**真实长跑发现并修复**
+
+- 单租户 readiness 首轮复跑发现：服务重启后遗留 `QUEUED` 任务，
+  `EmbeddingJobWorker` 只依赖新的提交事件与下一次固定周期扫描；
+  30 秒验收窗口内没有恢复唤醒。这不是测试阈值问题，而是真实恢复缺口。
+- `EmbeddingJobWorker` 新增 `@PostConstruct` 启动恢复唤醒，复用既有合并调度、
+  租约 claim 和 fail-closed 租户校验；不新增锁，不改变任务状态机。
+- 新增 `startupInitializationScansJobsLeftByPreviousProcess` 单元覆盖。
+- Worker 定向与真实 PG 任务套件：41 tests / 0 failures / 10 gated skips；
+  `EmbeddingJobsPostgresIntegrationTest` 在真实 PostgreSQL 上
+  10 tests / 0 failures / 0 skipped。
+- 修复后单租户 readiness：6 steps passed、261 HTTP contract checks、
+  Real WebUI `1 passed`，`durable asynchronous embedding converges after restart`
+  通过；证据
+  `.verification/business-client-readiness/20261203-175931-55340/summary.md`。
+- 修复后真实 STRICT 三角色 E2E：运营台 Real Playwright `2 passed`、
+  客户 WebUI Real Playwright `3 passed`；跨租户隔离、配额、暂停 403、
+  恢复 200、审计 `seq DESC` 与 RLS 红绿证明通过；证据
+  `.verification/multi-tenant-mvp-e2e/20261203-180252/summary.md`。
+
+**实际墙钟对比**
+
+WP1–9 实际合计约 412 分钟（含并行重试和真实验证），计划
+570–720 分钟；偏差约 −28%，超过计划下限的 25% 但方向是提前完成，
+未以削减范围换时间。WP10 仍在进行，最终墙钟在审查结束后回填。
 
 ## 4. 红绿证明
 

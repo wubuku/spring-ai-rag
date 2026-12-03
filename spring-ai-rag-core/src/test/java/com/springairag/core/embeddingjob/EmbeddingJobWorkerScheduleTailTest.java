@@ -56,6 +56,17 @@ class EmbeddingJobWorkerScheduleTailTest {
                 properties);
     }
 
+    @Test
+    void startupInitializationScansJobsLeftByPreviousProcess() {
+        // Spring 会在依赖注入后回调 package-private @PostConstruct；
+        // 单测显式触发等价生命周期，验证重启后的 QUEUED/RUNNING 不再依赖
+        // 不存在的提交事件或下一次 30s 定时扫描。
+        worker.resumeQueuedJobsOnStartup();
+
+        verify(repository, timeout(3_000)).claim(
+                startsWith("embed-"), eq(1), anyInt());
+    }
+
     @AfterEach
     void tearDown() {
         worker.shutdown();
