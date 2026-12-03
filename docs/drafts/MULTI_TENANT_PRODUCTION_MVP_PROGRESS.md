@@ -18,7 +18,7 @@
 | WP-MVP-8 前置 | ✅ 完成 | ~45m | 真实 `rag_app`（NOSUPERUSER NOBYPASSRLS）STRICT HTTP 建 Collection 写入绑定 `tenant_id`；跨租户不可见；实体/raw SQL 写入租户绑定补齐；应用无 DDL 启动边界已验证 |
 | WP-MVP-8 | ✅ 完成 | ~70m | 一次性 PG16 + `rag_app` STRICT HTTP 三角色闭环；双端 Real Playwright 2+3 全绿；suspend/resume 403→200；RLS 红绿与审计 `seq DESC` 通过 |
 | WP-MVP-9 | ✅ 完成 | ~55m | 双语文档与门禁注册落盘；REST 通配端点文档漂移已修正；`verify-project-docs.sh` 与 `verify-project-tests.sh`（76 checks）全绿 |
-| WP-MVP-10 | 🔄 进行中 | ~60m+ | 空杯全量回归与双前端复验全绿；修复重启后 embedding job 恢复唤醒；真实 STRICT 与单租户 readiness 复跑通过；连续 3/3 审查收口中 |
+| WP-MVP-10 | ✅ 完成 | ~95m | 空杯全量回归与双前端复验全绿；修复重启后 embedding job 恢复唤醒、TENANT_ADMIN 轮换 ADMIN 提权缺口与 TENANT_USER 解锁落地页；真实 STRICT 与单租户 readiness 最终复跑通过；连续 3/3 只读审查无实质缺陷 |
 
 ## 2. Checkpoint
 
@@ -35,6 +35,9 @@
 | WP-MVP-8 | `01b15c11` | 真实三角色 E2E、生产条件装配修复、初始化 SQL 幂等修复 |
 | WP-MVP-9 | `1ae85d4e` | 双语文档、三角色契约与真实 STRICT 门禁注册 |
 | WP-MVP-10 门禁加固 | `8211cb3d` | E2E 可达性、架构债务基线、测试可见性与稳定错误码覆盖 |
+| WP-MVP-10 启动恢复修复 | `55de241e` | 启动时唤醒遗留 embedding job，修复重启后任务不收敛 |
+| WP-MVP-10 权限边界修复 | `97757b21` | TENANT_ADMIN 仅可轮换 NORMAL；ADMIN 轮换统一由运营方执行 |
+| WP-MVP-10 WebUI 落地修复 | `8ae8c005` | TENANT_USER 解锁后进入 `/chat`，同步静态产物与回归测试 |
 
 ## 3. 验证记录
 
@@ -271,15 +274,16 @@
 - `./scripts/verify-project-tests.sh` → PASS；仓库门禁链 76 checks passed。
 - `git diff --check` → PASS。
 
-### WP-MVP-10（进行中）
+### WP-MVP-10（完成）
 
 **空杯全量回归**
 
 - `mvn -B -ntp clean test` → `BUILD SUCCESS`：API 572、Documents 90、
-  Core 8681（324 个 gated PostgreSQL 测试按设计跳过）、Starter 49；
+  Core 8682（325 个 gated PostgreSQL 测试按设计跳过）、Starter 49；
   0 failures / 0 errors。
-- `./scripts/verify-project-tests.sh` → 76 checks passed；测试可见性确认
-  1127 个 class、8681 个 test、324 个 skip，没有测试类静默消失。
+- 全 reactor 合计 9393 项测试；测试可见性确认 1127 个 class、8682 个 test、
+  325 个 skip，没有测试类静默消失。
+- `./scripts/verify-project-tests.sh` → 76 checks passed。
 - `./scripts/verify-project-docs.sh` → 24 checks passed。
 - `./scripts/verify-no-pessimistic-locks.sh` → PASS。
 - `git diff --check` → PASS。
@@ -288,9 +292,9 @@
 
 - 运营控制台：`npx tsc --noEmit`、`npm run build`、Mock Playwright
   `7 passed`。
-- 客户 WebUI：`npx tsc -b`、20 项 lint/设计门禁、93 files / 1152 tests、
+- 客户 WebUI：`npx tsc -b`、20 项 lint/设计门禁、93 files / 1155 tests、
   20 files / 525 design-system tests、production build、静态产物 `diff -r`
-  与性能预算全绿。
+  与性能预算全绿；最终静态 bundle 首屏 gzip 132.6 KB，FCP 2500 ms。
 
 **真实长跑发现并修复**
 
@@ -310,13 +314,40 @@
 - 修复后真实 STRICT 三角色 E2E：运营台 Real Playwright `2 passed`、
   客户 WebUI Real Playwright `3 passed`；跨租户隔离、配额、暂停 403、
   恢复 200、审计 `seq DESC` 与 RLS 红绿证明通过；证据
-  `.verification/multi-tenant-mvp-e2e/20261203-180252/summary.md`。
+  `.verification/multi-tenant-mvp-e2e/20261203-181617/summary.md`。
+
+**最终安全审查修复**
+
+- 只读安全审查发现：原实现允许 TENANT_ADMIN 轮换本租户 ADMIN，从而取得新的
+  ADMIN 明文，形成事实上的自助提权。`rotateKeyForTenant` 现仅允许 NORMAL；
+  本租户 ADMIN 返回 `403 FORBIDDEN`，跨租户目标仍返回 `404 NOT_FOUND`，
+  运营方保持 ADMIN 轮换权。
+- 新增 Controller→Service 真实 PostgreSQL 测试，确认拒绝轮换后原 ADMIN Key
+  仍可用；真实 PG 隔离套件由 5 项扩展到 6 项，`6/6` 全绿。
+- 双语 REST API 文档明确写出上述权限边界。
+- 普通用户解锁审查发现 `Unlock` 仍可能落到 `/dashboard`。现在 `unlock()`
+  返回本次认证角色快照，成功后 `TENANT_USER` 无条件进入 `/chat`；已有
+  解锁态按当前角色跳转，ROOT/TENANT_ADMIN 保持 `/dashboard`。
+- 新增 ROOT、TENANT_ADMIN、TENANT_USER 三类解锁落地回归；相关认证测试
+  `20/20` 全绿。
+
+**最终门禁**
+
+- `./scripts/verify-project-tests.sh` → 76 checks passed。
+- `./scripts/verify-project-docs.sh` → 24 checks passed。
+- `./scripts/verify-no-pessimistic-locks.sh` → PASS。
+- `git diff --check` → PASS。
+- 真实 STRICT E2E：运营台 `2/2`、客户 WebUI `3/3`；暂停/恢复、审计、RLS
+  与越权拒绝全部通过。
+- 单租户 readiness：6 steps、261 HTTP contract checks、Real WebUI `1/1`、
+  重启后异步 embedding 收敛；证据
+  `.verification/business-client-readiness/20261203-181712-13134/summary.md`。
 
 **实际墙钟对比**
 
-WP1–9 实际合计约 412 分钟（含并行重试和真实验证），计划
-570–720 分钟；偏差约 −28%，超过计划下限的 25% 但方向是提前完成，
-未以削减范围换时间。WP10 仍在进行，最终墙钟在审查结束后回填。
+WP1–10 实际合计约 507 分钟（含并行重试和真实验证），计划
+570–720 分钟；偏差约 −11%～−30%，方向为提前完成，未以削减范围换时间。
+其中 WP1–9 约 412 分钟，WP10 约 95 分钟。
 
 ## 4. 红绿证明
 
@@ -325,6 +356,8 @@ WP1–9 实际合计约 412 分钟（含并行重试和真实验证），计划
 | 去掉租户过滤必红 | PASS | 真实 `rag_app` 无 GUC 查询 `rag_collection` 返回 0；同租户 HTTP 200，跨租户 404 |
 | 租户 Key 解锁运营台 403 | PASS | Real Playwright 租户 Key 停留解锁页并显示无权提示 |
 | NORMAL 直调管理面 403 | PASS | `/api/v1/rag/api-keys` 与 `/operator/tenants` 均 HTTP 403 |
+| TENANT_ADMIN 轮换本租户 ADMIN 被拒 | PASS | 新增真实 PG Controller 用例断言 `403`，原 ADMIN 仍可认证 |
+| TENANT_USER 解锁落地 `/chat` | PASS | ROOT / TENANT_ADMIN / TENANT_USER 三态回归全绿 |
 
 ## 5. 恢复入口
 
