@@ -32,7 +32,6 @@ import org.springframework.web.bind.annotation.RestController;
  * 且仅允许 Environment Root 或 {@code rag.tenant.lifecycle-actors} 白名单主体访问。</p>
  */
 @RestController
-@ConditionalOnBean(OperatorConsoleService.class)
 @ApiRoutePolicy(access = ApiRoutePolicy.Access.MANAGEMENT)
 @RequestMapping("/api/v1/rag/operator")
 @Tag(name = "Operator Console", description = "Platform-only multi-tenant operator console APIs")

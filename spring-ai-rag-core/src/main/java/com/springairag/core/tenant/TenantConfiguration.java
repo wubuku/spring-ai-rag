@@ -104,7 +104,6 @@ public class TenantConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean(JdbcTenantLifecycleAudit.class)
-    @org.springframework.boot.autoconfigure.condition.ConditionalOnBean(JdbcTemplate.class)
     public JdbcTenantLifecycleAudit jdbcTenantLifecycleAudit(JdbcTemplate jdbcTemplate) {
         return new JdbcTenantLifecycleAudit(jdbcTemplate);
     }
@@ -117,9 +116,6 @@ public class TenantConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean(TenantLifecycleService.class)
-    @org.springframework.boot.autoconfigure.condition.ConditionalOnBean(
-            {JdbcTemplate.class,
-             org.springframework.transaction.PlatformTransactionManager.class})
     public TenantLifecycleService tenantLifecycleService(
             JdbcTemplate jdbcTemplate,
             org.springframework.transaction.PlatformTransactionManager transactionManager,
@@ -139,9 +135,6 @@ public class TenantConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean(OperatorConsoleService.class)
-    @org.springframework.boot.autoconfigure.condition.ConditionalOnBean(
-            {JdbcTemplate.class, TenantLifecycleService.class,
-             ApiKeyManagementService.class, TenantQuotaPolicyRepository.class})
     public OperatorConsoleService operatorConsoleService(
             JdbcTemplate jdbcTemplate,
             TenantLifecycleService lifecycleService,

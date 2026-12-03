@@ -369,6 +369,11 @@ class TenantStrictAppRoleHttpIntegrationTest {
         }
 
         @Bean
+        TenantQuotaPolicyRepository tenantQuotaPolicyRepository(JdbcTemplate jdbc) {
+            return new TenantQuotaPolicyRepository(jdbc);
+        }
+
+        @Bean
         FilterRegistrationBean<ApiKeyAuthFilter> apiKeyAuthFilterRegistration(ApiKeyAuthFilter filter) {
             FilterRegistrationBean<ApiKeyAuthFilter> registration = new FilterRegistrationBean<>(filter);
             registration.addUrlPatterns("/api/*", "/v1/*");

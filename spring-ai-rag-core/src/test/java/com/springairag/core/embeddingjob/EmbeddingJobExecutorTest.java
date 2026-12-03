@@ -276,4 +276,25 @@ class EmbeddingJobExecutorTest {
         verify(repository, never()).markFailure(
                 eq(JOB_ID), anyString(), anyString(), anyInt());
     }
+
+    @Test
+    void documentSnapshotChangeEndsStaleInsteadOfPermanentFailure() {
+        EmbeddingJob job = job(9L, false);
+        stubClaimed(job);
+        when(repository.isCommitAllowed(eq(JOB_ID), anyString(), eq(9L))).thenReturn(true);
+        when(embedService.embedDocumentForJob(
+                eq(42L), eq(false), eq(9L), any(), isNull()))
+                .thenThrow(new IllegalStateException(
+                        "Document changed while embeddings were generated: 42"));
+
+        executor.executeNow(JOB_ID);
+
+        verify(repository).markStale(
+                eq(JOB_ID), anyString(),
+                eq("Document changed while embeddings were generated: 42"));
+        verify(repository, never()).markNonRetryableFailure(
+                eq(JOB_ID), anyString(), anyString());
+        verify(repository, never()).markFailure(
+                eq(JOB_ID), anyString(), anyString(), anyInt());
+    }
 }

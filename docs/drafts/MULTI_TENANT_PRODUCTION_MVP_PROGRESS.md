@@ -16,7 +16,8 @@
 | WP-MVP-6 | ✅ 完成 | ~35m | 新旧 compose config、env 消费者、真实 PG 角色 init/权限、运营控制台镜像与 nginx 校验全绿 |
 | WP-MVP-7 | ✅ 完成 | ~23m | PG16 版本矩阵 88 migrations / 48 private RLS tables PASS；倾斜 HNSW Recall@10 1.0000、P95 14.891ms、计划命中 HNSW |
 | WP-MVP-8 前置 | ✅ 完成 | ~45m | 真实 `rag_app`（NOSUPERUSER NOBYPASSRLS）STRICT HTTP 建 Collection 写入绑定 `tenant_id`；跨租户不可见；实体/raw SQL 写入租户绑定补齐；应用无 DDL 启动边界已验证 |
-| WP-MVP-8..10 | 进行中 | — | 三角色全链路 E2E、文档门禁与全量回归待完成 |
+| WP-MVP-8 | ✅ 完成 | ~70m | 一次性 PG16 + `rag_app` STRICT HTTP 三角色闭环；双端 Real Playwright 2+3 全绿；suspend/resume 403→200；RLS 红绿与审计 `seq DESC` 通过 |
+| WP-MVP-9..10 | 进行中 | — | 文档门禁、全量回归与三轮只读审查待完成 |
 
 ## 2. Checkpoint
 
@@ -29,7 +30,8 @@
 | WP-MVP-4 完成 | `90dbc3c7` | 运营控制台内存凭据解锁与真实/Mock 切换 |
 | WP-MVP-5 完成 | `3551756d` | 客户 WebUI 三角色解锁、角色导航与配额显隐 |
 | WP-MVP-6 完成 | `a1814105` | 多租户生产 compose、三角色初始化与运营控制台托管 |
-| WP-MVP-8 前置 | 待提交 | STRICT 真实 HTTP 写入租户绑定 + app 角色无 DDL 索引启动边界 |
+| WP-MVP-8 前置 | `0d14b832` | STRICT 真实 HTTP 写入租户绑定 + app 角色无 DDL 索引启动边界 |
+| WP-MVP-8 | 本次提交 | 真实三角色 E2E、生产条件装配修复、初始化 SQL 幂等修复 |
 
 ## 3. 验证记录
 
@@ -199,9 +201,60 @@
 门禁复用已有容器与测试基础设施。新增真实 STRICT 写入缺口属原计划未列出的关键前置，
 本 checkpoint 已单独落账。
 
+### WP-MVP-8（完成）
+
+- 新增 `scripts/verify-multi-tenant-mvp-e2e.sh`：一次性 PG16 + pgvector、`rag_migrator`
+  迁移、`rag_app NOSUPERUSER NOBYPASSRLS` 启动、mock OpenAI provider、隔离端口
+  `18094`/`15174`、STRICT、真实双端 Playwright 和失败路径自动回收。
+- 新增双端真实 spec：运营控制台验证租户 Key 拒登与 ROOT 解锁；客户 WebUI 验证
+  `TENANT_ADMIN` 管理导航、`TENANT_USER` 业务导航与受限集合可见性。
+- HTTP 闭环：运营方开户 `acme`/`beta` + `ADMIN` Key；acme ADMIN 签发 NORMAL Key；
+  两租户各自建 Collection；acme 读 beta Collection 返回 404；月/日配额生效；
+  租户 Key 访问 `/operator/**` 403；NORMAL 访问 `/api-keys` 403；
+  暂停后 `/collections`、`/v1/chat/completions`、`/auth/me` 均 403；
+  恢复后 collections/chat 恢复 200。
+- V86 审计按 `targetTenantId=acme` 查到 create、至少 2 次 key issue、quota、
+  suspend、resume，且 `seq` 严格倒序；真实无 GUC 的 `rag_app` 读
+  `rag_collection` 为 0 行。
+
+**过程中发现并修复的真实缺陷**：
+
+- `docker/init-multi-tenant-roles.sql` 使用 PostgreSQL 不支持的
+  `GRANT SELECT ON TABLE IF EXISTS`；改为 `information_schema` 检查后的幂等 `DO` 块。
+- 普通扫描配置 `TenantConfiguration` 上的 `@ConditionalOnBean` 在完整应用上下文里
+  早于 JDBC 自动配置评估，导致 `TenantLifecycleService` / `OperatorConsoleService`
+  静默不装配，生产运营端点 404。移除这些不可靠条件，改为显式依赖注入并在缺失时
+  启动失败。
+- `OperatorConsoleController` 同样因 `@ConditionalOnBean` 条件阶段差异未注册；
+  改为显式注入，避免生产静默少路由。
+
+**验证**：
+
+- `./scripts/verify-multi-tenant-mvp-e2e.sh` → PASS；运营台 Real Playwright
+  `2 passed`，客户 WebUI Real Playwright `3 passed`；审计与生命周期证据
+  `.verification/multi-tenant-mvp-e2e/20261203-161658/summary.md`。
+- `BUSINESS_CLIENT_VERIFY_PHASE=real bash scripts/verify-business-client-readiness.sh`
+  默认端口 18084 被仓库外长驻服务占用；使用隔离端口
+  `18184/18185/15284/15285` 重跑 → PASS：6 个阶段、261 项 HTTP 契约断言、
+  真实 WebUI `1 passed`，证据
+  `.verification/business-client-readiness/20261203-165416-39620/summary.md`。
+- `./scripts/verify-gated-it.sh EmbeddingJobsPostgresIntegrationTest` →
+  `10 tests / 0 failures / 0 skipped`。after-commit 用例此前因 WP8 新增的
+  租户一致性断言而缺少真实请求作用域；现已按 SINGLE/default 请求语义建立
+  `TenantContext`，未削弱生产 fail-closed 检查。
+- 共享集合 `ASYNC` 在 create→update→tombstone→restore 期间发生文档快照替换时，
+  旧 job 原被误记为永久失败，阻断恢复后的 fresh 收敛。现在快照 CAS 冲突优先
+  尝试按旧结果成功收口，失败则记为 `STALE`，不再 `NON_RETRYABLE`；新增单元
+  回归 `documentSnapshotChangeEndsStaleInsteadOfPermanentFailure`，readiness
+  连续两处 `ASYNC embedding converged to fresh` 实测通过。
+
 ## 4. 红绿证明
 
-待 WP-MVP-8 执行。
+| 证明 | 结果 | 证据 |
+|---|---|---|
+| 去掉租户过滤必红 | PASS | 真实 `rag_app` 无 GUC 查询 `rag_collection` 返回 0；同租户 HTTP 200，跨租户 404 |
+| 租户 Key 解锁运营台 403 | PASS | Real Playwright 租户 Key 停留解锁页并显示无权提示 |
+| NORMAL 直调管理面 403 | PASS | `/api/v1/rag/api-keys` 与 `/operator/tenants` 均 HTTP 403 |
 
 ## 5. 恢复入口
 

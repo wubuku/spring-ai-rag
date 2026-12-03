@@ -82,7 +82,15 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO rag_app;
 
 -- Flyway 的 schema history 归迁移角色所有；应用只需读取版本状态，不应能改迁移账本。
 ALTER TABLE IF EXISTS public.flyway_schema_history OWNER TO rag_migrator;
-GRANT SELECT ON TABLE IF EXISTS public.flyway_schema_history TO rag_app;
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.tables
+               WHERE table_schema = 'public'
+                 AND table_name = 'flyway_schema_history') THEN
+        EXECUTE 'GRANT SELECT ON TABLE public.flyway_schema_history TO rag_app';
+    END IF;
+END
+$$;
 
 -- 迁移角色以后创建的对象自动授权给应用角色。
 ALTER DEFAULT PRIVILEGES FOR ROLE rag_migrator IN SCHEMA public

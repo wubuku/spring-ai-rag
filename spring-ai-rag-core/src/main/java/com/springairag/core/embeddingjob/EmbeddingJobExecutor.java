@@ -143,7 +143,17 @@ public class EmbeddingJobExecutor {
                 markCurrentStageFailed(job, leaseOwner,
                         nonRetryable ? "NON_RETRYABLE" : "EMBEDDING_FAILED", error);
             }
-            if (nonRetryable) {
+            if (isDocumentSnapshotSuperseded(error)
+                    && trySucceedSupersededSnapshot(job, false, leaseOwner)) {
+                return;
+            }
+            if (isDocumentSnapshotSuperseded(error)) {
+                // 文档在 provider 调用期间发生了 revision/派生代际变化：
+                // 这不是“不可重试的业务输入错误”，而是旧快照已被新快照取代。
+                // 标记为 STALE 并刷新状态行；后续 revision 的 enqueue 会创建
+                // 新 generation/job，不能让旧 job 的 FAILED 覆盖当前状态。
+                repository.markStale(job.id(), leaseOwner, error);
+            } else if (nonRetryable) {
                 repository.markNonRetryableFailure(job.id(), leaseOwner, error);
             } else {
                 repository.markFailure(
@@ -398,6 +408,42 @@ public class EmbeddingJobExecutor {
                 || normalized.contains("non-finite value")
                 || normalized.contains("unsupported document")
                 || normalized.contains("unsupported chunker");
+    }
+
+    /**
+     * 文档版本/本地索引代际 CAS 失败表示“本次 provider 结果对应旧快照”，
+     * 与 provider 或输入本身的永久失败不同。这样的 job 必须收敛为 STALE，
+     * 否则其状态行会挡住同一文档后续 revision 的重新入队。
+     */
+    static boolean isDocumentSnapshotSuperseded(String error) {
+        if (error == null || error.isBlank()) {
+            return false;
+        }
+        String normalized = error.toLowerCase(java.util.Locale.ROOT);
+        return normalized.contains("document changed while embeddings")
+                || normalized.contains("document changed during embedding")
+                || normalized.contains("document changed while allocating local index")
+                || normalized.contains("document changed while preparing local keyword index");
+    }
+
+    /**
+     * 旧文档快照的 job 已被同内容新 revision 取代时，尝试把本次结果落为
+     * CACHED 而不是把状态写成失败。这样 provider 结果仍可复用，且不会在
+     * create→update→tombstone→restore 的合法生命周期中留下永久 FAILED。
+     */
+    private boolean trySucceedSupersededSnapshot(
+            EmbeddingJob job, boolean force, String leaseOwner) {
+        long currentProfileId = profileProvider
+                .findRequiredById(job.embeddingProfileId()).id();
+        if (!repository.isCommitAllowed(job.id(), leaseOwner, currentProfileId)) {
+            return false;
+        }
+        if (repository.markSucceeded(job.id(), leaseOwner, force) == 0) {
+            return false;
+        }
+        repository.refreshStateFromJob(job.id());
+        mirrorCurrentJob(job.id());
+        return true;
     }
 
     private void mirrorCurrentJob(UUID jobId) {

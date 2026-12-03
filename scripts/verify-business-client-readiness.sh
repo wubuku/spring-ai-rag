@@ -633,10 +633,23 @@ mock_playwright() {
 
 prepare_runtime_classpath() {
   local classpath_file="${LOG_DIR}/runtime-classpath.txt"
+  local classpath_tmp
   mkdir -p "$(dirname "$classpath_file")"
+  classpath_tmp="$(mktemp "${classpath_file}.tmp.XXXXXX")"
+  # maven-dependency-plugin 会把相对 outputFile 解析到各 reactor 模块目录；
+  # 必须传绝对路径，否则最终 core 模块会写进 spring-ai-rag-core/...，
+  # 日志目录里只留下 mktemp 创建的空文件。
   mvn -q -pl spring-ai-rag-core -am dependency:build-classpath \
-    "-Dmdep.outputFile=${classpath_file}" \
-    -DincludeScope=runtime || return 1
+    "-Dmdep.outputFile=$(cd "$(dirname "$classpath_tmp")" && pwd)/$(basename "$classpath_tmp")" \
+    -DincludeScope=runtime || {
+      rm -f "$classpath_tmp"
+      return 1
+    }
+  if [[ -s "$classpath_tmp" ]]; then
+    mv "$classpath_tmp" "$classpath_file"
+  else
+    rm -f "$classpath_tmp"
+  fi
   [[ -s "$classpath_file" ]] || {
     echo "Runtime classpath file was not generated: ${classpath_file}" >&2
     return 1

@@ -14,6 +14,8 @@ import com.springairag.core.entity.RagDocument;
 import com.springairag.core.service.DocumentEmbedService;
 import com.springairag.core.service.DocumentDerivationDescriptorProvider;
 import com.springairag.core.service.EmbeddingPersistenceService;
+import com.springairag.core.tenant.TenantContext;
+import com.springairag.core.tenant.TenantMode;
 import com.springairag.core.retrieval.EmbeddingBatchService;
 import com.springairag.documents.chunk.TextChunk;
 import org.flywaydb.core.Flyway;
@@ -343,6 +345,9 @@ class EmbeddingJobsPostgresIntegrationTest {
         document.setDocumentType("text");
         TransactionTemplate transaction = new TransactionTemplate(
                 new DataSourceTransactionManager(dataSource));
+        TenantContext previous = TenantContext.current();
+        TenantContext.set(new TenantContext(
+                "default", "event-integration-test", TenantMode.SINGLE));
 
         try {
             UUID jobId = transaction.execute(status ->
@@ -363,6 +368,11 @@ class EmbeddingJobsPostgresIntegrationTest {
                             any(),
                             isNull());
         } finally {
+            if (previous == null) {
+                TenantContext.clear();
+            } else {
+                TenantContext.set(previous);
+            }
             worker.shutdown();
             executor.shutdown();
         }
