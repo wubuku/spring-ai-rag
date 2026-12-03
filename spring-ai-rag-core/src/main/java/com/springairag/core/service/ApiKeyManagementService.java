@@ -390,7 +390,8 @@ public class ApiKeyManagementService {
 
     /**
      * 多租户 MVP：租户管理员创建 staged rotation。先在 Service 层校验目标
-     * principal 租户归属，再复用既有全局 rotation 事务语义。
+     * principal 租户归属，再复用既有全局 rotation 事务语义。与即时轮换一致，
+     * 只允许 NORMAL：ADMIN 的 prepare 响应包含新凭据明文，放行会造成自助提权。
      */
     @Transactional
     public RotationResult prepareRotationForTenant(
@@ -399,6 +400,12 @@ public class ApiKeyManagementService {
             Integer requestedOverlapSeconds,
             String idempotencyKeyHash,
             ApiAccessPolicy caller) {
+        RagApiPrincipal target =
+                requireTenantPrincipalByCredential(tenantId, currentKeyId);
+        if (target.getRole() == ApiKeyRole.ADMIN) {
+            throw new RagException(ErrorCode.FORBIDDEN,
+                    "Tenant admins cannot rotate ADMIN credentials");
+        }
         return prepareRotation(currentKeyId, requestedOverlapSeconds,
                 idempotencyKeyHash, caller, false, tenantId);
     }
@@ -923,6 +930,12 @@ public class ApiKeyManagementService {
             throw new RagException(ErrorCode.NOT_FOUND, "API principal was not found");
         }
         return principal;
+    }
+
+    /** 与 {@link #requireTenantPrincipal(String, String)} 等价；staged rotation 使用更精确名称。 */
+    private RagApiPrincipal requireTenantPrincipalByCredential(
+            String tenantId, String keyId) {
+        return requireTenantPrincipal(tenantId, keyId);
     }
 
     /** 校验 principalId 属于调用租户（policy 更新按 principal 寻址）；跨租户 404。 */

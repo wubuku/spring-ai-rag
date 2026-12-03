@@ -1261,10 +1261,11 @@ checks tenant ownership in the service layer and returns `404` across tenants
 to prevent enumeration. A tenant admin cannot revoke its own current
 credential or the tenant's last usable `ADMIN` (`409`).
 A tenant admin can rotate only its own tenant's `NORMAL` credentials, either
-immediately or through staged rotation. Attempting to rotate a tenant `ADMIN`
-returns `403`, while a cross-tenant target still returns `404`. Only the
-operator rotates `ADMIN` credentials, so a tenant admin cannot obtain an
-`ADMIN` plaintext through rotation and thereby self-promote.
+immediately or through staged rotation. Attempting to rotate a tenant `ADMIN`,
+immediately or through staged rotation, returns `403`, while a cross-tenant
+target still returns `404`. Only the operator rotates `ADMIN` credentials, so a
+tenant admin cannot obtain an `ADMIN` plaintext through any rotation response
+and thereby self-promote.
 
 The operator console uses routes under `/api/v1/rag/operator`; tenant
 credentials receive `403`. Tenant admins use only the

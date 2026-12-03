@@ -283,6 +283,33 @@ class TenantAdminApiKeyIsolationPostgresIntegrationTest {
         assertEquals(ErrorCode.NOT_FOUND, crossTenantError.getErrorCodeEnum());
     }
 
+    @Test
+    @DisplayName("租户管理员分阶段轮换 ADMIN 同样 403；跨租户仍为 404")
+    void tenantAdminCannotStageRotateAdminThroughController() {
+        MockHttpServletRequest adminRequest = requestWithCaller(
+                service.authenticate(t1Admin.getRawKey()));
+        String idempotencyKey = "a".repeat(64);
+
+        RagException ownAdminError = assertThrows(RagException.class,
+                () -> controller.prepareRotation(
+                        t1Admin.getKeyId(),
+                        null,
+                        idempotencyKey,
+                        adminRequest));
+        assertEquals(HttpStatus.FORBIDDEN.value(), ownAdminError.getHttpStatus());
+        assertEquals(ErrorCode.FORBIDDEN, ownAdminError.getErrorCodeEnum());
+        assertNotNull(service.authenticate(t1Admin.getRawKey()));
+
+        RagException crossTenantError = assertThrows(RagException.class,
+                () -> controller.prepareRotation(
+                        t2Normal.getKeyId(),
+                        null,
+                        idempotencyKey,
+                        adminRequest));
+        assertEquals(HttpStatus.NOT_FOUND.value(), crossTenantError.getHttpStatus());
+        assertEquals(ErrorCode.NOT_FOUND, crossTenantError.getErrorCodeEnum());
+    }
+
     private Integer adminGuardCount() {
         return jdbc.queryForObject(
                 "SELECT non_revoked_admin_count FROM rag_api_admin_guard WHERE singleton=TRUE",
