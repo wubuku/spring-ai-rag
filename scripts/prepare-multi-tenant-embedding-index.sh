@@ -60,27 +60,29 @@ SELECT format(
     $verify_template$
     DO $verify_block$
     DECLARE
-        matching_indexes int;
+        profile_id bigint := %s;
+        dimensions int := %s;
     BEGIN
-        SELECT count(*)::int INTO matching_indexes
-        FROM pg_index i
-        JOIN pg_class idx ON idx.oid = i.indexrelid
-        JOIN pg_namespace n ON n.oid = idx.relnamespace
-        WHERE n.nspname = 'public'
-          AND idx.relname = format(
-              'idx_rag_emb_p_%s_%s_hnsw', %L, %L)
-          AND i.indisvalid
-          AND pg_get_indexdef(i.indexrelid) LIKE
-              format('%%%%WHERE (embedding_profile_id = %%s)%%%%', %s);
-        IF matching_indexes <> 1 THEN
+        IF NOT EXISTS (
+            SELECT 1
+            FROM pg_index i
+            JOIN pg_class idx ON idx.oid = i.indexrelid
+            JOIN pg_namespace n ON n.oid = idx.relnamespace
+            WHERE n.nspname = 'public'
+              AND idx.relname = 'idx_rag_emb_p_' || profile_id::text
+                  || '_' || dimensions::text || '_hnsw'
+              AND i.indisvalid
+              AND pg_get_indexdef(i.indexrelid) LIKE
+                  '%%WHERE (embedding_profile_id = '
+                  || profile_id::text || ')%%'
+        ) THEN
             RAISE EXCEPTION 'active embedding profile HNSW is missing or invalid';
         END IF;
     END
     $verify_block$;
     $verify_template$,
     :profile_id,
-    :dimensions,
-    :profile_id
+    :dimensions
 ) AS verify_command
 \gexec
 SQL
