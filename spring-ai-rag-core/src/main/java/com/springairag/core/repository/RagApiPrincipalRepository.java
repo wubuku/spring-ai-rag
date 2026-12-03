@@ -17,6 +17,17 @@ public interface RagApiPrincipalRepository extends JpaRepository<RagApiPrincipal
 
     List<RagApiPrincipal> findAllByOrderByCreatedAtDesc();
 
+    /** 多租户 MVP：租户自助管理只允许读取本租户 principal（CREDENTIAL 表无 RLS）。 */
+    List<RagApiPrincipal> findAllByTenantIdOrderByCreatedAtDesc(String tenantId);
+
+    /** 多租户 MVP：删除本租户最后一个可用 ADMIN 前必须先清零计数。 */
+    @Query("SELECT COUNT(p) FROM RagApiPrincipal p WHERE p.tenantId = :tenantId "
+            + "AND p.role = :role AND p.revokedAt IS NULL "
+            + "AND (p.expiresAt IS NULL OR p.expiresAt > :now)")
+    long countUsableByTenantIdAndRole(@Param("tenantId") String tenantId,
+                                      @Param("role") ApiKeyRole role,
+                                      @Param("now") LocalDateTime now);
+
     @Query("SELECT COUNT(p) FROM RagApiPrincipal p WHERE p.role = :role "
             + "AND p.revokedAt IS NULL "
             + "AND (p.expiresAt IS NULL OR p.expiresAt > :now)")

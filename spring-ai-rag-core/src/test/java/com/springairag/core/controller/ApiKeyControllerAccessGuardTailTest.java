@@ -142,6 +142,8 @@ class ApiKeyControllerAccessGuardTailTest {
                 new ApiPrincipalPolicyUpdateRequest();
         policy.setAllowedCollectionKeys(List.of());
 
+        when(apiKeyService.updatePolicy(any(), any(), any(), eq(false)))
+                .thenReturn(null);
         assertThrows(IllegalArgumentException.class,
                 () -> controller.updatePolicy("principal-1", policy, request));
     }

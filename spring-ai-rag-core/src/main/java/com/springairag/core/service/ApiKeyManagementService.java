@@ -175,6 +175,39 @@ public class ApiKeyManagementService {
             String ownerId,
             String idempotencyKeyHash,
             boolean managed) {
+        return generateIdempotentKeyInternal(request, role, ownerId, idempotencyKeyHash,
+                managed, null);
+    }
+
+    /**
+     * 多租户 MVP：租户管理员幂等建 key。强制 NORMAL 角色并显式绑定租户
+     * （CREDENTIAL 表无 RLS，owner 账本仍按 caller 隔离，principal 落 target 租户）。
+     */
+    @Transactional
+    public ProvisioningResult generateIdempotentKeyForTenant(
+            String tenantId,
+            ApiKeyCreateRequest request,
+            ApiKeyRole role,
+            String ownerId,
+            String idempotencyKeyHash,
+            boolean managed) {
+        requireActiveTenant(tenantId);
+        ApiKeyRole effective = role == null ? ApiKeyRole.NORMAL : role;
+        if (effective == ApiKeyRole.ADMIN) {
+            throw new IllegalArgumentException(
+                    "Tenant admins cannot create ADMIN principals");
+        }
+        return generateIdempotentKeyInternal(request, effective, ownerId,
+                idempotencyKeyHash, managed, tenantId);
+    }
+
+    private ProvisioningResult generateIdempotentKeyInternal(
+            ApiKeyCreateRequest request,
+            ApiKeyRole role,
+            String ownerId,
+            String idempotencyKeyHash,
+            boolean managed,
+            String tenantId) {
         if (!provisioningProperties.isEnabled()) {
             throw new RagException(
                     ErrorCode.API_KEY_PROVISIONING_IDEMPOTENCY_DISABLED,
@@ -194,12 +227,17 @@ public class ApiKeyManagementService {
             throw new IllegalArgumentException("Provisioning owner and idempotency hash are required");
         }
 
-        String fingerprint = ApiKeyProvisioningFingerprint.sha256(request, role.name());
+        String fingerprintRole = tenantId == null
+                ? role.name()
+                : role.name() + "@" + tenantId;
+        String fingerprint = ApiKeyProvisioningFingerprint.sha256(
+                request, fingerprintRole);
         int attempts = provisioningProperties.getConcurrentRetryAttempts();
         for (int attempt = 0; attempt < attempts; attempt++) {
             try {
                 ProvisioningResult result = runProvisioningTransaction(
-                        request, role, ownerId, idempotencyKeyHash, fingerprint);
+                        request, role, ownerId, idempotencyKeyHash, fingerprint,
+                        tenantId);
                 if (result != null) {
                     return result;
                 }
@@ -229,14 +267,15 @@ public class ApiKeyManagementService {
             ApiKeyRole role,
             String ownerId,
             String idempotencyKeyHash,
-            String fingerprint) {
+            String fingerprint,
+            String tenantId) {
         if (provisioningTransaction == null) {
             return provisionInCurrentTransaction(
-                    request, role, ownerId, idempotencyKeyHash, fingerprint);
+                    request, role, ownerId, idempotencyKeyHash, fingerprint, tenantId);
         }
         return provisioningTransaction.execute(status ->
                 provisionInCurrentTransaction(
-                        request, role, ownerId, idempotencyKeyHash, fingerprint));
+                        request, role, ownerId, idempotencyKeyHash, fingerprint, tenantId));
     }
 
     private ProvisioningResult provisionInCurrentTransaction(
@@ -244,7 +283,8 @@ public class ApiKeyManagementService {
             ApiKeyRole role,
             String ownerId,
             String idempotencyKeyHash,
-            String fingerprint) {
+            String fingerprint,
+            String tenantId) {
         Optional<ApiKeyProvisioningOperation> existing =
                 provisioningOperationRepository.findByOwnerIdAndIdempotencyKeyHash(
                         ownerId, idempotencyKeyHash);
@@ -258,7 +298,8 @@ public class ApiKeyManagementService {
             return new ProvisioningResult(replayResponse(operation), true);
         }
 
-        ApiKeyCreatedResponse response = createPrincipal(request, role);
+        ApiKeyCreatedResponse response = createPrincipal(request, role,
+                tenantId == null ? "default" : tenantId);
         LocalDateTime now = LocalDateTime.now();
         ApiKeyProvisioningOperation operation = new ApiKeyProvisioningOperation();
         operation.setOwnerId(ownerId);
@@ -347,6 +388,21 @@ public class ApiKeyManagementService {
             boolean replay) {
     }
 
+    /**
+     * 多租户 MVP：租户管理员创建 staged rotation。先在 Service 层校验目标
+     * principal 租户归属，再复用既有全局 rotation 事务语义。
+     */
+    @Transactional
+    public RotationResult prepareRotationForTenant(
+            String tenantId,
+            String currentKeyId,
+            Integer requestedOverlapSeconds,
+            String idempotencyKeyHash,
+            ApiAccessPolicy caller) {
+        return prepareRotation(currentKeyId, requestedOverlapSeconds,
+                idempotencyKeyHash, caller, false, tenantId);
+    }
+
     @Transactional
     public RotationResult prepareRotation(
             String currentKeyId,
@@ -354,6 +410,17 @@ public class ApiKeyManagementService {
             String idempotencyKeyHash,
             ApiAccessPolicy caller,
             boolean environmentRoot) {
+        return prepareRotation(currentKeyId, requestedOverlapSeconds,
+                idempotencyKeyHash, caller, environmentRoot, null);
+    }
+
+    private RotationResult prepareRotation(
+            String currentKeyId,
+            Integer requestedOverlapSeconds,
+            String idempotencyKeyHash,
+            ApiAccessPolicy caller,
+            boolean environmentRoot,
+            String tenantId) {
         requireRotationLedger();
         Objects.requireNonNull(currentKeyId, "currentKeyId must not be null");
         if (idempotencyKeyHash == null || idempotencyKeyHash.isBlank()) {
@@ -364,6 +431,9 @@ public class ApiKeyManagementService {
             return null;
         }
         String principalId = initial.getPrincipalId();
+        if (tenantId != null) {
+            requireTenantPrincipalById(tenantId, principalId);
+        }
         authorizeRotation(principalId, currentKeyId, caller, environmentRoot, true);
         if (principalRepository.acquireManagementWrite(principalId) == 0) {
             return null;
@@ -464,7 +534,24 @@ public class ApiKeyManagementService {
             UUID rotationId,
             ApiAccessPolicy caller,
             boolean environmentRoot) {
+        return getRotation(rotationId, caller, environmentRoot, null);
+    }
+
+    @Transactional
+    public ApiKeyRotationResponse getRotationForTenant(
+            String tenantId,
+            UUID rotationId,
+            ApiAccessPolicy caller) {
+        return getRotation(rotationId, caller, false, tenantId);
+    }
+
+    private ApiKeyRotationResponse getRotation(
+            UUID rotationId,
+            ApiAccessPolicy caller,
+            boolean environmentRoot,
+            String tenantId) {
         ApiKeyRotationOperation initial = findRotation(rotationId);
+        requireTenantRotation(tenantId, initial);
         authorizeRotation(
                 initial.getPrincipalId(), null, caller, environmentRoot, false);
         if (principalRepository.acquireManagementWrite(
@@ -481,7 +568,24 @@ public class ApiKeyManagementService {
             UUID rotationId,
             ApiAccessPolicy caller,
             boolean environmentRoot) {
+        return completeRotation(rotationId, caller, environmentRoot, null);
+    }
+
+    @Transactional
+    public ApiKeyRotationResponse completeRotationForTenant(
+            String tenantId,
+            UUID rotationId,
+            ApiAccessPolicy caller) {
+        return completeRotation(rotationId, caller, false, tenantId);
+    }
+
+    private ApiKeyRotationResponse completeRotation(
+            UUID rotationId,
+            ApiAccessPolicy caller,
+            boolean environmentRoot,
+            String tenantId) {
         ApiKeyRotationOperation initial = findRotation(rotationId);
+        requireTenantRotation(tenantId, initial);
         authorizeRotation(
                 initial.getPrincipalId(), null, caller, environmentRoot, false);
         if (principalRepository.acquireManagementWrite(
@@ -524,7 +628,24 @@ public class ApiKeyManagementService {
             UUID rotationId,
             ApiAccessPolicy caller,
             boolean environmentRoot) {
+        return cancelRotation(rotationId, caller, environmentRoot, null);
+    }
+
+    @Transactional
+    public ApiKeyRotationResponse cancelRotationForTenant(
+            String tenantId,
+            UUID rotationId,
+            ApiAccessPolicy caller) {
+        return cancelRotation(rotationId, caller, false, tenantId);
+    }
+
+    private ApiKeyRotationResponse cancelRotation(
+            UUID rotationId,
+            ApiAccessPolicy caller,
+            boolean environmentRoot,
+            String tenantId) {
         ApiKeyRotationOperation initial = findRotation(rotationId);
+        requireTenantRotation(tenantId, initial);
         authorizeRotation(
                 initial.getPrincipalId(), null, caller, environmentRoot, false);
         if (principalRepository.acquireManagementWrite(
@@ -770,6 +891,92 @@ public class ApiKeyManagementService {
     @Transactional
     public boolean revokeManagedKey(String keyId) {
         return revoke(keyId, true);
+    }
+
+    // ─── 多租户 MVP：TENANT_ADMIN 租户隔离自助管理（CREDENTIAL 表无 RLS，
+    // Service 层显式校验 tenantId，跨租户一律 NOT_FOUND 防枚举） ───────────
+
+    /** 租户视角读取本租户全部 principal。 */
+    @Transactional(readOnly = true)
+    public List<RagApiPrincipal> listPrincipalsForTenant(String tenantId) {
+        Objects.requireNonNull(tenantId, "tenantId must not be null");
+        return principalRepository.findAllByTenantIdOrderByCreatedAtDesc(tenantId);
+    }
+
+    /** 租户视角读取本租户全部 key。 */
+    @Transactional(readOnly = true)
+    public List<RagApiKey> listKeysForTenant(String tenantId) {
+        Objects.requireNonNull(tenantId, "tenantId must not be null");
+        return apiKeyRepository.findAllByTenantIdOrderByCreatedAtDesc(tenantId);
+    }
+
+    /** 校验 keyId 属于调用租户；跨租户一律 NOT_FOUND（防枚举）。 */
+    private RagApiPrincipal requireTenantPrincipal(String tenantId, String keyId) {
+        RagApiKey key = apiKeyRepository.findByKeyId(keyId)
+                .orElseThrow(() -> new RagException(ErrorCode.NOT_FOUND,
+                        "API credential was not found"));
+        RagApiPrincipal principal = principalRepository
+                .findByPrincipalId(key.getPrincipalId())
+                .orElseThrow(() -> new RagException(ErrorCode.NOT_FOUND,
+                        "API principal was not found"));
+        if (!tenantId.equals(principal.getTenantId())) {
+            throw new RagException(ErrorCode.NOT_FOUND, "API principal was not found");
+        }
+        return principal;
+    }
+
+    /** 校验 principalId 属于调用租户（policy 更新按 principal 寻址）；跨租户 404。 */
+    @Transactional(readOnly = true)
+    public RagApiPrincipal requireTenantPrincipalById(String tenantId, String principalId) {
+        RagApiPrincipal principal = principalRepository.findByPrincipalId(principalId)
+                .orElseThrow(() -> new RagException(ErrorCode.NOT_FOUND,
+                        "API principal was not found"));
+        if (!tenantId.equals(principal.getTenantId())) {
+            throw new RagException(ErrorCode.NOT_FOUND, "API principal was not found");
+        }
+        return principal;
+    }
+
+    /**
+     * 租户管理员更新本租户 principal 策略；跨租户 404。
+     * 不允许改变 role，因此不能借此提权为 ADMIN。
+     */
+    @Transactional
+    public ApiPrincipalResponse updatePolicyForTenant(
+            String tenantId,
+            String principalId,
+            ApiPrincipalPolicyUpdateRequest request,
+            List<Long> allowedCollectionIds) {
+        requireTenantPrincipalById(tenantId, principalId);
+        return updatePolicy(principalId, request, allowedCollectionIds, true);
+    }
+
+    /**
+     * 租户管理员吊销本租户 key。
+     * 禁自删、禁删本租户最后一个可用 ADMIN；跨租户 404。
+     */
+    @Transactional
+    public boolean revokeKeyForTenant(String tenantId, String callerPrincipalId, String keyId) {
+        RagApiPrincipal target = requireTenantPrincipal(tenantId, keyId);
+        if (target.getRole() == ApiKeyRole.ADMIN) {
+            if (target.getPrincipalId().equals(callerPrincipalId)) {
+                throw new RagException(ErrorCode.LAST_ADMIN_REQUIRED,
+                        "Tenant admins cannot revoke their own credential");
+            }
+            if (principalRepository.countUsableByTenantIdAndRole(
+                    tenantId, ApiKeyRole.ADMIN, LocalDateTime.now()) <= 1) {
+                throw new RagException(ErrorCode.LAST_ADMIN_REQUIRED,
+                        "The last tenant admin credential cannot be revoked");
+            }
+        }
+        return revoke(keyId, false);
+    }
+
+    /** 租户管理员轮换本租户 key；跨租户 404。 */
+    @Transactional
+    public ApiKeyCreatedResponse rotateKeyForTenant(String tenantId, String keyId) {
+        requireTenantPrincipal(tenantId, keyId);
+        return rotate(keyId);
     }
 
     private boolean revoke(String keyId, boolean environmentRoot) {
@@ -1332,6 +1539,30 @@ public class ApiKeyManagementService {
                 prepareCredentialId, caller.getCredentialId())) {
             throw new SecurityException(
                     "NORMAL credentials must prepare rotation from their current credential");
+        }
+    }
+
+    /** staged rotation 必须同时确认 principal 与 source/target credential 租户归属。 */
+    private void requireTenantRotation(String tenantId, ApiKeyRotationOperation operation) {
+        if (tenantId == null) {
+            return;
+        }
+        RagApiPrincipal principal = requireTenantPrincipalById(
+                tenantId, operation.getPrincipalId());
+        RagApiKey source = apiKeyRepository
+                .findByKeyId(operation.getSourceCredentialId())
+                .orElseThrow(() -> new RagException(ErrorCode.NOT_FOUND,
+                        "API credential rotation was not found"));
+        RagApiKey target = apiKeyRepository
+                .findByKeyId(operation.getTargetCredentialId())
+                .orElseThrow(() -> new RagException(ErrorCode.NOT_FOUND,
+                        "API credential rotation was not found"));
+        if (!tenantId.equals(source.getTenantId())
+                || !tenantId.equals(target.getTenantId())
+                || !principal.getPrincipalId().equals(source.getPrincipalId())
+                || !principal.getPrincipalId().equals(target.getPrincipalId())) {
+            throw new RagException(ErrorCode.NOT_FOUND,
+                    "API credential rotation was not found");
         }
     }
 

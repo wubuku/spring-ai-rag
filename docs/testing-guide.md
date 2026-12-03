@@ -1957,6 +1957,9 @@ mvn -o -pl spring-ai-rag-core -am test \
 mvn -o -pl spring-ai-rag-core -am test \
   -Dtenant-wp10.it.enabled=true \
   -Dtest=TenantWp10PostgresIntegrationTest
+mvn -o -pl spring-ai-rag-core -am test \
+  -Dtenant-admin-api-key.it.enabled=true \
+  -Dtest=TenantAdminApiKeyIsolationPostgresIntegrationTest
 ```
 
 These suites need only a disposable PostgreSQL (Testcontainers
@@ -1966,6 +1969,34 @@ assertion connections explicitly set `lock_timeout=30s` and
 transaction fails fast instead of hanging. The HNSW + RLS performance benchmark
 is a separate gate with `-Dtenant-hnsw-bench.it.enabled=true`; its command and
 thresholds are in [quality defaults](quality-defaults.md).
+
+HTTP and external-CAS suites also run behind explicit switches:
+
+```bash
+mvn -o -pl spring-ai-rag-core -am test \
+  -Dstrict-app-role.it.enabled=true \
+  -Dtest=TenantStrictAppRoleHttpIntegrationTest
+mvn -o -pl spring-ai-rag-core -am test \
+  -Doperator-http.it.enabled=true \
+  -Dtest=OperatorConsoleStrictHttpPostgresIntegrationTest
+mvn -o -pl spring-ai-rag-core -am test \
+  -Dexternal-cas.it.enabled=true \
+  -Dtest=DocumentMutationExternalCasPostgresIntegrationTest
+mvn -o -pl spring-ai-rag-core -am test \
+  -Dderived-cleanup.it.enabled=true \
+  -Dtest=TombstoneDerivedIndexCleanupPostgresIntegrationTest
+mvn -o -pl spring-ai-rag-core -am test \
+  -Dprefilter-routing.it.enabled=true \
+  -Dtest=PrefilterRoutingPostgresIntegrationTest
+```
+
+The tenant-admin API-key isolation suite covers tenant-scoped listing,
+consistent cross-tenant `404` responses for policy, revoke, rotate, and staged
+rotation, privilege escalation rejection, self-revocation rejection, last-admin
+protection, `403` for NORMAL management calls, and completion of a tenant-scoped
+staged rotation. Because `rag_api_principal` / `rag_api_key` are the RLS-free
+CREDENTIAL table family, these defenses also require real-database Service-layer
+coverage.
 
 ### Running the Whole Gated Inventory
 

@@ -75,7 +75,13 @@ ALL_SUITES=(
   "tenant-wp8:TenantWp8EvidencePostgresIntegrationTest"
   "tenant-wp9:TenantWp9PostgresIntegrationTest"
   "tenant-wp10:TenantWp10PostgresIntegrationTest"
+  "tenant-admin-api-key:TenantAdminApiKeyIsolationPostgresIntegrationTest"
+  "strict-app-role:TenantStrictAppRoleHttpIntegrationTest"
   "tenant-hnsw-bench:TenantHnswRlsBenchmarkPostgresIntegrationTest"
+  "operator-http:OperatorConsoleStrictHttpPostgresIntegrationTest"
+  "external-cas:DocumentMutationExternalCasPostgresIntegrationTest"
+  "derived-cleanup:TombstoneDerivedIndexCleanupPostgresIntegrationTest"
+  "prefilter-routing:PrefilterRoutingPostgresIntegrationTest"
 )
 
 SELECTED="${1:-}"

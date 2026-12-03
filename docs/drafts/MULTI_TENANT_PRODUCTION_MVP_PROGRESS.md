@@ -9,14 +9,16 @@
 | WP | 状态 | 实际墙钟 | 关键验证 |
 |---|---|---|---|
 | WP-MVP-1 | ✅ 完成 | ~50m | `mvn -pl spring-ai-rag-core -am -Dtest='OperatorConsole*,TenantWp9*,TenantLifecycleControllerTest' test`：25 tests / 0 failures / 5 skipped（PG IT 默认关闭） |
-| WP-MVP-2..10 | 待开始 | — | — |
+| WP-MVP-2 | ✅ 完成 | ~55m | API Key 兼容回归 236 tests 全绿；真实 PG 隔离套件 5 tests / 0 failures / 0 skipped |
+| WP-MVP-3..10 | 待开始 | — | — |
 
 ## 2. Checkpoint
 
 | 时刻 | Commit | 说明 |
 |---|---|---|
 | 开工 | 待创建 | 规划 + 账本落盘 |
-| WP-MVP-1 完成 | `本 WP checkpoint commit` | bootstrapRole 全链路（Command→SqlExecutor→Lifecycle→ApiKeyService→OperatorConsole）+ 聚合/合规修复 |
+| WP-MVP-1 完成 | `491ffbb7` | bootstrapRole 全链路（Command→SqlExecutor→Lifecycle→ApiKeyService→OperatorConsole）+ 聚合/合规修复 |
+| WP-MVP-2 完成 | `本 WP checkpoint commit` | TENANT_ADMIN CREDENTIAL 租户隔离、防提权、最后 ADMIN 保护与真实 PG 验证 |
 
 ## 3. 验证记录
 
@@ -29,7 +31,20 @@
 - 修复：`listTenants()` `monthCostUsedUsd` 不再错填 `estimatedStorageMb`；`getTenantDetail()` 接 `queryTenantQueueCounts`；`getComplianceSnapshot()` 真实 `isTableOwner` + STRICT RLS 覆盖（`relrowsecurity AND relforcerowsecurity`）与 P0 finding。
 - 实测：`mvn -B -ntp -pl spring-ai-rag-core -am -Dtest='OperatorConsole*,TenantWp9*,TenantLifecycleControllerTest' -Dsurefire.failIfNoSpecifiedTests=false test` → 25/0/0（BUILD SUCCESS）。
 
-待各 WP 补充实际命令与结果。
+### WP-MVP-2（完成）
+
+- `RagApiPrincipalRepository` / `RagApiKeyRepository` 增加本租户有序查询与可用 ADMIN 计数。
+- `ApiKeyManagementService` 增加本租户 list/policy/revoke/rotate/幂等建 Key 与 staged rotation 全链路租户归属校验；跨租户统一 `404`。
+- `TENANT_ADMIN` 新建 Key 固定 `NORMAL`，不能自建或提权 `ADMIN`；禁自删、禁删本租户最后可用 ADMIN。
+- 保留 legacy 单租户语义：未配置 environment root 时，匿名/受限调用方自助建 Key、NORMAL 轮换自身的行为不变；全局 list/principals/policy/revoke 仍要求 ADMIN。
+- 幂等指纹纳入租户作用域，避免相同请求在不同租户间误判为冲突。
+- 真实 PostgreSQL IT 覆盖 7 类隔离与防枚举场景、staged rotation 完成以及 policy 作用域。
+
+验证：
+
+- `mvn -B -ntp -pl spring-ai-rag-core -am -Dtest='ApiKeyController*Test,ApiKeyManagement*Test,OpenApiContractTest' -Dsurefire.failIfNoSpecifiedTests=false test` → 236 tests / 0 failures / 0 errors。
+- `./scripts/verify-gated-it.sh TenantAdminApiKeyIsolationPostgresIntegrationTest` → 5 tests / 0 failures / 0 skipped，`BUILD SUCCESS`。
+- `node scripts/verify-integration-test-switches.mjs` → 48 switches / 314 tests，全部有运行路径。
 
 ## 4. 红绿证明
 

@@ -1701,6 +1701,9 @@ mvn -o -pl spring-ai-rag-core -am test \
 mvn -o -pl spring-ai-rag-core -am test \
   -Dtenant-wp10.it.enabled=true \
   -Dtest=TenantWp10PostgresIntegrationTest
+mvn -o -pl spring-ai-rag-core -am test \
+  -Dtenant-admin-api-key.it.enabled=true \
+  -Dtest=TenantAdminApiKeyIsolationPostgresIntegrationTest
 ```
 
 这些套件只依赖一次性 PostgreSQL（Testcontainers `pgvector/pgvector:pg16`），
@@ -1709,12 +1712,37 @@ mvn -o -pl spring-ai-rag-core -am test \
 HNSW + RLS 性能基准是独立门槛，开关 `-Dtenant-hnsw-bench.it.enabled=true`，
 命令与通过标准见[质量默认](quality-defaults-zh-CN.md)。
 
+HTTP 与外部 CAS 专项套件同样按开关运行：
+
+```bash
+mvn -o -pl spring-ai-rag-core -am test \
+  -Dstrict-app-role.it.enabled=true \
+  -Dtest=TenantStrictAppRoleHttpIntegrationTest
+mvn -o -pl spring-ai-rag-core -am test \
+  -Doperator-http.it.enabled=true \
+  -Dtest=OperatorConsoleStrictHttpPostgresIntegrationTest
+mvn -o -pl spring-ai-rag-core -am test \
+  -Dexternal-cas.it.enabled=true \
+  -Dtest=DocumentMutationExternalCasPostgresIntegrationTest
+mvn -o -pl spring-ai-rag-core -am test \
+  -Dderived-cleanup.it.enabled=true \
+  -Dtest=TombstoneDerivedIndexCleanupPostgresIntegrationTest
+mvn -o -pl spring-ai-rag-core -am test \
+  -Dprefilter-routing.it.enabled=true \
+  -Dtest=PrefilterRoutingPostgresIntegrationTest
+```
+
 ### 跑完整个门控清单
 
 ```bash
 ./scripts/verify-gated-it.sh                                     # 全部套件
 ./scripts/verify-gated-it.sh ChatSessionPostgresIntegrationTest  # 单个套件
 ```
+
+租户管理员 API Key 隔离套件覆盖本租户列表过滤、跨租户 policy/revoke/rotate/staged
+rotation 一致 404、防提权、禁自删、最后 ADMIN 保护、NORMAL 管理面 403 和真实
+PostgreSQL 上的 staged rotation 完成。`rag_api_principal` / `rag_api_key` 属于无
+RLS 的 CREDENTIAL 表族，因此这些防线必须同时有 Service 层真实数据库测试。
 
 当前门控清单由 `verify-integration-test-switches.mjs` 与
 `verify-gated-it.sh` 交叉核对；本次审计基线为 33 个门控类、249 个测试方法，

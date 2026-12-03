@@ -120,4 +120,7 @@ public interface RagApiKeyRepository extends JpaRepository<RagApiKey, Long> {
      * List all keys ordered by creation time (newest first).
      */
     List<RagApiKey> findAllByOrderByCreatedAtDesc();
+
+    /** 多租户 MVP：租户自助管理只允许读取本租户 key（CREDENTIAL 表无 RLS）。 */
+    List<RagApiKey> findAllByTenantIdOrderByCreatedAtDesc(String tenantId);
 }
