@@ -847,6 +847,13 @@ Historical counts remain available only as archived evidence.
 - The durable embedding worker is enabled by default; production deployments
   must monitor capacity and provider cost. The JSON Agent tool remains disabled
   by default.
+- No MCP Server exists and deferral is explicit: the 2026-08 chat capability
+  redesign chose in-process Spring AI Tools (`RagChatToolProvider` /
+  `RagChatToolRegistry`) over an external MCP endpoint, and `src/main` has no MCP
+  dependency or implementation. Multi-tenancy planning classifies MCP as future
+  scope, not the current implementation surface, with no acceptance items;
+  per-delivery ACL reauthorization and read-only tool exposure apply if it is
+  introduced. See [verification baseline §10](verification-baseline.md).
 - Concurrency control does not use application-requested pessimistic locks;
   `scripts/verify-no-pessimistic-locks.sh` is the regression gate.
 - OpenClaw `TOOLS.md`, `MEMORY.md`, `memory/`, `HEARTBEAT.md`, and related files are local state outside the project documentation system.
