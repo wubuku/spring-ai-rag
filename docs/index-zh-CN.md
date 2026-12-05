@@ -25,6 +25,7 @@
 | 本地跑通服务 | [getting-started-zh-CN.md](getting-started-zh-CN.md) | [developer-reference-zh-CN.md](developer-reference-zh-CN.md)、`.env.example` |
 | 改核心架构 / Pipeline | [architecture-zh-CN.md](architecture-zh-CN.md) | [IMPLEMENTATION_COMPARISON.md](IMPLEMENTATION_COMPARISON.md) |
 | 理解 Chat 记忆、上下文预算、RAG 与工具调用 | [Chat 记忆、RAG 与工具调用](chat-memory-rag-tool-calling-zh-CN.md) | [架构文档](architecture-zh-CN.md)、[配置参考](configuration-zh-CN.md) |
+| 接入外部 Agent / MCP 客户端 | [MCP Server](mcp-server-zh-CN.md) | [配置参考](configuration-zh-CN.md)、[验证基线 §10](verification-baseline-zh-CN.md) |
 | 改配置项 | [configuration-zh-CN.md](configuration-zh-CN.md) | `spring-ai-rag-core/src/main/resources/application.yml` |
 | 配置写错时判断失败时机与消息 | [配置错误快速失败矩阵](config-validation-zh-CN.md) | [配置参考](configuration-zh-CN.md)、[排障](troubleshooting-zh-CN.md) |
 | 备份数据与隔离恢复演练 | [数据备份与隔离恢复](backup-restore-zh-CN.md) | [测试指南](testing-guide-zh-CN.md) |
@@ -81,6 +82,7 @@
 |------|------|
 | [architecture-zh-CN.md](architecture-zh-CN.md) | 模块、运行时模型路由、三种 Chat 模式、双表记忆、领域扩展 |
 | [chat-memory-rag-tool-calling-zh-CN.md](chat-memory-rag-tool-calling-zh-CN.md) / [English](chat-memory-rag-tool-calling.md) | Spring AI Chat Memory、Modular RAG、Tool Calling 的当前边界、缺口与演进方向 |
+| [mcp-server-zh-CN.md](mcp-server-zh-CN.md) / [English](mcp-server.md) | Streamable HTTP `/mcp`：只读工具、逐次 ACL、配置与真实验证证据 |
 | [project-context-zh-CN.md](project-context-zh-CN.md) | 稳定模块、运行行为、安全边界与 1.0 基线 |
 | [file-management-and-pdf-rag-zh-CN.md](file-management-and-pdf-rag-zh-CN.md) | 文件管理与文档管理的区别、PDF 转换产物、添加到 RAG 和当前生命周期边界 |
 | [deletion-and-retention-zh-CN.md](deletion-and-retention-zh-CN.md) | 永久/软删除语义、孤儿定义、并发删除、保留清理与决策记录 |

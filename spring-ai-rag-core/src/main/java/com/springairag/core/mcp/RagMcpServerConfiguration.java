@@ -1,0 +1,53 @@
+package com.springairag.core.mcp;
+
+import com.springairag.core.service.ApiKeyManagementService;
+import com.springairag.core.tenant.TenantMode;
+import io.modelcontextprotocol.server.McpServerFeatures;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import java.time.Duration;
+import java.util.List;
+
+/**
+ * Streamable HTTP MCP Server 装配。
+ *
+ * <p>放在 core（可运行应用所在模块），确保 `spring-boot:run -pl spring-ai-rag-core`
+ * 的真实服务也能装配；starter 通过依赖 core 自动获得同一装配。</p>
+ *
+ * <p>默认关闭；开启后只注册服务端挑选的只读工具。显式关闭 Spring AI 的
+ * tool-callback-converter（见 application.yml），避免 chat 侧 ToolCallback 被自动暴露。</p>
+ */
+@Configuration(proxyBeanMethods = false)
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+@ConditionalOnProperty(prefix = "rag.mcp", name = "enabled", havingValue = "true")
+public class RagMcpServerConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean(name = "mcpTenantAuthFilterRegistration")
+    public FilterRegistrationBean<McpTenantAuthFilter> mcpTenantAuthFilterRegistration(
+            ApiKeyManagementService apiKeyManagementService,
+            @Value("${rag.tenant.mode:SINGLE}") TenantMode tenantMode,
+            @Value("${rag.mcp.max-token-ttl:15m}") Duration maxTokenTtl) {
+        McpTenantAuthFilter filter = new McpTenantAuthFilter(
+                apiKeyManagementService, tenantMode, maxTokenTtl);
+        FilterRegistrationBean<McpTenantAuthFilter> registration =
+                new FilterRegistrationBean<>(filter);
+        registration.addUrlPatterns(McpTenantAuthFilter.MCP_PATH, "/mcp/*");
+        // 独立端点：必须在任何 MVC handler 之前完成逐次鉴权与租户绑定。
+        registration.setOrder(-6);
+        return registration;
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(name = "ragMcpToolSpecifications")
+    public List<McpServerFeatures.SyncToolSpecification> ragMcpToolSpecifications(
+            RagMcpTools tools) {
+        return List.copyOf(tools.specifications());
+    }
+}

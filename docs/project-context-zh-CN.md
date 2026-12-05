@@ -655,10 +655,10 @@ Real LLM 10/10
 - OpenAI 服务端兼容已实现为默认关闭的受控预览，不代表公网或多实例生产就绪。
 - 持久化 embedding worker 默认开启；生产需监控容量和 provider 成本。JSON Agent Tool
   仍默认关闭。
-- MCP Server **未实现且已明确暂缓**：2026-08 Chat 能力改造选择进程内 Spring AI Tool
-  （`RagChatToolProvider` / `RagChatToolRegistry`）而非对外 MCP 端点；`src/main` 无 MCP
-  依赖与实现。多租户规划将其列为「未来适用范围，非当前实现面，不设验收项」，未来引入须
-  沿用逐次 ACL 重授权与只读工具原则。详见 [验证基线 §10](verification-baseline-zh-CN.md)。
+- MCP Server 已实现为**默认关闭**的 Streamable HTTP `/mcp`：只暴露服务端挑选的只读检索
+  工具；逐次 ACL 重授权、ACL 下推后再 top-k、受限空权限=0 命中、非 ACTIVE 租户 403、
+  令牌 TTL 可配置。见 [MCP Server](mcp-server-zh-CN.md) 与
+  [验证基线 §10](verification-baseline-zh-CN.md)。
 - 并发控制不使用应用显式悲观锁；`scripts/verify-no-pessimistic-locks.sh` 是回归门禁。
 - OpenClaw 的 `TOOLS.md`、`MEMORY.md`、`memory/`、`HEARTBEAT.md` 等是本地状态，不属于项目文档体系。
 - 项目级 Skills 位于 `.agents/skills/`，工作流可以引用本文，但不复制项目事实。

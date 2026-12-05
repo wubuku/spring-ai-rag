@@ -25,6 +25,7 @@ Additive capabilities: [trustworthy assertions, active diagnostics and offline q
 | Run the service locally | [getting-started.md](getting-started.md) | [developer-reference.md](developer-reference.md), `.env.example` |
 | Change core architecture / pipeline | [architecture.md](architecture.md) | [IMPLEMENTATION_COMPARISON.md](IMPLEMENTATION_COMPARISON.md) |
 | Understand Chat memory, context budgets, RAG, and tool calling | [Chat Memory, RAG, And Tool Calling](chat-memory-rag-tool-calling.md) | [Architecture](architecture.md), [Configuration](configuration.md) |
+| Connect an external agent / MCP client | [MCP Server](mcp-server.md) | [Configuration](configuration.md), [verification baseline §10](verification-baseline.md) |
 | Change configuration | [configuration.md](configuration.md) | `spring-ai-rag-core/src/main/resources/application.yml` |
 | Decide when a wrong configuration should fail, and with what message | [Configuration failure matrix](config-validation.md) | [Configuration](configuration.md), [Troubleshooting](troubleshooting.md) |
 | Back up data and rehearse isolated recovery | [Backup And Restore](backup-restore.md) | [Testing Guide](testing-guide.md) |
@@ -81,6 +82,7 @@ Chinese counterparts use the same basename with a `-zh-CN` suffix where availabl
 |-----|-------------|
 | [architecture.md](architecture.md) | Modules, runtime model routing, three Chat modes, dual memory, domain extension |
 | [chat-memory-rag-tool-calling.md](chat-memory-rag-tool-calling.md) / [中文](chat-memory-rag-tool-calling-zh-CN.md) | Current Spring AI Chat Memory, Modular RAG, and Tool Calling boundaries, gaps, and direction |
+| [mcp-server.md](mcp-server.md) / [中文](mcp-server-zh-CN.md) | Streamable HTTP `/mcp`: read-only tools, per-call ACL, configuration, and real verification evidence |
 | [project-context.md](project-context.md) | Stable modules, runtime behavior, security boundaries, and 1.0 baseline |
 | [file-management-and-pdf-rag.md](file-management-and-pdf-rag.md) | Files versus Documents, PDF conversion artifacts, Add to RAG, and current lifecycle boundaries |
 | [deletion-and-retention.md](deletion-and-retention.md) | Permanent/soft delete semantics, orphan definition, concurrent deletion, retention cleanup, and decision record |

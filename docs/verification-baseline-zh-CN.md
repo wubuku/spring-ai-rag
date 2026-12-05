@@ -370,7 +370,7 @@ CI 在 WebUI job 的 `Committed static build matches a fresh build` 步骤执行
 | 多租户：真实 LLM 本地运行时 HTTP E2E | 跳过 | `--with-local-runtime` 需 `.env` 凭据与独占 18081 端口；显式 opt-in，不以 Mock 冒充 | 本文 §6 |
 | 多租户 SSE 接线范围 | 单端点 | 逐次授权已实现，但当前仅 `embedDocumentStream` 一个 request-scoped 短流接线，无长期订阅注册表 | [SSE 协议](SSE-PROTOCOL.md#81-多租户逐次授权wp8) |
 | 多租户：PG 版本矩阵脚本 RLS 断言滞后 | 已修复 | 矩阵脚本已改为逐 `TENANT_PRIVATE` 表校验 `ENABLE + FORCE` 与唯一 `tenant_isolation` 策略，并核对 `PLATFORM_GLOBAL` / `CREDENTIAL` 排除项；PG 16 已实测，PG 15/17/18 仍以 nightly 结果为准 | [PostgreSQL 支持矩阵](postgres-support-matrix-zh-CN.md) |
-| MCP Server | **未实施，已决策暂缓**（现状盘点结论，非待办） | 2026-08 Chat 能力改造把「不实现 MCP server；知识检索工具先作为进程内 Spring AI Tool」列为明确非目标，该进程内 Tool 已落地（`RagChatToolProvider` / `RagChatToolRegistry`）。`src/main` 无 MCP 依赖、端点或实现；多租户规划将 MCP 定为「未来适用范围、非当前实现面，不设验收项」，未来引入须复用逐次 ACL 重授权与只读工具暴露原则 | [Tool Calling 现状](chat-memory-rag-tool-calling-zh-CN.md) · [多租户实施规划 §5.5](drafts/MULTI_TENANCY_IMPLEMENTATION_PLAN.md) |
+| MCP Server | **已实施，默认关闭** | Streamable HTTP `/mcp`；6/6 协议契约测试 + 1/1 真实 STRICT E2E（一次性 PG16+pgvector、`rag_app NOBYPASSRLS`、真实 RLS/GUC、真实 MCP SDK 客户端、DB 驱动撤权/停用）。未跑全量 `mvn verify` 与运维级服务启动 | [MCP Server](mcp-server-zh-CN.md) · [实施进度](drafts/MCP_SERVER_IMPLEMENTATION_PROGRESS.md) |
 
 ## 11. 下一步还能往哪打（候选，未承诺）
 

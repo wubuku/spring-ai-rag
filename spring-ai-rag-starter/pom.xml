@@ -30,6 +30,12 @@
             <version>${project.version}</version>
         </dependency>
 
+        <!-- Streamable HTTP MCP Server：版本由根 pom dependencyManagement 统一管理 -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
+        </dependency>
+
         <!-- Spring Boot Autoconfigure (provides @ConditionalOnProperty and other annotations) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

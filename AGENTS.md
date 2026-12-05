@@ -68,7 +68,7 @@
 | 多模型与外部 `models.json` | [multi-model-external-config-zh-CN.md](docs/multi-model-external-config-zh-CN.md) |
 | 测试 / 质量默认 / 发版 | [testing-guide-zh-CN.md](docs/testing-guide-zh-CN.md) · [quality-defaults-zh-CN.md](docs/quality-defaults-zh-CN.md) · [release-checklist-zh-CN.md](docs/release-checklist-zh-CN.md) |
 | 验证基线 / 每个结论由哪条门禁证明 / 当前结论与已知缺口 / 红了先看哪里 | [verification-baseline-zh-CN.md](docs/verification-baseline-zh-CN.md)（[EN](docs/verification-baseline.md)） |
-| MCP Server 是否实现 / 有无规划（未实现、已决策暂缓，进程内 Tool 替代） | [项目认知 §10](docs/project-context-zh-CN.md#10-明确边界) · [验证基线 §10](docs/verification-baseline-zh-CN.md)（[EN](docs/project-context.md#10-explicit-boundaries)） |
+| MCP Server（Streamable HTTP `/mcp`，默认关闭；工具/鉴权/配置/验证） | [mcp-server-zh-CN.md](docs/mcp-server-zh-CN.md)（[EN](docs/mcp-server.md)） · [验证基线 §10](docs/verification-baseline-zh-CN.md) |
 | 多租户（SINGLE/STRICT、RLS/GUC、生命周期/配额、当前结论与未验项） | [configuration-zh-CN.md](docs/configuration-zh-CN.md#多租户配置-wp5) · [architecture-zh-CN.md](docs/architecture-zh-CN.md#9-多租户隔离架构wp2wp10) · [验证基线 §9.1](docs/verification-baseline-zh-CN.md#91-多租户当前结论2026-11-14) · [实施进度账本](docs/drafts/MULTI_TENANCY_IMPLEMENTATION_PROGRESS.md) |
 | 接手近期验证交付，确认哪些已做、哪些没做 | [验证基线总览](docs/verification-baseline-zh-CN.md#9-当前验证结论2026-11-05) · [后续改进 TODO](docs/TODO-zh-CN.md) |
 | 规划 / 实施 / 验收 / Git 交付 | [delivery-workflow-zh-CN.md](docs/delivery-workflow-zh-CN.md)（[EN](docs/delivery-workflow.md)） |

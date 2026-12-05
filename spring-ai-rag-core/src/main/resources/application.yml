@@ -143,6 +143,18 @@ spring:
             initialize-schema: never
             platform: postgresql
 
+    # Streamable HTTP MCP Server：仅 /mcp，不启用旧 SSE；默认关闭，生产显式开启。
+    # 总开关复用 rag.mcp.enabled，避免两处开关漂移；tool-callback-converter=false
+    # 防止把 chat 侧全部 ToolCallback 原样暴露给外部 Agent。
+    mcp:
+      server:
+        enabled: ${rag.mcp.enabled:false}
+        protocol: STREAMABLE
+        type: SYNC
+        tool-callback-converter: false
+        streamable-http:
+          mcp-endpoint: /mcp
+
 # ============================================
 # Custom LLM Provider Switch
 # ============================================
@@ -282,6 +294,18 @@ rag:
   # 进程默认时区（显式配置，不读宿主机时区）。所有 LocalDateTime.now()、日志偏移
   # 与 TTL 判定都以它为准；默认 UTC，修改前先读 docs/configuration-zh-CN.md。
   time-zone: ${RAG_TIME_ZONE:UTC}
+  # Streamable HTTP MCP Server（默认关闭；开启后仅暴露服务端挑选的只读工具）。
+  mcp:
+    enabled: ${RAG_MCP_ENABLED:false}
+    # 提案入口默认关闭：只读检索先打通，提案不得直接进入检索索引。
+    proposal-enabled: ${RAG_MCP_PROPOSAL_ENABLED:false}
+    # 单次工具调用最大结果条数（可见结果召回固定在授权范围内做 top-k）。
+    max-results: ${RAG_MCP_MAX_RESULTS:10}
+    # excluded_count 独立探测上限：只统计受限范围外命中数量，不返回任何内容；
+    # 结果是下界语义（超过上限时不会精确到全量）。
+    excluded-probe-limit: ${RAG_MCP_EXCLUDED_PROBE_LIMIT:100}
+    # MCP 短时令牌最大有效期；硬上限 60 分钟，超出会被夹紧。
+    max-token-ttl: ${RAG_MCP_MAX_TOKEN_TTL:15m}
   multi-instance:
     # 声明本进程与其他副本共享同一个 PostgreSQL；启动期拒绝会被副本数放大的本地限流配置。
     enabled: ${RAG_MULTI_INSTANCE_ENABLED:false}

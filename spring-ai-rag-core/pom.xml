@@ -104,6 +104,12 @@
             <artifactId>spring-ai-rag</artifactId>
         </dependency>
 
+        <!-- Streamable HTTP MCP Server：版本由根 pom dependencyManagement 统一管理 -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
+        </dependency>
+
         <!-- PostgreSQL Driver -->
         <dependency>
             <groupId>org.postgresql</groupId>

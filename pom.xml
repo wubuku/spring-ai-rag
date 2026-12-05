@@ -179,6 +179,12 @@
                 <artifactId>spring-ai-advisors-vector-store</artifactId>
                 <version>${spring-ai.version}</version>
             </dependency>
+            <!-- Streamable HTTP MCP Server（版本只在此处声明，模块 pom 不得写 version） -->
+            <dependency>
+                <groupId>org.springframework.ai</groupId>
+                <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
+                <version>${spring-ai.version}</version>
+            </dependency>
             <!-- REST Assured (for OpenAPI contract testing) -->
             <dependency>
                 <groupId>io.rest-assured</groupId>

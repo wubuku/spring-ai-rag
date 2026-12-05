@@ -32,6 +32,10 @@
 
 ## 当前活跃规划
 
+- [MCP Server 实施进度账本](MCP_SERVER_IMPLEMENTATION_PROGRESS.md)：Streamable HTTP `/mcp` 的
+  实施、三项安全纠偏、协议契约与真实 STRICT E2E 证据及未覆盖项；对应规划
+  [mcp-server-implementation-plan-2026-12-05.md](mcp-server-implementation-plan-2026-12-05.md)。
+
 - [WeKnora 参考项目调研与借鉴规划](WEKNORA_REFERENCE_RESEARCH.md)：记录对参考项目的代码级调研、
   与当前能力的差距判断和候选实施路线；仅为活跃调研草案，不代表已承诺实施。
 - [加固循环批次规划](HARDENING_LOOP_PLAN.md)：持续循环执行测试加固、WebUI UI/UX

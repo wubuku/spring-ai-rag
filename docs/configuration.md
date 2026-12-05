@@ -2134,3 +2134,21 @@ rag:
   exists on the business data plane.
 
 Related static gate: `scripts/verify-multi-tenancy-lifecycle.sh` (WP9).
+
+## MCP Server (Streamable HTTP)
+
+The MCP Server is **disabled by default** and exposes only server-curated read-only retrieval
+tools. See [MCP Server](mcp-server.md) for the full contract, authorization semantics, and
+verification commands. Key configuration:
+
+```yaml
+rag:
+  mcp:
+    enabled: false                 # also drives spring.ai.mcp.server.enabled
+    max-results: 10
+    excluded-probe-limit: 100      # bounded excluded_count probe (lower bound)
+    max-token-ttl: 15m             # hard cap 60m
+```
+
+The endpoint is fixed at `/mcp` with `spring.ai.mcp.server.protocol=STREAMABLE`,
+`type=SYNC`, and `tool-callback-converter=false`; the legacy `/sse` transport is not provided.

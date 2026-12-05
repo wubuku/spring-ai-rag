@@ -1918,3 +1918,20 @@ rag:
   业务数据面不暴露任何跨租户入口。
 
 相关静态门禁：`scripts/verify-multi-tenancy-lifecycle.sh`（WP9）。
+
+## MCP Server（Streamable HTTP）
+
+MCP Server **默认关闭**，只暴露服务端挑选的只读检索工具。完整契约、鉴权语义与验证命令见
+[MCP Server](mcp-server-zh-CN.md)。关键配置：
+
+```yaml
+rag:
+  mcp:
+    enabled: false                 # 同时驱动 spring.ai.mcp.server.enabled
+    max-results: 10
+    excluded-probe-limit: 100      # excluded_count 有界探测上限（下界语义）
+    max-token-ttl: 15m             # 硬上限 60m
+```
+
+`spring.ai.mcp.server.protocol=STREAMABLE`、`type=SYNC`、
+`tool-callback-converter=false`，端点固定 `/mcp`，不提供旧版 `/sse`。
