@@ -467,7 +467,13 @@ contract is unchanged.
 - Measured: `verify-openai-compatibility.sh` 4 steps passed (including the new mapper/Web
   tests); 166 existing OpenAI compatibility tests passed; 7+4 new LENIENT tests passed;
   dependency-version, docs, pessimistic-lock, and `git diff --check` gates passed.
-- Known baseline issue: `verify-openai-sdk-e2e.sh --topology core` fails locally with
-  `CHAT_HISTORY_PERSIST_FAILED` (`rag_chat_history.tenant_id` is NULL), a chat-history
-  persistence defect not introduced by LENIENT parameter mode. Its earlier 24-step pass
-  was recorded at `d17c0b03`.
+- Streaming TenantContext propagation is fixed: `ChatExecutionService.stream` captures
+  `TenantContext` on the request thread; async `completeStreamAttempt` and `doFinally`
+  callbacks temporarily bind the snapshot and restore/clear the thread's previous value in
+  `finally`. No context is fabricated when the request had none. The non-request-thread
+  callbacks in `OpenAiCompatibilityController.streamResponse` only build DTOs and never
+  reach the database.
+- Measured: `verify-openai-sdk-e2e.sh --topology core` is **15/15 PASS, 0 failures**
+  (`.verification/openai-sdk-e2e/20261206-232844/summary.md`); SSE, idempotency,
+  authentication, and error envelopes all pass with the official Python and Node SDKs. Two
+  new async TenantContext tests were added to `verify-openai-compatibility.sh` and pass.

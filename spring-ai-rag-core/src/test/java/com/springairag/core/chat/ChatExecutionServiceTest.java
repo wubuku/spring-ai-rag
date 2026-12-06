@@ -21,6 +21,8 @@ import com.springairag.core.rag.ProjectDocumentRetriever;
 import com.springairag.core.rag.RetrievalDocumentMapper;
 import com.springairag.core.repository.RagChatHistoryRepository;
 import com.springairag.core.retrieval.RetrievalScope;
+import com.springairag.core.tenant.TenantContext;
+import com.springairag.core.tenant.TenantMode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -869,6 +871,66 @@ class ChatExecutionServiceTest {
         verify(clientFactory, never()).create(
                 any(), same(noStreaming), anyList());
         verify(clientFactory).create(any(), same(fallback), anyList());
+    }
+
+    @Test
+    void streamingPropagatesTenantContextToAsyncPersistenceAndClearsWorkerThread() {
+        ChatModelRouter.ChatModelCandidate candidate =
+                candidate("stream-model", true, false, false);
+        RetrievalTraceSession traceSession = new RetrievalTraceSession(
+                ChatPrincipal.local(), "OPENAI_CHAT", "session-1");
+        AuthorizedRetrievalContext context = new AuthorizedRetrievalContext(
+                RetrievalScope.unscoped(),
+                new RetrievalOptions(5, 0.25, true, true, 0.55, 0.45),
+                traceSession.newAttemptCollector("stream-tenant", 3, 3, 20),
+                "session-1",
+                ChatPrincipal.local());
+        AtomicReference<String> persistTenant = new AtomicReference<>();
+        AtomicReference<String> diagnosticsTenant = new AtomicReference<>();
+        AtomicReference<Thread> workerThread = new AtomicReference<>();
+        AtomicReference<TenantContext> workerLeakedContext = new AtomicReference<>();
+        doAnswer(invocation -> {
+            persistTenant.set(TenantContext.currentTenantId());
+            workerThread.set(Thread.currentThread());
+            return null;
+        }).when(historyRepository).save(anyString(), anyString(), anyString(), any(), any());
+        RetrievalDiagnosticsService diagnosticsService =
+                mock(RetrievalDiagnosticsService.class);
+        doAnswer(invocation -> {
+            diagnosticsTenant.set(TenantContext.currentTenantId());
+            return null;
+        }).when(diagnosticsService).persist(any());
+        service.setDiagnosticsService(diagnosticsService);
+
+        Flux<ChatClientResponse> asyncStream = Flux.defer(() -> Flux.just(
+                streamResponse("async answer", Map.of())))
+                .subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic());
+        StreamClientFixture client = streamClientFixture(asyncStream);
+        when(modelRouter.orderedCandidateDescriptors(isNull()))
+                .thenReturn(List.of(candidate));
+        when(clientFactory.create(any(), same(candidate), anyList()))
+                .thenReturn(new ModeAwareChatClientFactory.Attempt(
+                        client.client(), candidate, context, null));
+
+        TenantContext.set(new TenantContext("tenant-sse", "actor-1", TenantMode.STRICT));
+        try {
+            Flux<ChatEvent> flux = service.stream(
+                    command(ChatMode.PLAIN, null).withTraceSession(traceSession));
+            // 模拟请求线程在流真正发出前已清理 ThreadLocal
+            TenantContext.clear();
+            List<ChatEvent> events = flux
+                    .doAfterTerminate(() -> workerLeakedContext.set(TenantContext.current()))
+                    .collectList()
+                    .block();
+            assertTrue(events != null && events.stream().anyMatch(ChatEvent.Completed.class::isInstance));
+        } finally {
+            TenantContext.clear();
+        }
+
+        assertEquals("tenant-sse", persistTenant.get());
+        assertEquals("tenant-sse", diagnosticsTenant.get());
+        assertTrue(workerThread.get() != null && workerThread.get() != Thread.currentThread());
+        assertEquals(null, workerLeakedContext.get());
     }
 
     private ChatCommand command(ChatMode mode, String modelRef) {

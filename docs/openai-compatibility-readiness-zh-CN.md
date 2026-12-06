@@ -394,6 +394,11 @@ operator recovery、告警与容量 runbook 仍属部署/生产 readiness，不�
 - 实测：`verify-openai-compatibility.sh` 4 步通过（含新增 mapper/Web 测试）；
   既有 OpenAI 兼容测试 166 条通过；新增 LENIENT 测试 7+4 条通过；依赖版本、文档、
   悲观锁、`git diff --check` 门禁通过。
-- 已知基线问题：`verify-openai-sdk-e2e.sh --topology core` 在本机失败于
-  `CHAT_HISTORY_PERSIST_FAILED`（`rag_chat_history.tenant_id` 为 NULL），属于 chat history
-  持久化链路，非 LENIENT 参数模式引入；该脚本此前 24 步通过记录为 `d17c0b03`。
+- 流式 TenantContext 传播已修复：`ChatExecutionService.stream` 在请求线程捕获
+  `TenantContext`，异步 `completeStreamAttempt` 与 `doFinally` 回调临时绑定快照并在
+  `finally` 清理线程原值；无请求上下文时不伪造。已核查
+  `OpenAiCompatibilityController.streamResponse` 的非请求线程回调只构造 DTO，不触达 DB。
+- 实测：`verify-openai-sdk-e2e.sh --topology core` **15/15 PASS、0 failures**
+  （`.verification/openai-sdk-e2e/20261206-232844/summary.md`），官方 Python/Node SDK
+  的 SSE、幂等、认证与错误信封全部通过；新增 2 条异步 TenantContext 单测一并纳入
+  `verify-openai-compatibility.sh` 并通过。

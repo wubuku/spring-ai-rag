@@ -29,6 +29,7 @@ import com.springairag.core.rag.ProjectDocumentRetriever;
 import com.springairag.core.rag.RetrievalDocumentMapper;
 import com.springairag.core.repository.RagChatHistoryRepository;
 import com.springairag.core.skill.RuntimeSkillCatalog;
+import com.springairag.core.tenant.TenantContext;
 import com.springairag.core.skill.RuntimeSkillLoadSession;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -569,31 +570,36 @@ public class ChatExecutionService {
         validateMode(command);
         ChatCommand request = command.withExecutionBudget(
                 newBudget(command, true));
+        TenantContext capturedTenant = TenantContext.current();
         return Flux.defer(() -> {
-            ChatSessionCoordinator.LeaseHandle lease =
-                    sessionCoordinator != null
-                            ? sessionCoordinator.acquire(request, true)
-                            : null;
-            try {
-                List<Message> baseline = loadBaseline(request);
-                String selectedSummary = summaryText(request);
-                List<ChatModelRouter.ChatModelCandidate> candidates =
-                        eligibleCandidates(request, true);
-                return streamCandidates(
-                        request, baseline, selectedSummary, candidates, 0, lease)
-                        .doFinally(signal -> {
-                            persistDiagnostics(request);
-                            if (sessionCoordinator != null) {
-                                sessionCoordinator.release(lease);
-                            }
-                        });
-            } catch (RuntimeException e) {
-                persistDiagnostics(request);
-                if (sessionCoordinator != null) {
-                    sessionCoordinator.release(lease);
+            TenantContext effectiveTenant = capturedTenant != null
+                    ? capturedTenant : TenantContext.current();
+            return callWithTenant(effectiveTenant, () -> {
+                ChatSessionCoordinator.LeaseHandle lease =
+                        sessionCoordinator != null
+                                ? sessionCoordinator.acquire(request, true)
+                                : null;
+                try {
+                    List<Message> baseline = loadBaseline(request);
+                    String selectedSummary = summaryText(request);
+                    List<ChatModelRouter.ChatModelCandidate> candidates =
+                            eligibleCandidates(request, true);
+                    return streamCandidates(
+                            request, baseline, selectedSummary, candidates, 0, lease, effectiveTenant)
+                            .doFinally(signal -> runWithTenant(effectiveTenant, () -> {
+                                persistDiagnostics(request);
+                                if (sessionCoordinator != null) {
+                                    sessionCoordinator.release(lease);
+                                }
+                            }));
+                } catch (RuntimeException e) {
+                    persistDiagnostics(request);
+                    if (sessionCoordinator != null) {
+                        sessionCoordinator.release(lease);
+                    }
+                    return Flux.error(e);
                 }
-                return Flux.error(e);
-            }
+            });
         });
     }
 
@@ -603,10 +609,11 @@ public class ChatExecutionService {
             String selectedSummary,
             List<ChatModelRouter.ChatModelCandidate> candidates,
             int index,
-            ChatSessionCoordinator.LeaseHandle lease) {
+            ChatSessionCoordinator.LeaseHandle lease,
+            TenantContext tenantContext) {
         ChatModelRouter.ChatModelCandidate candidate = candidates.get(index);
-            Flux<ChatEvent> attempt = Flux.defer(() ->
-                streamCandidate(command, baseline, selectedSummary, candidate, lease));
+        Flux<ChatEvent> attempt = Flux.defer(() -> callWithTenant(tenantContext, () ->
+                streamCandidate(command, baseline, selectedSummary, candidate, lease, tenantContext)));
         return attempt.switchOnFirst((signal, flux) -> {
             boolean hasEvent = signal.hasValue();
             if (!hasEvent && signal.isOnError()
@@ -621,12 +628,12 @@ public class ChatExecutionService {
                                 : "unknown error");
                 return streamCandidates(
                         command, baseline, selectedSummary,
-                        candidates, index + 1, lease);
+                        candidates, index + 1, lease, tenantContext);
             }
             if (!hasEvent && signal.isOnComplete()
                     && index + 1 < candidates.size()) {
                 return streamCandidates(
-                        command, baseline, selectedSummary, candidates, index + 1, lease);
+                        command, baseline, selectedSummary, candidates, index + 1, lease, tenantContext);
             }
             return flux;
         });
@@ -637,7 +644,8 @@ public class ChatExecutionService {
             List<Message> baseline,
             String selectedSummary,
             ChatModelRouter.ChatModelCandidate candidate,
-            ChatSessionCoordinator.LeaseHandle lease) {
+            ChatSessionCoordinator.LeaseHandle lease,
+            TenantContext tenantContext) {
         if (!command.executionBudget().tryReserveCandidateAttempt()) {
             return Flux.error(new RagException(
                     ErrorCode.CHAT_BUDGET_EXHAUSTED,
@@ -693,7 +701,7 @@ public class ChatExecutionService {
                                             }),
                                     aggregated::set);
             Disposable subscription = aggregatedFlux
-                    .then(Mono.defer(() -> completeStreamAttempt(
+                    .then(Mono.defer(() -> callWithTenant(tenantContext, () -> completeStreamAttempt(
                             command,
                             attempt,
                             lease,
@@ -702,7 +710,7 @@ public class ChatExecutionService {
                                     : lastResponse.get(),
                             deferKnowledgeContent && !streamBufferExceeded.get()
                                     ? knowledgeAnswer.toString() : null,
-                            streamBufferExceeded.get())
+                            streamBufferExceeded.get()))
                             .doOnNext(event -> sink.tryEmitNext(event))
                             .then()))
                     .subscribe(
@@ -886,6 +894,41 @@ public class ChatExecutionService {
             return;
         }
         diagnosticsService.persist(command.retrievalTraceSession());
+    }
+
+    private static void runWithTenant(TenantContext snapshot, Runnable action) {
+        if (snapshot == null) {
+            action.run();
+            return;
+        }
+        TenantContext previous = TenantContext.current();
+        TenantContext.set(snapshot);
+        try {
+            action.run();
+        } finally {
+            if (previous == null) {
+                TenantContext.clear();
+            } else {
+                TenantContext.set(previous);
+            }
+        }
+    }
+
+    private static <T> T callWithTenant(TenantContext snapshot, Supplier<T> action) {
+        if (snapshot == null) {
+            return action.get();
+        }
+        TenantContext previous = TenantContext.current();
+        TenantContext.set(snapshot);
+        try {
+            return action.get();
+        } finally {
+            if (previous == null) {
+                TenantContext.clear();
+            } else {
+                TenantContext.set(previous);
+            }
+        }
     }
 
     /**
