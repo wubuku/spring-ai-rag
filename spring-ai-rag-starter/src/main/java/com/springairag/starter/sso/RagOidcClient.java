@@ -171,10 +171,17 @@ public final class RagOidcClient {
         }
     }
 
+    /** 验证 MCP OAuth access token：RSA 签名 + iss/exp + 自定义 aud 白名单。 */
+    public JsonNode verifyAccessToken(String accessToken, java.util.Set<String> allowedAudiences) {
+        JsonNode claims = verifySignedToken(accessToken);
+        validateStandardClaims(claims, allowedAudiences);
+        return claims;
+    }
+
     /** 验证 id_token：RSA 签名 + iss/aud/exp + 可选 nonce。 */
     public JsonNode verifyIdToken(String idToken, String expectedNonce) {
         JsonNode claims = verifySignedToken(idToken);
-        validateStandardClaims(claims);
+        validateStandardClaims(claims, java.util.Set.of(properties.getClientId()));
         if (expectedNonce != null && !expectedNonce.isBlank()) {
             String nonce = text(claims, "nonce");
             if (nonce == null || !constantEquals(nonce, expectedNonce)) {
@@ -192,7 +199,7 @@ public final class RagOidcClient {
      */
     public JsonNode verifyLogoutToken(String logoutToken) {
         JsonNode claims = verifySignedToken(logoutToken);
-        validateStandardClaims(claims);
+        validateStandardClaims(claims, java.util.Set.of(properties.getClientId()));
         JsonNode events = claims.get("events");
         if (events == null || !events.isObject()
                 || !events.has(BACKCHANNEL_LOGOUT_EVENT)
@@ -318,7 +325,7 @@ public final class RagOidcClient {
         }
     }
 
-    private void validateStandardClaims(JsonNode claims) {
+    private void validateStandardClaims(JsonNode claims, java.util.Set<String> allowedAudiences) {
         String issuer = text(claims, "iss");
         if (issuer == null
                 || !normalizeIssuer(issuer).equals(normalizeIssuer(properties.getIssuerUri()))) {
@@ -327,10 +334,10 @@ public final class RagOidcClient {
         JsonNode audience = claims.get("aud");
         boolean audienceMatches = audience != null
                 && (audience.isTextual()
-                    ? constantEquals(audience.asText(), properties.getClientId())
-                    : audience.isArray() && containsAudience(audience));
+                    ? matchesAudience(audience.asText(), allowedAudiences)
+                    : audience.isArray() && containsAudience(audience, allowedAudiences));
         if (!audienceMatches) {
-            throw new OidcProtocolException("invalid_audience", "JWT aud 不包含 client_id");
+            throw new OidcProtocolException("invalid_audience", "JWT aud 不在允许的 audience 列表内");
         }
         long now = Instant.now().getEpochSecond();
         jsonLong(claims, "exp").ifPresent(exp -> {
@@ -348,9 +355,18 @@ public final class RagOidcClient {
         });
     }
 
-    private boolean containsAudience(JsonNode audience) {
+    private boolean containsAudience(JsonNode audience, java.util.Set<String> allowedAudiences) {
         for (JsonNode node : audience) {
-            if (node.isTextual() && constantEquals(node.asText(), properties.getClientId())) {
+            if (node.isTextual() && matchesAudience(node.asText(), allowedAudiences)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean matchesAudience(String candidate, java.util.Set<String> allowedAudiences) {
+        for (String allowed : allowedAudiences) {
+            if (allowed != null && !allowed.isBlank() && constantEquals(candidate, allowed)) {
                 return true;
             }
         }

@@ -59,6 +59,9 @@ public class RagOidcProperties {
     /** OIDC 上游 HTTP 调用超时秒数。 */
     private int httpTimeoutSeconds = 10;
 
+    /** MCP OAuth audience/resource 显式 URI；为空时按请求 origin + /mcp 推导。 */
+    private String mcpResourceUri = "";
+
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
 
@@ -147,6 +150,11 @@ public class RagOidcProperties {
             throw new IllegalArgumentException("http-timeout-seconds must be positive");
         }
         this.httpTimeoutSeconds = httpTimeoutSeconds;
+    }
+
+    public String getMcpResourceUri() { return mcpResourceUri; }
+    public void setMcpResourceUri(String mcpResourceUri) {
+        this.mcpResourceUri = trim(mcpResourceUri);
     }
 
     /** 启用时校验必填项；默认关闭时无需任何配置即可启动。 */

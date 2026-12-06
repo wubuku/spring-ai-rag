@@ -46,6 +46,7 @@ rag:
 | `rag.sso.oidc.auto-link-verified-email` | `false` | 仅在 SINGLE 模式且邮箱已验证时允许自动绑定到默认租户 |
 | `rag.sso.oidc.unknown-kid-cooldown-seconds` | `30` | 未知 `kid` 触发 JWKS 刷新后的冷却时间，防随机 kid 攻击 |
 | `rag.sso.oidc.cookie-secure` | `false` | HTTPS 部署应设为 `true` |
+| `rag.sso.oidc.mcp-resource-uri` | 空 | MCP OAuth audience/resource 显式 URI；为空时取当前 origin + `/mcp` |
 
 ## HTTP 端点
 
@@ -98,6 +99,25 @@ STRICT 模式下未绑定的 `(issuer, subject)` 返回 `403` 与错误码 `OIDC
 前端不把任何 token 写入 `localStorage` / `sessionStorage`：会话完全依赖浏览器
 HttpOnly Cookie，CSRF token 只存在于 React 内存态，写请求通过 `X-CSRF-Token` 回传。
 SSO 主体只映射到租户工作台角色（必要时收敛到租户用户可访问路由），不获得平台 root 权限。
+
+## MCP OAuth 2.1 Resource Server
+
+开启 SSO 后，MCP 端点除既有短时 API Key Bearer 外，还接受标准 OAuth 2.1 Bearer JWT。
+`GET /.well-known/oauth-protected-resource` 与 `GET /.well-known/oauth-protected-resource/mcp`
+无需认证，返回 RFC 9728 元数据：`resource`、`authorization_servers`、`bearer_methods_supported`
+与 `scopes_supported`。`resource` 默认取当前请求 origin + `/mcp`，可用
+`rag.sso.oidc.mcp-resource-uri` 显式覆盖。
+
+匿名访问 `/mcp` 返回 `401`，并带 `WWW-Authenticate: Bearer resource_metadata="…"` 挑战头。
+Bearer JWT 复用 RSA JWKS 验签，要求 `iss` 等于 issuer、`exp` 未过期、`sub` 非空，
+且 `aud` 匹配 origin + `/mcp`、`mcp-resource-uri` 或 `client-id`；随后按
+`rag_oidc_identity_bindings` 查找绑定租户，并验证租户状态为 ACTIVE。
+OAuth 主体只映射到租户工作台角色，绝不获得平台 root 权限。
+
+MCP Bearer JWT 仍受 `rag.mcp.max-token-ttl`（默认 15 分钟、硬上限 60 分钟）约束；
+IdP 签发 60 分钟 access token 时需同步提高该配置，否则会在边缘返回 `401`。
+
+未开启 SSO 时，可选 SPI 不存在，MCP 仍只接受原有短时 API Key，行为完全不变。
 
 ## 运营方控制台边界
 

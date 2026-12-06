@@ -48,6 +48,7 @@ Required fields are `issuer-uri`, `client-id`, `redirect-uri`, plus either `stat
 | `rag.sso.oidc.auto-link-verified-email` | `false` | Auto-link verified email to the default tenant, SINGLE only |
 | `rag.sso.oidc.unknown-kid-cooldown-seconds` | `30` | Cooldown after an unknown `kid` triggers JWKS refresh |
 | `rag.sso.oidc.cookie-secure` | `false` | Set to `true` for HTTPS deployments |
+| `rag.sso.oidc.mcp-resource-uri` | empty | Explicit MCP OAuth audience/resource URI; defaults to the request origin + `/mcp` |
 
 ## HTTP Endpoints
 
@@ -107,6 +108,25 @@ An authenticated user sees subject, tenant, and role in the sidebar, can call
 The frontend never writes a token to `localStorage` or `sessionStorage`: the session lives entirely
 in browser HttpOnly cookies, while the CSRF token stays in React memory and is echoed back through
 `X-CSRF-Token`. SSO principals map only to tenant-workspace roles, never to platform root authority.
+
+## MCP OAuth 2.1 Resource Server
+
+With SSO enabled, the MCP endpoint accepts standard OAuth 2.1 Bearer JWTs in addition to the existing
+short-lived API-key Bearer credentials. `GET /.well-known/oauth-protected-resource` and
+`GET /.well-known/oauth-protected-resource/mcp` are public and return RFC 9728 metadata with
+`resource`, `authorization_servers`, `bearer_methods_supported`, and `scopes_supported`. The resource
+defaults to the request origin plus `/mcp` and can be overridden with `rag.sso.oidc.mcp-resource-uri`.
+
+Anonymous `/mcp` requests receive `401` with a `WWW-Authenticate: Bearer resource_metadata="..."`
+challenge. Bearer JWTs reuse RSA JWKS verification and require `iss` to match the issuer, an unexpired
+`exp`, a non-empty `sub`, and an `aud` matching origin + `/mcp`, the configured resource URI, or the
+client ID. The bound tenant is then loaded from `rag_oidc_identity_bindings` and must be ACTIVE.
+OAuth principals map to tenant-workspace roles only, never to platform root authority.
+
+MCP Bearer JWTs remain subject to `rag.mcp.max-token-ttl` (15 minutes by default, 60-minute hard
+cap). Raise this setting when the IdP issues 60-minute access tokens, or the edge returns `401`.
+
+When SSO is disabled, the optional SPI is absent and MCP accepts only the original short-lived API key.
 
 ## Operator Console Boundary
 

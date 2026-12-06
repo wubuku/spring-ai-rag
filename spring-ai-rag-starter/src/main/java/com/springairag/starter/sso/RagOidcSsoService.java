@@ -266,6 +266,24 @@ public final class RagOidcSsoService {
                 session.csrfTokenHash().getBytes(StandardCharsets.UTF_8));
     }
 
+    /** 供 MCP Bearer 认证复用同一张身份绑定表（只读、ACTIVE）。 */
+    public List<Binding> activeBindings(String issuer, String subject) {
+        return jdbcTemplate.query(BINDING_SELECT, BINDING_MAPPER, issuer, subject);
+    }
+
+    /** MCP Bearer 必须确认目标租户仍为 ACTIVE 且未软删；任何查询失败都 fail-closed。 */
+    public boolean isTenantActive(String tenantId) {
+        try {
+            Boolean active = jdbcTemplate.queryForObject(
+                    "SELECT EXISTS (SELECT 1 FROM rag_tenant WHERE tenant_id = ? "
+                            + "AND status = 'ACTIVE' AND deleted_at IS NULL)",
+                    Boolean.class, tenantId);
+            return Boolean.TRUE.equals(active);
+        } catch (org.springframework.dao.DataAccessException e) {
+            return false;
+        }
+    }
+
     /** 会话滑动过期：永不突破 absolute_expires_at。 */
     public void touch(String sessionIdHash) {
         jdbcTemplate.update(

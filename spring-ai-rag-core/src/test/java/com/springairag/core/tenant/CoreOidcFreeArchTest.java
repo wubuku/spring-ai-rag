@@ -43,6 +43,9 @@ class CoreOidcFreeArchTest {
                         "核心不得存在 OIDC 类文件: " + file);
                 String source = Files.readString(file);
                 for (String line : source.split("\\R")) {
+                    // 显式白名单：McpOAuthBearerAuthenticator 是核心内定义的通用可选 SPI，
+                    // 只描述契约，不引入任何 IdP / JWT 实现依赖。
+                    if (line.contains("McpOAuthBearerAuthenticator")) continue;
                     assertFalse(FORBIDDEN_IMPORT.matcher(line).find(),
                             "核心不得引入 OIDC/OAuth 依赖: " + file + " -> " + line);
                     assertFalse(FORBIDDEN_TYPE.matcher(line).find(),

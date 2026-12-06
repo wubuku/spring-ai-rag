@@ -3,6 +3,7 @@ package com.springairag.core.mcp;
 import com.springairag.core.service.ApiKeyManagementService;
 import com.springairag.core.tenant.TenantMode;
 import io.modelcontextprotocol.server.McpServerFeatures;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -33,9 +34,11 @@ public class RagMcpServerConfiguration {
     public FilterRegistrationBean<McpTenantAuthFilter> mcpTenantAuthFilterRegistration(
             ApiKeyManagementService apiKeyManagementService,
             @Value("${rag.tenant.mode:SINGLE}") TenantMode tenantMode,
-            @Value("${rag.mcp.max-token-ttl:15m}") Duration maxTokenTtl) {
+            @Value("${rag.mcp.max-token-ttl:15m}") Duration maxTokenTtl,
+            ObjectProvider<McpOAuthBearerAuthenticator> oauthAuthenticators) {
         McpTenantAuthFilter filter = new McpTenantAuthFilter(
-                apiKeyManagementService, tenantMode, maxTokenTtl);
+                apiKeyManagementService, tenantMode, maxTokenTtl,
+                oauthAuthenticators.getIfAvailable());
         FilterRegistrationBean<McpTenantAuthFilter> registration =
                 new FilterRegistrationBean<>(filter);
         registration.addUrlPatterns(McpTenantAuthFilter.MCP_PATH, "/mcp/*");

@@ -44,19 +44,28 @@ public class McpTenantAuthFilter extends OncePerRequestFilter {
     private final ApiKeyManagementService apiKeyService;
     private final TenantMode mode;
     private final Duration maxTokenTtl;
+    private final McpOAuthBearerAuthenticator oauthAuthenticator;
 
     public McpTenantAuthFilter(ApiKeyManagementService apiKeyService, TenantMode mode,
                                Duration maxTokenTtl) {
+        this(apiKeyService, mode, maxTokenTtl, null);
+    }
+
+    public McpTenantAuthFilter(ApiKeyManagementService apiKeyService, TenantMode mode) {
+        this(apiKeyService, mode, DEFAULT_TOKEN_TTL);
+    }
+
+    /** 宿主层可选 OAuth Bearer 认证；传 null 时行为与旧版本完全一致。 */
+    public McpTenantAuthFilter(ApiKeyManagementService apiKeyService, TenantMode mode,
+                               Duration maxTokenTtl,
+                               McpOAuthBearerAuthenticator oauthAuthenticator) {
         if (apiKeyService == null) {
             throw new IllegalArgumentException("MCP requires a database credential service");
         }
         this.apiKeyService = apiKeyService;
         this.mode = mode == null ? TenantMode.SINGLE : mode;
         this.maxTokenTtl = clampTokenTtl(maxTokenTtl);
-    }
-
-    public McpTenantAuthFilter(ApiKeyManagementService apiKeyService, TenantMode mode) {
-        this(apiKeyService, mode, DEFAULT_TOKEN_TTL);
+        this.oauthAuthenticator = oauthAuthenticator;
     }
 
     static Duration clampTokenTtl(Duration configured) {
@@ -79,14 +88,32 @@ public class McpTenantAuthFilter extends OncePerRequestFilter {
         }
 
         AuthenticatedApiPrincipal principal;
-        try {
-            // 每次调用都向凭据存储重新认证：撤权 / 轮换 / 过期立即生效，不缓存 ACL。
-            principal = apiKeyService.authenticate(token);
-        } catch (RuntimeException e) {
-            write(request, response, HttpStatus.SERVICE_UNAVAILABLE,
-                    "CREDENTIAL_SERVICE_UNAVAILABLE",
-                    "MCP credential service is unavailable.");
-            return;
+        if (oauthAuthenticator != null && isJwt(token)) {
+            // OAuth 2.1 Bearer JWT：由宿主 SPI 验签与查绑定；失败不回退到 API Key 路径。
+            try {
+                Optional<AuthenticatedApiPrincipal> oauthPrincipal =
+                        oauthAuthenticator.authenticate(token, request);
+                if (oauthPrincipal.isEmpty()) {
+                    write(request, response, HttpStatus.UNAUTHORIZED,
+                            "UNAUTHORIZED", "Invalid MCP Bearer token.");
+                    return;
+                }
+                principal = oauthPrincipal.get();
+            } catch (RuntimeException e) {
+                write(request, response, HttpStatus.UNAUTHORIZED,
+                        "UNAUTHORIZED", "Invalid MCP Bearer token.");
+                return;
+            }
+        } else {
+            try {
+                // 每次调用都向凭据存储重新认证：撤权 / 轮换 / 过期立即生效，不缓存 ACL。
+                principal = apiKeyService.authenticate(token);
+            } catch (RuntimeException e) {
+                write(request, response, HttpStatus.SERVICE_UNAVAILABLE,
+                        "CREDENTIAL_SERVICE_UNAVAILABLE",
+                        "MCP credential service is unavailable.");
+                return;
+            }
         }
         if (principal == null) {
             write(request, response, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Invalid MCP credential.");
@@ -172,6 +199,22 @@ public class McpTenantAuthFilter extends OncePerRequestFilter {
         return !expiry.isAfter(now.plus(maxTokenTtl));
     }
 
+    /** 仅三段式且各段非空才当成 JWT；普通短时 API Key 一律走既有路径。 */
+    private static boolean isJwt(String token) {
+        String[] parts = token.split("\\.", -1);
+        return parts.length == 3
+                && !parts[0].isBlank() && !parts[1].isBlank() && !parts[2].isBlank();
+    }
+
+    private static String origin(HttpServletRequest request) {
+        String scheme = request.getScheme();
+        String host = request.getServerName();
+        int port = request.getServerPort();
+        boolean defaultPort = ("http".equals(scheme) && port == 80)
+                || ("https".equals(scheme) && port == 443);
+        return scheme + "://" + host + (defaultPort ? "" : ":" + port);
+    }
+
     private String bearerCredential(HttpServletRequest request) {
         String authorization = request.getHeader("Authorization");
         if (authorization == null || authorization.isBlank()) {
@@ -188,6 +231,13 @@ public class McpTenantAuthFilter extends OncePerRequestFilter {
 
     private void write(HttpServletRequest request, HttpServletResponse response,
                        HttpStatus status, String errorCode, String message) throws IOException {
+        if (status == HttpStatus.UNAUTHORIZED && oauthAuthenticator != null) {
+            String metadataUrl = oauthAuthenticator.resourceMetadataUrl(request)
+                    .orElseGet(() -> origin(request)
+                            + "/.well-known/oauth-protected-resource");
+            response.setHeader("WWW-Authenticate",
+                    "Bearer resource_metadata=\"" + metadataUrl + "\"");
+        }
         FailureClassHttpSupport.apply(response, status.value(), errorCode);
         NativeErrorResponseWriter.write(
                 OBJECT_MAPPER, request, response, status.value(), errorCode, message);

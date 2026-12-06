@@ -67,6 +67,20 @@ public class RagOidcAutoConfiguration {
     }
 
     @Bean
+    @ConditionalOnMissingBean(RagOidcMcpBearerAuthenticator.class)
+    public RagOidcMcpBearerAuthenticator ragOidcMcpBearerAuthenticator(
+            RagOidcProperties properties, RagOidcClient client, RagOidcSsoService service) {
+        return new RagOidcMcpBearerAuthenticator(properties, client, service);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(RagMcpOAuthProtectedResourceController.class)
+    public RagMcpOAuthProtectedResourceController ragMcpOAuthProtectedResourceController(
+            RagOidcProperties properties) {
+        return new RagMcpOAuthProtectedResourceController(properties);
+    }
+
+    @Bean
     @ConditionalOnMissingBean(name = "oidcSessionAuthFilterRegistration")
     public FilterRegistrationBean<OidcSessionAuthFilter> oidcSessionAuthFilterRegistration(
             RagOidcProperties properties, RagOidcSsoService service,
