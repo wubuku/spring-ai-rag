@@ -574,6 +574,10 @@ rag:
       max-retrieval-queries: ${RAG_CHAT_KNOWLEDGE_MAX_RETRIEVAL_QUERIES:3}
       allow-empty-context: false
       evidence-safety-enabled: ${RAG_CHAT_KNOWLEDGE_EVIDENCE_SAFETY_ENABLED:true}
+      # true 时在流式 KNOWLEDGE 模式下缓冲整段答案直到引用校验完成再一次性发出；
+      # 设为 false 时立即逐 token 流式输出（与 AnythingLLM/OpenAI 流式体验一致），
+      # 结束 chunk 仍附带完整 evidenceAssessment 与 sources。
+      defer-streaming-for-evidence-safety: ${RAG_CHAT_KNOWLEDGE_DEFER_STREAMING_FOR_EVIDENCE_SAFETY:true}
       safe-answer-text: ${RAG_CHAT_KNOWLEDGE_SAFE_ANSWER_TEXT:根据当前授权范围内可检索到的资料，无法确认该问题的答案。请补充更具体的信息，或提供相关资料后再试。}
       max-buffered-answer-chars: ${RAG_CHAT_KNOWLEDGE_MAX_BUFFERED_ANSWER_CHARS:64000}
     agent:

@@ -662,7 +662,10 @@ public class ChatExecutionService {
         AtomicReference<ChatClientResponse> lastResponse =
                 new AtomicReference<>();
         AtomicBoolean attemptFinished = new AtomicBoolean();
-        boolean deferKnowledgeContent = command.mode() == ChatMode.KNOWLEDGE || command.answerRequirements() != null;
+        boolean deferKnowledgeContent = (command.mode() == ChatMode.KNOWLEDGE
+                && ragProperties.getChat().getKnowledge().isEvidenceSafetyEnabled()
+                && ragProperties.getChat().getKnowledge().isDeferStreamingForEvidenceSafety())
+                || command.answerRequirements() != null;
         AtomicBoolean streamBufferExceeded = new AtomicBoolean();
         Flux<ChatClientResponse> streamResponses = invokeStream(attempt, command);
         if (lease != null) {
@@ -710,7 +713,8 @@ public class ChatExecutionService {
                                     : lastResponse.get(),
                             deferKnowledgeContent && !streamBufferExceeded.get()
                                     ? knowledgeAnswer.toString() : null,
-                            streamBufferExceeded.get()))
+                            streamBufferExceeded.get(),
+                            deferKnowledgeContent))
                             .doOnNext(event -> sink.tryEmitNext(event))
                             .then()))
                     .subscribe(
@@ -791,7 +795,8 @@ public class ChatExecutionService {
             ChatSessionCoordinator.LeaseHandle lease,
             ChatClientResponse response,
             String bufferedAnswer,
-            boolean streamBufferExceeded) {
+            boolean streamBufferExceeded,
+            boolean contentDeferred) {
         if (response == null
                 || response.chatResponse() == null
                 || response.chatResponse().getResult() == null
@@ -826,7 +831,7 @@ public class ChatExecutionService {
         result = withExecutionBudgetMetadata(result, command.executionBudget());
         List<ChatEvent> events = new ArrayList<>(
                 attempt.retrievalContext().trace().drainToolEvents());
-        if ((command.mode() == ChatMode.KNOWLEDGE || command.answerRequirements() != null)
+        if (contentDeferred
                 && result.answer() != null
                 && !result.answer().isEmpty()) {
             events.add(new ChatEvent.ContentDelta(result.answer()));

@@ -689,6 +689,7 @@ public class RagChatProperties {
         private int maxRetrievalQueries = 3;
         private boolean allowEmptyContext = false;
         private boolean evidenceSafetyEnabled = true;
+        private boolean deferStreamingForEvidenceSafety = true;
         private String safeAnswerText = "根据当前授权范围内可检索到的资料，无法确认该问题的答案。请补充更具体的信息，或提供相关资料后再试。";
         private int maxBufferedAnswerChars = 64_000;
 
@@ -762,6 +763,14 @@ public class RagChatProperties {
 
         public void setEvidenceSafetyEnabled(boolean evidenceSafetyEnabled) {
             this.evidenceSafetyEnabled = evidenceSafetyEnabled;
+        }
+
+        public boolean isDeferStreamingForEvidenceSafety() {
+            return deferStreamingForEvidenceSafety;
+        }
+
+        public void setDeferStreamingForEvidenceSafety(boolean deferStreamingForEvidenceSafety) {
+            this.deferStreamingForEvidenceSafety = deferStreamingForEvidenceSafety;
         }
 
         public String getSafeAnswerText() {

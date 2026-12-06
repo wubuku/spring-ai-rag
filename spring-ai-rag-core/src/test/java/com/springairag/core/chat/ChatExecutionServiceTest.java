@@ -940,6 +940,47 @@ class ChatExecutionServiceTest {
         assertEquals(null, workerLeakedContext.get());
     }
 
+    @Test
+    void knowledgeStreamEmitsIncrementalDeltasWithoutDuplicatingWhenDeferDisabled() {
+        RagProperties liveProps = new RagProperties();
+        liveProps.getChat().getKnowledge().setDeferStreamingForEvidenceSafety(false);
+        ChatExecutionService liveStreamService = new ChatExecutionService(
+                modelRouter,
+                clientFactory,
+                knowledgeSearchTool,
+                historyRepository,
+                domainExtensions,
+                promptCustomizers,
+                documentMapper,
+                new ObjectMapper(),
+                liveProps,
+                null,
+                null);
+        liveStreamService.setCitationValidator(new CitationValidator());
+
+        ChatModelRouter.ChatModelCandidate candidate =
+                candidate("knowledge-stream-model", true, false, false);
+        AuthorizedRetrievalContext context = context();
+        StreamClientFixture client = streamClientFixture(Flux.just(
+                streamResponse("第一段 ", Map.of()),
+                streamResponse("第二段 [c1]", Map.of())));
+        when(modelRouter.orderedCandidateDescriptors(isNull()))
+                .thenReturn(List.of(candidate));
+        when(clientFactory.create(any(), same(candidate), anyList()))
+                .thenReturn(new ModeAwareChatClientFactory.Attempt(
+                        client.client(), candidate, context, null));
+
+        List<ChatEvent> events = liveStreamService.stream(
+                command(ChatMode.KNOWLEDGE, null)).collectList().block();
+        List<String> deltas = events.stream()
+                .filter(ChatEvent.ContentDelta.class::isInstance)
+                .map(e -> ((ChatEvent.ContentDelta) e).content())
+                .toList();
+
+        assertEquals(List.of("第一段 ", "第二段 [c1]"), deltas);
+        assertTrue(events.stream().anyMatch(ChatEvent.Completed.class::isInstance));
+    }
+
     private ChatCommand command(ChatMode mode, String modelRef) {
         ChatPrincipal principal = ChatPrincipal.local();
         return new ChatCommand(
