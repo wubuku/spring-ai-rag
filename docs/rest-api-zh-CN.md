@@ -652,7 +652,8 @@ Collection，服务端有效 `maxResults` 须在 selected 数量到 100 之间�
 ### 宽松兼容模式（LENIENT）
 
 默认 `STRICT` 保持以上 fail-closed 行为。设置
-`RAG_OPENAI_COMPATIBILITY_PARAMETER_MODE=LENIENT` 后，仅针对**纯对话**客户端放宽无害字段：
+`RAG_OPENAI_COMPATIBILITY_PARAMETER_MODE=LENIENT` 后，允许将 RAG 服务作为 OpenAI 兼容
+LLM 供应商接入纯对话或固定附带工具声明的外部客户端：
 
 - `stream_options`：只接受 `{"include_usage": true|false}`；当 `stream=true` 且
   `include_usage=true` 时，在 `data: [DONE]` 前发送标准 usage chunk
@@ -663,11 +664,21 @@ Collection，服务端有效 `maxResults` 须在 selected 数量到 100 之间�
 - 可忽略并回报的标准字段：`presence_penalty`、`frequency_penalty`、`stop`、`seed`、
   `user`、`store`、`metadata`、`service_tier`、`reasoning_effort`、`logprobs`、
   `top_logprobs` 以及 `message.name`。
+- 可选 `RAG_OPENAI_COMPATIBILITY_IGNORE_CLIENT_TOOLS=true`（仅在 `LENIENT` 下生效，默认
+  `false`）：允许固定发送 `tools`、`tool_choice`、`functions`、`function_call`、
+  `parallel_tool_calls` 的外部 Agent/IDE 客户端直连，服务端受控忽略这些工具声明字段并
+  写入 `X-RAG-Ignored-Parameters`，不会伪造工具调用；`STRICT` 模式或关闭该开关时仍返回
+  `400 unsupported_parameter`。
+- 实时逐 token 流式输出：`KNOWLEDGE` 模式默认先缓存全文完成证据安全门再发送；设置
+  `RAG_CHAT_KNOWLEDGE_DEFER_STREAMING_FOR_EVIDENCE_SAFETY=false` 后，未携带
+  `Idempotency-Key` 的 `stream=true` 请求将上游模型分片实时透传给客户端（结束时不再重复
+  发送全文），同时继续在尾包与 usage 分片中输出 `rag.evidenceAssessment`、`rag.sources`、
+  `rag.citationRegistry` 与 `usage`。
 - 被忽略字段按字典序写入响应头 `X-RAG-Ignored-Parameters`（逗号分隔）；流式与非流式、
   幂等重放均返回同一响应头。
-- **任何模式下都继续 400 fail-closed**：`tools`、`tool_choice`、`functions`、
-  `function_call`、`response_format`、`n != 1`、`role=tool`/`tool_calls`、非文本多模态
-  content parts、`rag.*` 未知字段与其他未声明的未知顶层字段（防止拼写错误被静默吞掉）。
+- **任何模式下都继续 400 fail-closed**：`response_format`、`n != 1`、`role=tool` /
+  `tool_calls`、非文本多模态 content parts、`rag.*` 未知字段与其他未声明的未知顶层字段
+  （防止拼写错误被静默吞掉）。
 - `Idempotency-Key` 指纹只包含会改变执行/响应形状的输入；被忽略参数不改变指纹，
   `include_usage=true` 会改变指纹以保证重放一致。
 

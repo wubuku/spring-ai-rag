@@ -219,6 +219,7 @@ rag:
   openai-compatibility:
     enabled: ${RAG_OPENAI_COMPATIBILITY_ENABLED:false}
     parameter-mode: ${RAG_OPENAI_COMPATIBILITY_PARAMETER_MODE:STRICT}
+    ignore-client-tools: ${RAG_OPENAI_COMPATIBILITY_IGNORE_CLIENT_TOOLS:false}
     require-explicit-scope: ${RAG_OPENAI_REQUIRE_EXPLICIT_SCOPE:false}
     models:
       rag-default:
@@ -233,14 +234,20 @@ rag:
 |------|--------|------|
 | `rag.openai-compatibility.enabled` | `false` | 注册 `/v1/models` 与 `/v1/chat/completions` |
 | `rag.openai-compatibility.parameter-mode` | `STRICT` | 参数兼容模式；`LENIENT` 只接受明确白名单中的无害字段并在 `X-RAG-Ignored-Parameters` 回报，能力类字段仍 fail-closed |
+| `rag.openai-compatibility.ignore-client-tools` | `false` | 仅在 `LENIENT` 模式下生效；开启后受控忽略客户端附带的 `tools`/`tool_choice`/`functions`/`function_call`/`parallel_tool_calls` 并在 `X-RAG-Ignored-Parameters` 回报，便于固定附带工具声明的 OpenAI 客户端直连 |
 | `rag.openai-compatibility.require-explicit-scope` | `false` | 要求每个请求显式提供 `rag.scope` 或 Collection Header |
 | `rag.openai-compatibility.models.<alias>.candidates` | `[]` | 内部 `provider/modelId` 候选链；空列表使用全局 primary/fallback |
 | `rag.openai-compatibility.models.<alias>.mode` | `KNOWLEDGE` | alias 的默认 Chat 模式 |
 | `rag.openai-compatibility.models.<alias>.memory` | `STATELESS` | alias 的默认记忆模式 |
 | `allow-request-*-override` | `false` | 是否允许请求覆盖 alias 的 mode/memory |
 
-当前是 text-only、`n=1` 的受控预览；不支持的 OpenAI 参数会明确返回兼容错误信封，
-不会静默忽略。协议与范围示例见 [REST API](rest-api-zh-CN.md)。
+需要将 RAG 服务直接作为 OpenAI 兼容 LLM 供应商接入外部聊天或 Agent 客户端，并获得实时逐 token 流式输出时，最小组合配置为：
+`RAG_OPENAI_COMPATIBILITY_ENABLED=true`、`RAG_OPENAI_COMPATIBILITY_PARAMETER_MODE=LENIENT`、
+`RAG_OPENAI_COMPATIBILITY_IGNORE_CLIENT_TOOLS=true` 与
+`RAG_CHAT_KNOWLEDGE_DEFER_STREAMING_FOR_EVIDENCE_SAFETY=false`。
+
+当前是 text-only、`n=1` 的受控预览；未允许的 OpenAI 参数会明确返回兼容错误信封，
+不会静默忽略。协议与范围示例见 [REST API](rest-api-zh-CN.md#openai-chat-completions-兼容预览)。
 
 ## 嵌入模型配置
 
@@ -880,6 +887,7 @@ rag:
       max-retrieval-queries: 3
       allow-empty-context: false
       evidence-safety-enabled: true
+      defer-streaming-for-evidence-safety: ${RAG_CHAT_KNOWLEDGE_DEFER_STREAMING_FOR_EVIDENCE_SAFETY:true}
       safe-answer-text: 根据当前授权范围内可检索到的资料，无法确认该问题的答案。请补充更具体的信息，或提供相关资料后再试。
       max-buffered-answer-chars: 64000
     agent:
@@ -945,6 +953,7 @@ rag:
 | `rag.chat.knowledge.max-retrieval-queries` | `3` | 每个 `KNOWLEDGE` attempt 最多计划的检索 query 数，范围 `1..5`；可用 `RAG_CHAT_KNOWLEDGE_MAX_RETRIEVAL_QUERIES` 覆盖 |
 | `rag.chat.knowledge.allow-empty-context` | `false` | false 时，零召回会向模型注入明确的“无证据”指令 |
 | `rag.chat.knowledge.evidence-safety-enabled` | `true` | `KNOWLEDGE` 是否启用确定性证据安全门；仅建议作为应急开关，覆盖 `RAG_CHAT_KNOWLEDGE_EVIDENCE_SAFETY_ENABLED` |
+| `rag.chat.knowledge.defer-streaming-for-evidence-safety` | `true` | `true` 时流式 `KNOWLEDGE` 先缓存全文待证据安全门通过后再输出；设为 `false` 时直接逐 token 透传上游流（结束时不再重复输出全文），仍照常输出 `evidenceAssessment`/`sources`/`usage`，覆盖 `RAG_CHAT_KNOWLEDGE_DEFER_STREAMING_FOR_EVIDENCE_SAFETY` |
 | `rag.chat.knowledge.safe-answer-text` | 固定中文安全回答 | 证据不足或评估不可用时返回的受控回答；不能为空，覆盖 `RAG_CHAT_KNOWLEDGE_SAFE_ANSWER_TEXT` |
 | `rag.chat.knowledge.max-buffered-answer-chars` | `64000` | 流式 `KNOWLEDGE` 在证据评估前允许缓存的答案字符上限，范围 `1024..262144`；覆盖 `RAG_CHAT_KNOWLEDGE_MAX_BUFFERED_ANSWER_CHARS` |
 | `rag.chat.agent.enabled` | `true` | 是否启用 `AGENT` 模式 |

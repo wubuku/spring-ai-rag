@@ -236,6 +236,7 @@ rag:
   openai-compatibility:
     enabled: ${RAG_OPENAI_COMPATIBILITY_ENABLED:false}
     parameter-mode: ${RAG_OPENAI_COMPATIBILITY_PARAMETER_MODE:STRICT}
+    ignore-client-tools: ${RAG_OPENAI_COMPATIBILITY_IGNORE_CLIENT_TOOLS:false}
     require-explicit-scope: ${RAG_OPENAI_REQUIRE_EXPLICIT_SCOPE:false}
     models:
       rag-default:
@@ -250,16 +251,23 @@ rag:
 |----------|---------|-------------|
 | `rag.openai-compatibility.enabled` | `false` | Register `/v1/models` and `/v1/chat/completions` |
 | `rag.openai-compatibility.parameter-mode` | `STRICT` | Parameter compatibility mode; `LENIENT` accepts only an explicit allow-list of harmless fields and reports them in `X-RAG-Ignored-Parameters`; capability fields still fail closed |
+| `rag.openai-compatibility.ignore-client-tools` | `false` | Active only under `LENIENT`; controlled-ignores client-supplied `tools`, `tool_choice`, `functions`, `function_call`, and `parallel_tool_calls` and reports them in `X-RAG-Ignored-Parameters` so tool-declaring OpenAI clients can connect directly |
 | `rag.openai-compatibility.require-explicit-scope` | `false` | Require every request to supply `rag.scope` or a Collection header |
 | `rag.openai-compatibility.models.<alias>.candidates` | `[]` | Internal `provider/modelId` candidate chain; empty uses the global primary/fallback |
 | `rag.openai-compatibility.models.<alias>.mode` | `KNOWLEDGE` | Default Chat mode for the alias |
 | `rag.openai-compatibility.models.<alias>.memory` | `STATELESS` | Default memory mode for the alias |
 | `allow-request-*-override` | `false` | Whether the request may override alias mode/memory |
 
-The current controlled preview is text-only and supports `n=1`. Unsupported
+To expose the RAG service as an OpenAI-compatible LLM provider for external chat or agent
+clients with live token-by-token streaming, the minimal combination is:
+`RAG_OPENAI_COMPATIBILITY_ENABLED=true`, `RAG_OPENAI_COMPATIBILITY_PARAMETER_MODE=LENIENT`,
+`RAG_OPENAI_COMPATIBILITY_IGNORE_CLIENT_TOOLS=true`, and
+`RAG_CHAT_KNOWLEDGE_DEFER_STREAMING_FOR_EVIDENCE_SAFETY=false`.
+
+The current controlled preview is text-only and supports `n=1`. Disallowed
 OpenAI parameters return an explicit compatible error envelope instead of
-being silently ignored. See [REST API](rest-api.md) for protocol and scope
-examples.
+being silently ignored. See [REST API](rest-api.md#openai-chat-completions-compatibility-preview)
+for protocol and scope examples.
 
 ## Embedding Model Configuration
 
@@ -988,6 +996,7 @@ rag:
       max-retrieval-queries: 3
       allow-empty-context: false
       evidence-safety-enabled: true
+      defer-streaming-for-evidence-safety: ${RAG_CHAT_KNOWLEDGE_DEFER_STREAMING_FOR_EVIDENCE_SAFETY:true}
       safe-answer-text: "根据当前授权范围内可检索到的资料，无法确认该问题的答案。请补充更具体的信息，或提供相关资料后再试。"
       max-buffered-answer-chars: 64000
     agent:
@@ -1053,6 +1062,7 @@ rag:
 | `rag.chat.knowledge.max-retrieval-queries` | `3` | Maximum planned retrieval queries per `KNOWLEDGE` attempt, bounded to `1..5`; override with `RAG_CHAT_KNOWLEDGE_MAX_RETRIEVAL_QUERIES` |
 | `rag.chat.knowledge.allow-empty-context` | `false` | When false, an empty retrieval result produces an explicit no-evidence instruction |
 | `rag.chat.knowledge.evidence-safety-enabled` | `true` | Enables the deterministic evidence safety gate for `KNOWLEDGE`; emergency override `RAG_CHAT_KNOWLEDGE_EVIDENCE_SAFETY_ENABLED` |
+| `rag.chat.knowledge.defer-streaming-for-evidence-safety` | `true` | When `true`, `KNOWLEDGE` streaming buffers the full answer until the evidence safety gate finishes; set to `false` to pass upstream tokens through live (without duplicating the full answer at completion) while still emitting `evidenceAssessment`, `sources`, and `usage`; override `RAG_CHAT_KNOWLEDGE_DEFER_STREAMING_FOR_EVIDENCE_SAFETY` |
 | `rag.chat.knowledge.safe-answer-text` | Fixed Chinese safe answer | Controlled answer returned when evidence is insufficient or evaluation is unavailable; non-blank; override `RAG_CHAT_KNOWLEDGE_SAFE_ANSWER_TEXT` |
 | `rag.chat.knowledge.max-buffered-answer-chars` | `64000` | Maximum answer characters buffered before `KNOWLEDGE` stream evidence assessment, `1024..262144`; override `RAG_CHAT_KNOWLEDGE_MAX_BUFFERED_ANSWER_CHARS` |
 | `rag.chat.agent.enabled` | `true` | Enable `AGENT` mode |

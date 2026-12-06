@@ -26,7 +26,7 @@
 - **全文检索策略**：可配置 `auto`（自动检测）/ `pg_jieba` / `pg_trgm` / `none`
 - **三种对话模式**：KNOWLEDGE 使用 Spring AI Modular RAG，AGENT 使用 Tool Calling，PLAIN 不检索
 - **运行时多模型路由**：每次对话可选择已配置的 OpenAI 兼容或 Anthropic 模型
-- **OpenAI 兼容预览**：可选 `/v1/models` 与 `/v1/chat/completions`，Collection 按请求指定
+- **OpenAI 兼容 LLM 服务预览**：可选 `/v1/models` 与 `/v1/chat/completions`，支持将 RAG 作为标准 OpenAI LLM 供应商接入（含 `LENIENT` 参数模式、可选 `ignore-client-tools`、实时逐 token 流式输出与请求级 Collection 范围），见[REST API](docs/rest-api-zh-CN.md#openai-chat-completions-兼容预览)与[配置参考](docs/configuration-zh-CN.md#openai-chat-completions-服务端兼容)
 - **持久化 Embedding Jobs**：可选重嵌入队列，支持 lease、重试、取消与活动任务合并
 - **JSONB 结构化检索**：调用者提供 JSONB payload 与自然语言描述，并支持 containment 过滤
 - **领域扩展**：实现 `DomainRagExtension` 注入领域 Prompt 和检索策略

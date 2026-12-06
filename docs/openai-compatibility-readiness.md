@@ -477,3 +477,17 @@ contract is unchanged.
   (`.verification/openai-sdk-e2e/20261206-232844/summary.md`); SSE, idempotency,
   authentication, and error envelopes all pass with the official Python and Node SDKs. Two
   new async TenantContext tests were added to `verify-openai-compatibility.sh` and pass.
+- Added opt-in `rag.openai-compatibility.ignore-client-tools` (`false` default, env
+  `RAG_OPENAI_COMPATIBILITY_IGNORE_CLIENT_TOOLS`, active only under `LENIENT`): allows
+  external agent/IDE clients that always attach `tools`, `tool_choice`, `functions`,
+  `function_call`, or `parallel_tool_calls` to connect to the RAG service directly as an
+  OpenAI-compatible LLM provider while reporting ignored fields in sorted order via
+  `X-RAG-Ignored-Parameters`; `response_format`, `n != 1`, `role=tool`/`tool_calls`,
+  multimodal parts, and unknown fields continue to fail closed with 400.
+- Added `rag.chat.knowledge.defer-streaming-for-evidence-safety` (`true` default, env
+  `RAG_CHAT_KNOWLEDGE_DEFER_STREAMING_FOR_EVIDENCE_SAFETY`): setting it to `false` streams
+  upstream `KNOWLEDGE` tokens live to the client without duplicating the full answer at
+  completion, while still emitting `rag.evidenceAssessment`, `rag.sources`,
+  `rag.citationRegistry`, and optional `usage` on the finish/usage chunks. Live end-to-end
+  verification against a real upstream router confirmed multiple incremental SSE chunks plus
+  `usage` and `[DONE]`, as well as end-to-end Q&A from a tool-declaring external client.

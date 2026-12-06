@@ -747,8 +747,8 @@ Current compatibility subset:
 ### Lenient parameter mode (LENIENT)
 
 `STRICT` (the default) keeps the fail-closed behavior above. Setting
-`RAG_OPENAI_COMPATIBILITY_PARAMETER_MODE=LENIENT` relaxes only harmless fields for
-pure-chat clients:
+`RAG_OPENAI_COMPATIBILITY_PARAMETER_MODE=LENIENT` allows exposing the RAG service as
+an OpenAI-compatible LLM provider for pure-chat or tool-declaring external clients:
 
 - `stream_options` is accepted only as `{"include_usage": true|false}`. With
   `stream=true` and `include_usage=true`, a standard usage chunk is emitted before
@@ -761,12 +761,23 @@ pure-chat clients:
 - Ignorable standard fields: `presence_penalty`, `frequency_penalty`, `stop`,
   `seed`, `user`, `store`, `metadata`, `service_tier`, `reasoning_effort`,
   `logprobs`, `top_logprobs`, and `message.name`.
+- Opt-in `RAG_OPENAI_COMPATIBILITY_IGNORE_CLIENT_TOOLS=true` (active only under
+  `LENIENT`, default `false`): allows external agent/IDE clients that always attach
+  `tools`, `tool_choice`, `functions`, `function_call`, or `parallel_tool_calls`
+  to connect directly; those tool-declaration fields are controlled-ignored and
+  reported in `X-RAG-Ignored-Parameters` without fabricating tool calls. Under
+  `STRICT` or when disabled, they continue to return `400 unsupported_parameter`.
+- Live token-by-token streaming: `KNOWLEDGE` mode buffers the full answer before
+  evidence safety gating by default; setting
+  `RAG_CHAT_KNOWLEDGE_DEFER_STREAMING_FOR_EVIDENCE_SAFETY=false` passes upstream
+  chunks through live for unkeyed `stream=true` requests (without duplicating the
+  full answer at completion), while still emitting `rag.evidenceAssessment`,
+  `rag.sources`, `rag.citationRegistry`, and `usage` on the finish/usage chunks.
 - Ignored fields are returned in sorted order in the `X-RAG-Ignored-Parameters`
   response header (comma-separated) for streaming, non-streaming, and keyed replay.
-- **Both modes continue to fail closed with 400** for `tools`, `tool_choice`,
-  `functions`, `function_call`, `response_format`, `n != 1`, `role=tool` /
-  `tool_calls`, non-text multimodal content parts, unknown `rag.*` fields, and
-  other undeclared top-level fields (so typos are not silently swallowed).
+- **Both modes continue to fail closed with 400** for `response_format`, `n != 1`,
+  `role=tool` / `tool_calls`, non-text multimodal content parts, unknown `rag.*`
+  fields, and other undeclared top-level fields (so typos are not silently swallowed).
 - The `Idempotency-Key` fingerprint covers only inputs that change execution or
   response shape: ignored parameters do not affect it, while
   `include_usage=true` does, keeping replay stable.

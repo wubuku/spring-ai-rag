@@ -402,3 +402,15 @@ operator recovery、告警与容量 runbook 仍属部署/生产 readiness，不�
   （`.verification/openai-sdk-e2e/20261206-232844/summary.md`），官方 Python/Node SDK
   的 SSE、幂等、认证与错误信封全部通过；新增 2 条异步 TenantContext 单测一并纳入
   `verify-openai-compatibility.sh` 并通过。
+- 可选工具声明忽略开关 `rag.openai-compatibility.ignore-client-tools`（默认 `false`，环境变量
+  `RAG_OPENAI_COMPATIBILITY_IGNORE_CLIENT_TOOLS`，仅在 `LENIENT` 下生效）：允许固定附带
+  `tools`/`tool_choice`/`functions`/`function_call`/`parallel_tool_calls` 的外部 Agent/IDE
+  客户端将 RAG 服务直接接入为 OpenAI 兼容 LLM 供应商，忽略字段按字典序回报在
+  `X-RAG-Ignored-Parameters`；`response_format`、`n != 1`、`role=tool`/`tool_calls`、多模态和
+  未知字段继续 400 fail-closed。
+- 实时逐 token 流式透传开关 `rag.chat.knowledge.defer-streaming-for-evidence-safety`（默认
+  `true`，环境变量 `RAG_CHAT_KNOWLEDGE_DEFER_STREAMING_FOR_EVIDENCE_SAFETY`）：设为 `false` 时，
+  `KNOWLEDGE` 流式请求直接把上游模型分片实时透传给客户端（完成时不再重复发送全文），同时保留
+  finish chunk 的 `rag.evidenceAssessment`/`rag.sources`/`rag.citationRegistry` 与可选 `usage`
+  chunk。真实上游路由端到端验证确认实时返回多个增量 SSE 分片并附带 `usage` 与 `[DONE]`，且
+  固定附带工具声明的外部客户端可正常完成多轮知识库问答。

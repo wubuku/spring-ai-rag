@@ -26,7 +26,7 @@ A general-purpose RAG (Retrieval-Augmented Generation) service framework built o
 - **Fulltext Strategy**: Configurable `auto` (auto-detect) / `pg_jieba` / `pg_trgm` / `none`
 - **Three Chat Modes**: KNOWLEDGE uses Spring AI Modular RAG, AGENT uses Tool Calling, and PLAIN skips retrieval
 - **Runtime Multi-Model Routing**: Select configured OpenAI-compatible or Anthropic models per chat request
-- **OpenAI Compatibility Preview**: Opt-in `/v1/models` and `/v1/chat/completions` with request-scoped Collections
+- **OpenAI-Compatible LLM Provider Preview**: Opt-in `/v1/models` and `/v1/chat/completions` exposing RAG as a standard OpenAI-compatible LLM provider (`LENIENT` parameter mode, opt-in `ignore-client-tools`, live token-by-token SSE streaming, and request-scoped Collections); see [REST API](docs/rest-api.md#openai-chat-completions-compatibility-preview) and [Configuration](docs/configuration.md#openai-chat-completions-server-compatibility)
 - **Durable Embedding Jobs**: Opt-in persistent re-embedding queue with leases, retries, cancellation, and coalescing
 - **JSONB Structured Retrieval**: Caller-owned JSONB payload plus natural-language retrieval text and containment filters
 - **Domain Extension**: Implement `DomainRagExtension` to inject domain prompts and retrieval strategies

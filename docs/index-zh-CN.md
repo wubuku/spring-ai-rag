@@ -44,7 +44,7 @@
 | 同步外部文档 / 内容源 | [外部文档同步 Client 指南](external-document-sync-client-guide-zh-CN.md) | [REST API 契约](rest-api-zh-CN.md#external-documents-idempotent-synchronization)、[一键生命周期验收](developer-reference-zh-CN.md#document-lifecycle-verification) |
 | 查看当前后续改进 / TODO | [TODO-zh-CN.md](TODO-zh-CN.md) | [英文 TODO](TODO.md) |
 | 评估 OpenAI Chat Completions 兼容现状、证据与改进优先级 | [OpenAI 兼容就绪度与代码库上下文](openai-compatibility-readiness-zh-CN.md) | [REST API 契约](rest-api-zh-CN.md#openai-chat-completions-兼容预览)、[配置参考](configuration-zh-CN.md) |
-| 接入 OpenAI 兼容预览 | [REST API：OpenAI 兼容预览](rest-api-zh-CN.md#openai-chat-completions-兼容预览) | [OpenAI 兼容就绪度与边界](openai-compatibility-readiness-zh-CN.md) |
+| 将 RAG 作为 OpenAI 兼容 LLM 服务接入（`/v1/chat/completions`、`LENIENT`、`ignore-client-tools`、实时逐 token 流式） | [REST API：OpenAI 兼容预览](rest-api-zh-CN.md#openai-chat-completions-兼容预览) | [配置参考：OpenAI 服务端兼容](configuration-zh-CN.md#openai-chat-completions-服务端兼容)、[OpenAI 兼容就绪度](openai-compatibility-readiness-zh-CN.md) |
 | 规划嵌入模型换模 / 向量迁移 | [项目上下文](project-context-zh-CN.md) | [架构文档](architecture-zh-CN.md) |
 | 使用 JSONB 结构化记录检索 | [REST API：JSONB Payload 检索](rest-api-zh-CN.md#json-结构化记录jsonb-payload-检索) | [外部文档同步 Client 指南](external-document-sync-client-guide-zh-CN.md) |
 | 运行持久化嵌入任务 / 质量回归 | [开发者参考](developer-reference-zh-CN.md) | [测试指南](testing-guide-zh-CN.md) |
