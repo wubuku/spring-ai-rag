@@ -1,1 +1,2 @@
 com.springairag.starter.GeneralRagAutoConfiguration
+com.springairag.starter.sso.RagOidcAutoConfiguration

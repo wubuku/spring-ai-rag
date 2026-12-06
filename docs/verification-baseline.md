@@ -379,6 +379,28 @@ CI runs the same rebuild and directory comparison in the WebUI job step
   `scripts/verify-multi-tenant-mvp-e2e.sh` is the disposable end-to-end entry;
   the single-tenant readiness gate remains independent.
 
+### 9.4 Host-layer OIDC SSO bridge (2026-12-06)
+
+- **Current status**: V89 adds three platform-global tables; the host-layer OIDC 1.0 BFF
+  (PKCE `S256`, RSA JWKS verification with a 30-second unknown-`kid` cooldown, and
+  Back-Channel Logout 1.0 with `nonce` forbidden) and the composite delegating
+  `OidcSessionTenantResolver` are implemented. The feature is off by default; when enabled,
+  a valid `rag_session` uses SSO and everything else falls back to the existing
+  `PrincipalTenantResolver` / `SingleTenantResolver`, leaving API and MCP credentials intact.
+- **Verification evidence**: `node scripts/verify-dependency-versions.mjs`, `./mvnw test`
+  (whole reactor), and `bash scripts/verify-project-docs.sh` (24 checks) all pass. A core
+  zero-pollution test covers file names, type declarations, imports, and dependency
+  coordinates; no third-party Maven dependency was added.
+- **Frontend integration**: the WebUI probes `GET /api/auth/sso/session` at startup; when SSO is
+  disabled, the original API-key unlock flow is unchanged. When enabled, it offers login, subject
+  and tenant status, tenant switching, and logout. The CSRF token lives only in React memory and no
+  token is written to browser storage. The operator console keeps its root-credential flow and is
+  deliberately excluded. `npm run typecheck`, `npm run test:run`, `npm run build`, and
+  `npm run lint` all pass.
+- **Known unverified items**: no live-IdP integration run and no real-PostgreSQL rehearsal of
+  the V89 migration yet. Unit tests cover protocol and negative cases with injectable HTTP
+  fixtures and synthetic RSA keys; see [host-layer OIDC SSO](sso-oidc.md).
+
 ## 10. Known Red / Skipped / Not Implemented (And Why)
 
 | Item | Status | Reason / boundary | Where documented |

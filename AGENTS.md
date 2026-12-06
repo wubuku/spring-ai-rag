@@ -30,7 +30,7 @@
 4. **Embedding Profile 与固定向量列**：当前活动 Profile 为 1024 维，写入 `embedding_1024 VECTOR(1024)`；换模型必须创建新 Profile 并重嵌入，不能只改 dimensions。
 5. **写代码同步写测试**；`mvn test` 不过不算完成。Mock Playwright ≠ 真实 LLM 联调。
 6. **WebUI** 是独立前端：改 `spring-ai-rag-webui/` 后需构建；静态资源路径见 [developer-reference-zh-CN.md](docs/developer-reference-zh-CN.md) / [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
-7. **Flyway 迁移** 在 `spring-ai-rag-core/src/main/resources/db/migration/`，当前 **V1–V88**；改 schema 必须加迁移，不要只改实体或改写已执行迁移。
+7. **Flyway 迁移** 在 `spring-ai-rag-core/src/main/resources/db/migration/`，当前 **V1–V89**；改 schema 必须加迁移，不要只改实体或改写已执行迁移。
 8. **真实 LLM 联调**用 `scripts/start-real-e2e-server.sh` + `scripts/real-llm-e2e-smoke.sh`（默认 18081，避免与日常 8081 冲突）；细节见 [developer-reference-zh-CN.md](docs/developer-reference-zh-CN.md)、[docs/testing-guide-zh-CN.md](docs/testing-guide-zh-CN.md)。
 9. **密钥与隐私**：API Key、Token **不得**写入文档或提交到 git；只放 `.env`（已 gitignore）。
 10. **注释与文档语言**：代码注释、Javadoc、用户可见说明优先**中文**（项目约定）；对外英文文档与中文成对维护时需同步。
@@ -67,6 +67,7 @@
 | 后续改进 TODO | [TODO-zh-CN.md](docs/TODO-zh-CN.md)（[EN](docs/TODO.md)） |
 | 多模型与外部 `models.json` | [multi-model-external-config-zh-CN.md](docs/multi-model-external-config-zh-CN.md) |
 | 测试 / 质量默认 / 发版 | [testing-guide-zh-CN.md](docs/testing-guide-zh-CN.md) · [quality-defaults-zh-CN.md](docs/quality-defaults-zh-CN.md) · [release-checklist-zh-CN.md](docs/release-checklist-zh-CN.md) |
+| 人类 Web 用户 SSO（宿主层 OIDC BFF + `TenantResolver` 桥接，核心零污染） | [sso-oidc-zh-CN.md](docs/sso-oidc-zh-CN.md)（[EN](docs/sso-oidc.md)） |
 | 验证基线 / 每个结论由哪条门禁证明 / 当前结论与已知缺口 / 红了先看哪里 | [verification-baseline-zh-CN.md](docs/verification-baseline-zh-CN.md)（[EN](docs/verification-baseline.md)） |
 | MCP Server（Streamable HTTP `/mcp`，默认关闭；工具/鉴权/配置/验证） | [mcp-server-zh-CN.md](docs/mcp-server-zh-CN.md)（[EN](docs/mcp-server.md)） · [验证基线 §10](docs/verification-baseline-zh-CN.md) |
 | 多租户（SINGLE/STRICT、RLS/GUC、生命周期/配额、当前结论与未验项） | [configuration-zh-CN.md](docs/configuration-zh-CN.md#多租户配置-wp5) · [architecture-zh-CN.md](docs/architecture-zh-CN.md#9-多租户隔离架构wp2wp10) · [验证基线 §9.1](docs/verification-baseline-zh-CN.md#91-多租户当前结论2026-11-14) · [实施进度账本](docs/drafts/MULTI_TENANCY_IMPLEMENTATION_PROGRESS.md) |

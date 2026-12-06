@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Layout } from './components/Layout/Layout';
 import { ToastProvider } from './components/Toast';
 import { ApiKeyAuthProvider } from './auth/ApiKeyAuthProvider';
+import { SsoAuthProvider } from './auth/sso/SsoAuthProvider';
 import { ProtectedRoute } from './auth/ProtectedRoute';
 import { useApiKeyAuth } from './auth/ApiKeyAuthContext';
 import { ThemeProvider } from './design-system/ThemeProvider';
@@ -74,6 +75,7 @@ export default function App() {
         <ToastProvider>
           <BrowserRouter basename="/webui">
             <ApiKeyAuthProvider>
+            <SsoAuthProvider>
             <Routes>
               <Route
                 path="/unlock"
@@ -219,6 +221,7 @@ export default function App() {
                 </Route>
               </Route>
             </Routes>
+            </SsoAuthProvider>
           </ApiKeyAuthProvider>
         </BrowserRouter>
       </ToastProvider>

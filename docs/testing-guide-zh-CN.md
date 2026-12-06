@@ -1173,7 +1173,7 @@ DOM、网络请求/响应和 JSON，不以截图作为正确性证据。该脚�
 ```
 
 该一次性脚本自动创建 PostgreSQL 16 + pgvector、`rag_migrator` 与
-`rag_app NOSUPERUSER NOBYPASSRLS` 角色，执行 V1–V88 迁移和活动 Profile 的部分 HNSW
+`rag_app NOSUPERUSER NOBYPASSRLS` 角色，执行 V1–V89 迁移和活动 Profile 的部分 HNSW
 准备，再用 mock upstream 启动 STRICT 后端、真实运营控制台和客户 WebUI。默认端口
 `18094`/`15174`，冲突时自动向后选择；日志、Playwright 输出和数据库事实写入
 `.verification/multi-tenant-mvp-e2e/<run>/`，进程与容器由 trap 回收。

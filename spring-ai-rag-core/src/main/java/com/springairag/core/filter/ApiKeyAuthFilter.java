@@ -69,6 +69,16 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
     public static final String AUTHENTICATION_REQUIRED_ATTRIBUTE =
             "apiAuthenticationRequired";
 
+    /**
+     * 宿主层可信 pre-auth 标记：宿主已通过自身的可信链路（如 {@code TenantResolver} SPI
+     * 桥接）完成认证时置 {@code Boolean.TRUE}，本过滤器直接放行。
+     *
+     * <p>这里刻意不引入任何具体认证协议语义：核心只信任「宿主已完成认证」这一事实，
+     * 不认识外部身份提供者的概念；标记只能由过滤器链中更早的可信宿主组件设置。</p>
+     */
+    public static final String HOST_PREAUTHENTICATED_ATTRIBUTE =
+            "hostPreauthenticatedPrincipal";
+
     public static final String PRINCIPAL_ENVIRONMENT_ROOT = "ENVIRONMENT_ROOT";
     public static final String PRINCIPAL_DATABASE_API_KEY = "DATABASE_API_KEY";
     public static final String PRINCIPAL_LEGACY_STATIC = "LEGACY_STATIC";
@@ -110,6 +120,11 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
         ApiKeyRotationHttpPolicy.mark(request, response);
+        if (Boolean.TRUE.equals(request.getAttribute(HOST_PREAUTHENTICATED_ATTRIBUTE))) {
+            request.setAttribute(AUTHENTICATION_REQUIRED_ATTRIBUTE, false);
+            filterChain.doFilter(request, response);
+            return;
+        }
         boolean rootMode = rootCredentialResolver.isConfigured();
         request.setAttribute(ROOT_MODE_ACTIVE_ATTRIBUTE, rootMode);
         request.setAttribute(

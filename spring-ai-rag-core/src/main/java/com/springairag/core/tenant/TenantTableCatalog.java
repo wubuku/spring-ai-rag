@@ -157,7 +157,18 @@ public final class TenantTableCatalog {
                     "平台池：运营方控制台写入与查询"),
             entry("rag_operator_support_session", TableOwnership.PLATFORM_GLOBAL,
                     "V86 受审计的限时只读支持会话记录，强制 read_only=true 且仅用于平台支持追溯",
-                    "平台池：运营方控制台读写")
+                    "平台池：运营方控制台读写"),
+
+            // ---- V89 新增（宿主层外部身份认证）：认证早于租户解析，均为平台全局、无 RLS ----
+            entry("rag_oidc_identity_bindings", TableOwnership.PLATFORM_GLOBAL,
+                    "V89 外部身份 (issuer, subject) 到本地 tenant/role/ACL 的绑定，认证前按精确索引读取",
+                    "宿主层：绑定读写；app 只读已认证 principal 的绑定"),
+            entry("rag_sso_web_sessions", TableOwnership.PLATFORM_GLOBAL,
+                    "V89 Web 会话只存 session_id_hash 与 csrf_token_hash，按哈希精确查找，认证前无租户上下文",
+                    "宿主层：会话签发/轮换/吊销；app 按请求属性读取已解析主体"),
+            entry("rag_oidc_logout_jti", TableOwnership.PLATFORM_GLOBAL,
+                    "V89 Back-Channel Logout 的 jti 防重放账本，按 (issuer, jti) 主键精确写入",
+                    "宿主层：回调验签后原子写入；app 不访问")
     );
 
     private static TableEntry entry(String tableName, TableOwnership ownership,

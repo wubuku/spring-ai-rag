@@ -3,6 +3,8 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AUTH_EXPIRED_NOTICE_KEY } from '../api/client';
 import { useApiKeyAuth } from '../auth/ApiKeyAuthContext';
+import { useOptionalSsoAuth } from '../auth/sso/SsoAuthContext';
+import { SsoLoginButton } from '../auth/sso/SsoStatus';
 import { ImeSafeForm } from '../components/ImeSafeForm';
 import styles from './Unlock.module.css';
 
@@ -24,6 +26,7 @@ function takeExpiredNotice(t: (key: string) => string): string {
 export function Unlock() {
   const { t } = useTranslation();
   const { isUnlocked, workspaceRole, unlock } = useApiKeyAuth();
+  const sso = useOptionalSsoAuth();
   const [wasUnlockedOnEntry] = useState(isUnlocked);
   const location = useLocation();
   const navigate = useNavigate();
@@ -31,10 +34,11 @@ export function Unlock() {
   const [error, setError] = useState(() => takeExpiredNotice(t));
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  if (wasUnlockedOnEntry) {
+  const effectiveRole = workspaceRole ?? sso?.workspaceRole ?? null;
+  if (wasUnlockedOnEntry || sso?.status === 'authenticated') {
     return (
       <Navigate
-        to={workspaceRole === 'TENANT_USER' ? '/chat' : '/dashboard'}
+        to={effectiveRole === 'TENANT_USER' ? '/chat' : '/dashboard'}
         replace
       />
     );
@@ -102,6 +106,7 @@ export function Unlock() {
             {isSubmitting ? t('unlock.unlocking') : t('unlock.submit')}
           </button>
         </ImeSafeForm>
+        <SsoLoginButton />
         <p className={styles.securityNote}>{t('unlock.memoryOnly')}</p>
       </section>
     </main>

@@ -1,0 +1,46 @@
+/* 普通内容默认 text-align: start；这里只展示状态与租户选择，不做居中。 */
+.panel {
+  padding: 10px 16px;
+  border-top: 1px solid var(--color-border);
+  text-align: start;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+.identity {
+  word-break: break-word;
+}
+
+.loginButton {
+  width: 100%;
+  margin-top: var(--space-8);
+}
+
+.switchForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin-top: var(--space-8);
+}
+
+.label {
+  color: var(--color-text);
+}
+
+.select {
+  min-height: var(--control-height-36);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-6);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.logout {
+  width: 100%;
+  margin-top: var(--space-8);
+}
+
+.error {
+  margin-top: var(--space-8);
+  color: var(--color-text);
+}

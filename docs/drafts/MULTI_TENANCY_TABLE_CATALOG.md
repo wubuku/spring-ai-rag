@@ -104,6 +104,9 @@
 | 76 | `rag_tenant_quota_reservation` | 平台全局 | 否 | 否 | `V84__tenant_quota_windows.sql` | 1 | 5 | 0 | 0 | WP10 principal 预算预留 → 租户级预留映射；异步 settle/release/TTL 从 DB 恢复租户窗口 | "app 读写：预留/结算/释放" |
 | 77 | `rag_platform_audit_event` | 平台全局 | 否 | 否 | `V86__operator_console_audit_and_support.sql` | 1 | 10 | 0 | 0 | V86 平台控制面持久化审计流水，按单调 seq 记录租户/凭据/配额/支持会话操作 | "平台池：运营方控制台写入与查询" |
 | 78 | `rag_operator_support_session` | 平台全局 | 否 | 否 | `V86__operator_console_audit_and_support.sql` | 1 | 10 | 0 | 1 | V86 受审计的限时只读支持会话记录，强制 read_only=true 且仅用于平台支持追溯 | "平台池：运营方控制台读写" |
+| 79 | `rag_oidc_identity_bindings` | 平台全局 | 否 | 否 | `V89__oidc_identity_bindings_and_web_sessions.sql` | 1 | 9 | 0 | 0 | 宿主层外部身份 (issuer, subject) 到本地 tenant/role/ACL 的绑定，认证前按精确索引读取 | "宿主层：绑定读写；app 只读已认证 principal 的绑定" |
+| 80 | `rag_sso_web_sessions` | 平台全局 | 否 | 否 | `V89__oidc_identity_bindings_and_web_sessions.sql` | 1 | 13 | 0 | 0 | V89 Web 会话只存 session_id_hash 与 csrf_token_hash，按哈希精确查找，认证前无租户上下文 | "宿主层：会话签发/轮换/吊销；app 按请求属性读取已解析主体" |
+| 81 | `rag_oidc_logout_jti` | 平台全局 | 否 | 否 | `V89__oidc_identity_bindings_and_web_sessions.sql` | 1 | 4 | 0 | 0 | V89 Back-Channel Logout 的 jti 防重放账本，按 (issuer, jti) 主键精确写入 | "宿主层：回调验签后原子写入；app 不访问" |
 
 ## 3. 已知例外与 WP2 落地要求
 

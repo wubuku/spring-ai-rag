@@ -351,6 +351,23 @@ CI 在 WebUI job 的 `Committed static build matches a fresh build` 步骤执行
   `scripts/verify-multi-tenant-mvp-e2e.sh` 是一次性全链路入口，单租户 readiness 仍是
   独立回归门禁。
 
+### 9.4 宿主层 OIDC SSO 桥接（2026-12-06）
+
+- **当前状态**：已落地 `V89` 三张平台全局表、宿主层 OIDC 1.0 BFF（PKCE `S256`、RSA JWKS
+  验签与未知 `kid` 30 秒冷却、Back-Channel Logout 1.0 禁 `nonce`）与组合委托式
+  `OidcSessionTenantResolver`。默认关闭；开启后合法 `rag_session` 走 SSO，否则回退既有
+  `PrincipalTenantResolver` / `SingleTenantResolver`，API / MCP 凭据链路零回归。
+- **验证证据**：`node scripts/verify-dependency-versions.mjs`、`./mvnw test`（全 reactor 通过）
+  与 `bash scripts/verify-project-docs.sh`（24 项）均通过；核心模块零污染断言覆盖文件名、
+  类型声明、import 与依赖坐标，未引入任何第三方 Maven 依赖。
+- **前端接入**：WebUI 启动时探测 `GET /api/auth/sso/session`；未启用时保持原有 API Key
+  解锁流程零变化。启用后提供登录入口、主体/租户状态、租户切换与登出；CSRF 只存 React
+  内存态，token 不写入浏览器存储。运营方控制台继续使用 root 凭据，不接入租户级 SSO。
+  `npm run typecheck`、`npm run test:run`、`npm run build` 与 `npm run lint` 均通过。
+- **未验项**：尚未对真实 IdP 做联调，也未在真实 PostgreSQL 上执行 V89 迁移演练；
+  单元测试用可注入的 HTTP 夹具与模拟 RSA 密钥覆盖协议与负向语义，详见
+  [宿主层 OIDC SSO](sso-oidc-zh-CN.md)。
+
 ## 10. 已知红 / 跳过 / 未实施（及原因）
 
 | 项 | 状态 | 原因 / 边界 | 落档位置 |

@@ -824,5 +824,14 @@
     "readinessLoadFailed": "Unable to load embedding readiness",
     "derivationLoadFailed": "Unable to load derivation integrity status",
     "detailLoadFailed": "Unable to load the job details"
+  },
+  "sso": {
+    "login": "Sign in with SSO",
+    "session": "SSO user: {{subject}} · Tenant: {{tenantId}} · {{role}}",
+    "tenant": "Tenant",
+    "switch": "Switch tenant",
+    "switching": "Switching…",
+    "logout": "Sign out (SSO)",
+    "error": "SSO request failed. Please try again."
   }
 }

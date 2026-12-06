@@ -26,6 +26,8 @@ import { UpdateAvailableBanner } from '../UpdateAvailableBanner/UpdateAvailableB
 import { IconButton } from '../ui/IconButton';
 import { Tooltip } from '../ui/Tooltip';
 import { useApiKeyAuth } from '../../auth/ApiKeyAuthContext';
+import { useOptionalSsoAuth } from '../../auth/sso/SsoAuthContext';
+import { SsoSessionPanel } from '../../auth/sso/SsoStatus';
 import {
   rememberRoute,
   rememberedRoute,
@@ -65,6 +67,10 @@ const MOBILE_BREAKPOINT = 768;
 export function Layout() {
   const { t } = useTranslation();
   const { identity, workspaceRole, logout } = useApiKeyAuth();
+  const sso = useOptionalSsoAuth();
+  // SSO 主体只映射到租户角色；API Key 身份存在时优先保留既有导航语义。
+  const effectiveRole = workspaceRole ?? (sso?.status === 'authenticated'
+    ? sso.workspaceRole : null);
   const location = useLocation();
   const navigationType = useNavigationType();
   const mainRef = useRef<HTMLElement>(null);
@@ -175,7 +181,7 @@ export function Layout() {
         </div>
         <nav className={styles.nav}>
           {NAV_ITEMS.filter(({ to }) =>
-            workspaceRole !== 'TENANT_USER' || TENANT_USER_NAV_PATHS.has(to)
+            effectiveRole !== 'TENANT_USER' || TENANT_USER_NAV_PATHS.has(to)
           ).map(({ to, labelKey, Icon }) => (
             <NavLink
               key={to}
@@ -196,12 +202,13 @@ export function Layout() {
               tenantId: identity.tenantId ?? 'default',
               mode: identity.tenantMode ?? 'SINGLE',
               status: identity.tenantStatus ?? 'ACTIVE',
-              role: workspaceRole ?? 'TENANT_USER',
+              role: effectiveRole ?? 'TENANT_USER',
               restrictedCollectionCount:
                 identity.allowedCollectionKeys?.length ?? 0,
             })}
           </div>
         )}
+        {!identity && sso?.status === 'authenticated' && <SsoSessionPanel />}
         <div className={styles.consoleActions}>
           <button type="button" className={styles.logoutBtn} onClick={logout}>
             <LogOut size={16} aria-hidden="true" />

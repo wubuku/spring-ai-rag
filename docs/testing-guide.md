@@ -1361,7 +1361,7 @@ for integration semantics.
 ```
 
 The disposable script creates PostgreSQL 16 + pgvector, the `rag_migrator`
-role, and a `rag_app NOSUPERUSER NOBYPASSRLS` role; applies V1–V88 migrations
+role, and a `rag_app NOSUPERUSER NOBYPASSRLS` role; applies V1–V89 migrations
 and the active-profile partial HNSW preparation; then starts a STRICT backend,
 the real operator console, and the customer WebUI against a mock upstream.
 Defaults are ports `18094`/`15174`, with automatic fallback when occupied.

@@ -824,5 +824,14 @@
     "readinessLoadFailed": "无法加载嵌入就绪状态",
     "derivationLoadFailed": "无法加载派生完整性状态",
     "detailLoadFailed": "无法加载任务详情"
+  },
+  "sso": {
+    "login": "使用单点登录",
+    "session": "单点登录用户：{{subject}} · 租户：{{tenantId}} · {{role}}",
+    "tenant": "租户",
+    "switch": "切换租户",
+    "switching": "正在切换…",
+    "logout": "登出单点登录",
+    "error": "单点登录请求失败，请重试。"
   }
 }
