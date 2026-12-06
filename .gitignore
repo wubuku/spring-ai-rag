@@ -78,3 +78,6 @@ test-results
 # Python local/generated state
 __pycache__/
 *.py[cod]
+
+# Local acceptance run logs
+.acceptance/
