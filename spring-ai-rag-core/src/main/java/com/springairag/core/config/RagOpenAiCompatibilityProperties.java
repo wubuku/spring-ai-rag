@@ -27,6 +27,7 @@ public class RagOpenAiCompatibilityProperties {
     private boolean enabled;
     private boolean requireExplicitScope;
     private ParameterMode parameterMode = ParameterMode.STRICT;
+    private boolean ignoreClientTools;
     private Map<String, ModelAlias> models = new LinkedHashMap<>();
 
     public ParameterMode getParameterMode() {
@@ -40,6 +41,14 @@ public class RagOpenAiCompatibilityProperties {
 
     public boolean isLenient() {
         return parameterMode == ParameterMode.LENIENT;
+    }
+
+    public boolean isIgnoreClientTools() {
+        return ignoreClientTools;
+    }
+
+    public void setIgnoreClientTools(boolean ignoreClientTools) {
+        this.ignoreClientTools = ignoreClientTools;
     }
 
     public boolean isEnabled() {

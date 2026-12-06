@@ -237,4 +237,31 @@ class OpenAiLenientModeMapperTest {
         assertTrue(sevenArg.contains("\"completion_tokens\":7"));
         assertTrue(sevenArg.contains("\"total_tokens\":10"));
     }
+
+    @Test
+    void lenientWithIgnoreClientToolsAcceptsToolDeclarationsAndReportsThem() throws Exception {
+        properties.getOpenAiCompatibility().setParameterMode(
+                RagOpenAiCompatibilityProperties.ParameterMode.LENIENT);
+        properties.getOpenAiCompatibility().setIgnoreClientTools(true);
+        OpenAiChatCompletionRequest request = parse("""
+                {"model":"rag-default",
+                 "messages":[{"role":"user","content":"hi"}],
+                 "tools":[{"type":"function","function":{"name":"bash"}}],
+                 "tool_choice":"auto",
+                 "parallel_tool_calls":true}
+                """);
+        OpenAiChatRequestMapper.Declaration declaration =
+                mapper().validateDeclaration(request);
+        assertEquals(List.of("parallel_tool_calls", "tool_choice", "tools"),
+                declaration.ignoredParameters());
+
+        // 即使开启 ignore-client-tools，response_format 与 role=tool 仍 fail-closed
+        OpenAiChatCompletionRequest withResponseFormat = parse("""
+                {"model":"rag-default",
+                 "messages":[{"role":"user","content":"hi"}],
+                 "response_format":{"type":"json_object"}}
+                """);
+        assertThrows(OpenAiProtocolException.class,
+                () -> mapper().validateDeclaration(withResponseFormat));
+    }
 }

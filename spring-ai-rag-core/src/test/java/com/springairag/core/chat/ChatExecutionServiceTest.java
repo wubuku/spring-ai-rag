@@ -889,6 +889,8 @@ class ChatExecutionServiceTest {
         AtomicReference<String> diagnosticsTenant = new AtomicReference<>();
         AtomicReference<Thread> workerThread = new AtomicReference<>();
         AtomicReference<TenantContext> workerLeakedContext = new AtomicReference<>();
+        java.util.concurrent.CountDownLatch diagnosticsDone =
+                new java.util.concurrent.CountDownLatch(1);
         doAnswer(invocation -> {
             persistTenant.set(TenantContext.currentTenantId());
             workerThread.set(Thread.currentThread());
@@ -898,6 +900,7 @@ class ChatExecutionServiceTest {
                 mock(RetrievalDiagnosticsService.class);
         doAnswer(invocation -> {
             diagnosticsTenant.set(TenantContext.currentTenantId());
+            diagnosticsDone.countDown();
             return null;
         }).when(diagnosticsService).persist(any());
         service.setDiagnosticsService(diagnosticsService);
@@ -923,6 +926,10 @@ class ChatExecutionServiceTest {
                     .collectList()
                     .block();
             assertTrue(events != null && events.stream().anyMatch(ChatEvent.Completed.class::isInstance));
+            assertTrue(diagnosticsDone.await(5, java.util.concurrent.TimeUnit.SECONDS));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError(e);
         } finally {
             TenantContext.clear();
         }

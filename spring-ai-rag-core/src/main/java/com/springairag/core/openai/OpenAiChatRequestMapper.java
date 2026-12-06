@@ -474,6 +474,8 @@ public class OpenAiChatRequestMapper {
                     "Only n=1 is supported", "n", "unsupported_parameter");
         }
         boolean lenient = properties.getOpenAiCompatibility().isLenient();
+        boolean ignoreClientTools = lenient
+                && properties.getOpenAiCompatibility().isIgnoreClientTools();
         List<String> ignored = new ArrayList<>();
 
         // 采样/长度参数：STRICT 一律拒绝；LENIENT 先校验取值再受控忽略。
@@ -487,12 +489,15 @@ public class OpenAiChatRequestMapper {
                 "max_completion_tokens",
                 0.0, Double.MAX_VALUE, false, lenient, ignored);
 
-        // 能力类字段在任何模式下都 fail-closed，绝不静默伪造工具/结构化输出能力。
+        // 能力类字段默认 fail-closed；仅当显式开启 LENIENT + ignore-client-tools=true 时
+        // 接受并忽略客户端附带的工具声明（透明回报至 X-RAG-Ignored-Parameters）。
         Map<String, Object> unsupported = new LinkedHashMap<>();
-        unsupported.put("tools", request.getTools());
-        unsupported.put("tool_choice", request.getToolChoice());
-        unsupported.put("functions", request.getFunctions());
-        unsupported.put("function_call", request.getFunctionCall());
+        if (!ignoreClientTools) {
+            unsupported.put("tools", request.getTools());
+            unsupported.put("tool_choice", request.getToolChoice());
+            unsupported.put("functions", request.getFunctions());
+            unsupported.put("function_call", request.getFunctionCall());
+        }
         if (!lenient) {
             unsupported.put("logprobs", request.getLogprobs());
         }
@@ -512,6 +517,12 @@ public class OpenAiChatRequestMapper {
 
         boolean includeUsage = false;
         if (lenient) {
+            if (ignoreClientTools) {
+                if (request.getTools() != null) ignored.add("tools");
+                if (request.getToolChoice() != null) ignored.add("tool_choice");
+                if (request.getFunctions() != null) ignored.add("functions");
+                if (request.getFunctionCall() != null) ignored.add("function_call");
+            }
             if (request.getLogprobs() != null) {
                 ignored.add("logprobs");
             }
@@ -519,6 +530,10 @@ public class OpenAiChatRequestMapper {
         }
         for (String field : request.getAdditionalProperties().keySet()) {
             if (lenient && HARMLESS_TOP_LEVEL.contains(field)) {
+                ignored.add(field);
+                continue;
+            }
+            if (ignoreClientTools && "parallel_tool_calls".equals(field)) {
                 ignored.add(field);
                 continue;
             }

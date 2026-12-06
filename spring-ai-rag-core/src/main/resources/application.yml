@@ -416,6 +416,10 @@ rag:
     # 参数兼容模式：STRICT 保持既有 fail-closed；LENIENT 仅接受明确白名单中的
     # 无害标准字段，并通过 X-RAG-Ignored-Parameters 透明回报。
     parameter-mode: ${RAG_OPENAI_COMPATIBILITY_PARAMETER_MODE:STRICT}
+    # 仅在 parameter-mode=LENIENT 下生效：显式开启后忽略客户端默认附带的
+    # tools/tool_choice/functions/function_call/parallel_tool_calls，
+    # 让默认携带工具定义的 Agent 客户端也能把 RAG 当作纯问答模型直连。
+    ignore-client-tools: ${RAG_OPENAI_COMPATIBILITY_IGNORE_CLIENT_TOOLS:false}
     models:
       rag-default:
         # 空列表表示使用 ChatModelRouter 当前 primary/fallback。
