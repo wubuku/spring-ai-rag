@@ -198,6 +198,7 @@ class RagMcpOAuthIntegrationTest {
     private String expiredJwt;
     private String unboundJwt;
     private String longTtlJwt;
+    private String boundaryJwt;
     private KeyPair keyPair;
 
     @BeforeEach
@@ -211,7 +212,8 @@ class RagMcpOAuthIntegrationTest {
         badAudJwt = jwt(SUBJECT, "http://localhost:" + port + "/wrong", now + 600);
         expiredJwt = jwt(SUBJECT, resource, now - 30);
         unboundJwt = jwt("unbound-user", resource, now + 600);
-        longTtlJwt = jwt(SUBJECT, resource, now + 3600);
+        longTtlJwt = jwt(SUBJECT, resource, now + 960);
+        boundaryJwt = jwt(SUBJECT, resource, now + 905);
 
         reset(ragOidcClient, jdbcTemplate, apiKeyManagementService, hybridRetrieverService);
         stubVerify(validJwt, claims(SUBJECT, resource, now + 600));
@@ -219,7 +221,8 @@ class RagMcpOAuthIntegrationTest {
                 new RagOidcClient.OidcProtocolException("invalid_audience", "aud mismatch"));
         stubVerify(expiredJwt, claims(SUBJECT, resource, now - 30));
         stubVerify(unboundJwt, claims("unbound-user", resource, now + 600));
-        stubVerify(longTtlJwt, claims(SUBJECT, resource, now + 3600));
+        stubVerify(longTtlJwt, claims(SUBJECT, resource, now + 960));
+        stubVerify(boundaryJwt, claims(SUBJECT, resource, now + 905));
 
         doAnswer(invocation -> {
             if ("mcp-alice".equals(invocation.getArgument(3))) {
@@ -282,6 +285,13 @@ class RagMcpOAuthIntegrationTest {
         assertTrue(tools.getBody().contains("oauth scoped snippet"), tools.getBody());
         assertFalse(tools.getBody().contains("tenant-b snippet"), tools.getBody());
         verifyNoInteractions(apiKeyManagementService);
+    }
+
+    @Test
+    void boundaryTtlWithinClockSkewIsAccepted() {
+        // 15m + 5s 落在 30s 整秒取整宽限内，必须放行。
+        ResponseEntity<String> response = exchange(boundaryJwt, initializeRequest(), null);
+        assertEquals(200, response.getStatusCode().value(), response.getBody());
     }
 
     @Test

@@ -39,6 +39,8 @@ public class McpTenantAuthFilter extends OncePerRequestFilter {
     public static final String TENANT_ID_TOOL_ARGUMENT = "tenantId";
     static final Duration DEFAULT_TOKEN_TTL = Duration.ofMinutes(15);
     static final Duration TOKEN_TTL_HARD_CAP = Duration.ofMinutes(60);
+    /** JWT exp 为整秒、数据库时间精度与时钟差异的宽限，仅用于上限比较。 */
+    static final Duration CLOCK_SKEW_TOLERANCE = Duration.ofSeconds(30);
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private final ApiKeyManagementService apiKeyService;
@@ -193,10 +195,11 @@ public class McpTenantAuthFilter extends OncePerRequestFilter {
         }
         Instant expiry = expiresAt.atZone(ZoneOffset.UTC).toInstant();
         Instant now = Instant.now();
+        // 过期判定保持严格；上限才允许整秒取整/时钟偏差宽限。
         if (!expiry.isAfter(now)) {
             return false;
         }
-        return !expiry.isAfter(now.plus(maxTokenTtl));
+        return !expiry.isAfter(now.plus(maxTokenTtl).plus(CLOCK_SKEW_TOLERANCE));
     }
 
     /** 仅三段式且各段非空才当成 JWT；普通短时 API Key 一律走既有路径。 */
