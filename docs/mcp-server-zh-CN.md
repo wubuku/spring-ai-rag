@@ -11,6 +11,11 @@
 - 工具：
   - `rag_search_knowledge`：授权范围内的混合检索；**ACL 下推到检索层后再取 top-k**。
   - `rag_get_source_evidence`：按 `documentId` + `chunkId` 回查原文与字符区间。
+- 传输默认 `STREAMABLE`（有会话，`POST /mcp` initialize 返回 `Mcp-Session-Id`），
+  不是旧版 SSE，也不是 `STATELESS`；真实 Codex/Claude 直接 `POST /mcp` 不会 405。
+  测试依赖会话头，因此不切到 `STATELESS`；如需无状态部署可显式覆盖
+  `spring.ai.mcp.server.protocol=STATELESS` 并单独复验。
+
 - 不暴露 chat 侧 `ToolCallback`：`spring.ai.mcp.server.tool-callback-converter=false`。
 - 不实现知识图谱写入、客户端自定义工具透传、提案直接入索引。
 

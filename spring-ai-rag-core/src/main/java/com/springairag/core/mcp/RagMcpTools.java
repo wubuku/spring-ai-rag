@@ -2,9 +2,14 @@ package com.springairag.core.mcp;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.springairag.api.dto.RetrievalResult;
+import com.springairag.core.chat.AuthorizedRetrievalContext;
+import com.springairag.core.chat.ChatPrincipal;
 import com.springairag.core.chat.RetrievalOptions;
+import com.springairag.core.chat.RetrievalTraceCollector;
 import com.springairag.core.entity.ApiKeyRole;
 import com.springairag.core.entity.RagDocument;
+import com.springairag.core.rag.CompositeChatDocumentRetriever;
+import com.springairag.core.rag.ProjectDocumentRetriever;
 import com.springairag.core.retrieval.HybridRetrieverService;
 import com.springairag.core.retrieval.RetrievalFilters;
 import com.springairag.core.retrieval.RetrievalScope;
@@ -19,6 +24,10 @@ import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.ai.document.Document;
+import org.springframework.ai.rag.Query;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -54,19 +63,46 @@ public class RagMcpTools {
     private final DocumentChunkingService chunkingService;
     private final int maxResults;
     private final int excludedProbeLimit;
+    private final CompositeChatDocumentRetriever compositeRetriever;
 
+    /** 既有 6 参构造器保持不变；无 Modular RAG retriever 时走直接检索路径。 */
     public RagMcpTools(ObjectMapper objectMapper,
                        HybridRetrieverService retriever,
                        DocumentQueryService documentQueryService,
                        DocumentChunkingService chunkingService,
                        @Value("${rag.mcp.max-results:10}") int maxResults,
                        @Value("${rag.mcp.excluded-probe-limit:100}") int excludedProbeLimit) {
+        this(objectMapper, retriever, documentQueryService, chunkingService,
+                maxResults, excludedProbeLimit, (CompositeChatDocumentRetriever) null);
+    }
+
+    @Autowired
+    public RagMcpTools(ObjectMapper objectMapper,
+                       HybridRetrieverService retriever,
+                       DocumentQueryService documentQueryService,
+                       DocumentChunkingService chunkingService,
+                       @Value("${rag.mcp.max-results:10}") int maxResults,
+                       @Value("${rag.mcp.excluded-probe-limit:100}") int excludedProbeLimit,
+                       ObjectProvider<CompositeChatDocumentRetriever> compositeRetrievers) {
+        this(objectMapper, retriever, documentQueryService, chunkingService,
+                maxResults, excludedProbeLimit,
+                compositeRetrievers == null ? null : compositeRetrievers.getIfAvailable());
+    }
+
+    private RagMcpTools(ObjectMapper objectMapper,
+                        HybridRetrieverService retriever,
+                        DocumentQueryService documentQueryService,
+                        DocumentChunkingService chunkingService,
+                        int maxResults,
+                        int excludedProbeLimit,
+                        CompositeChatDocumentRetriever compositeRetriever) {
         this.objectMapper = objectMapper;
         this.retriever = retriever;
         this.documentQueryService = documentQueryService;
         this.chunkingService = chunkingService;
         this.maxResults = Math.max(1, Math.min(maxResults, 100));
         this.excludedProbeLimit = Math.max(1, Math.min(excludedProbeLimit, 100));
+        this.compositeRetriever = compositeRetriever;
     }
 
     public List<McpServerFeatures.SyncToolSpecification> specifications() {
@@ -134,18 +170,18 @@ public class RagMcpTools {
         RetrievalScope hitsScope = hitsScope(caller);
         RetrievalOptions options = new RetrievalOptions(
                 topK, 0.0, true, false, 0.5, 0.5);
-        List<RetrievalResult> visible = retriever.searchInScopeDetailed(
-                        query,
-                        hitsScope,
-                        null,
-                        topK,
-                        options.toConfig(),
+        // 生产装配了 Modular RAG CompositeChatDocumentRetriever 时，必须传入服务端签发的
+        // AuthorizedRetrievalContext，否则 Composite 会因缺少上下文直接拒绝检索。
+        List<RetrievalResult> visible = compositeRetriever != null
+                ? retrieveViaComposite(query, hitsScope, options, topK, caller)
+                : retriever.searchInScopeDetailed(
+                        query, hitsScope, null, topK, options.toConfig(),
                         RetrievalFilters.none())
-                .results()
-                .stream()
-                .sorted(Comparator.comparingDouble(RetrievalResult::getScore).reversed())
-                .limit(topK)
-                .toList();
+                        .results()
+                        .stream()
+                        .sorted(Comparator.comparingDouble(RetrievalResult::getScore).reversed())
+                        .limit(topK)
+                        .toList();
 
         // excluded_count 是独立的受限范围外命中探测（只计数、不取内容），
         // 受 excluded-probe-limit 约束，超过上限时为下界而非精确值。
@@ -217,6 +253,82 @@ public class RagMcpTools {
         body.put("documentRevision", document.getDocumentRevision());
         body.put("callerPrincipal", caller.principalId());
         return result(body);
+    }
+
+    /**
+     * 通过 Modular RAG retriever 执行检索：上下文完全由服务端从已鉴权调用者构造，
+     * 不接受任何工具入参；scope 与 ACL 均来自 {@link McpCallerContext}。
+     */
+    private List<RetrievalResult> retrieveViaComposite(
+            String text, RetrievalScope scope, RetrievalOptions options, int topK,
+            McpCallerContext.Caller caller) {
+        ChatPrincipal principal = new ChatPrincipal(
+                "mcp:" + caller.principalId(), "MCP", false);
+        AuthorizedRetrievalContext context = new AuthorizedRetrievalContext(
+                scope,
+                options,
+                new RetrievalTraceCollector(),
+                "mcp-" + caller.principalId(),
+                principal,
+                24_000,
+                RetrievalFilters.none());
+        Map<String, Object> queryContext = new LinkedHashMap<>();
+        queryContext.put(ProjectDocumentRetriever.CONTEXT_KEY, context);
+        queryContext.put(CompositeChatDocumentRetriever.COMPOSITE_RETRIEVAL_CONTEXT_KEY, true);
+        Query authorizedQuery = new Query(text, List.of(), queryContext);
+        return compositeRetriever.retrieve(authorizedQuery).stream()
+                .map(RagMcpTools::toRetrievalResult)
+                .filter(result -> result != null)
+                .sorted(Comparator.comparingDouble(RetrievalResult::getScore).reversed())
+                .limit(topK)
+                .toList();
+    }
+
+    /** Composite 返回的 Document 由本仓 mapper 生成，只读取服务端写入的元数据。 */
+    private static RetrievalResult toRetrievalResult(Document document) {
+        Map<String, Object> metadata = document.getMetadata() == null
+                ? Map.of() : document.getMetadata();
+        String documentId = textValue(metadata.get("documentId"));
+        if (documentId == null && document.getId() != null) {
+            String[] parts = document.getId().split(":", 2);
+            documentId = parts[0];
+        }
+        if (documentId == null || documentId.isBlank()) {
+            return null;
+        }
+        RetrievalResult result = new RetrievalResult();
+        result.setDocumentId(documentId);
+        result.setCollectionId(longValue(metadata.get("collectionId")));
+        result.setCollectionKey(textValue(metadata.get("collectionKey")));
+        result.setChunkText(document.getText());
+        result.setScore(document.getScore() == null ? 0.0 : document.getScore());
+        Integer chunkIndex = intValue(metadata.get("chunkIndex"));
+        if (chunkIndex != null) {
+            result.setChunkIndex(chunkIndex);
+        }
+        return result;
+    }
+
+    private static String textValue(Object value) {
+        return value == null ? null : String.valueOf(value);
+    }
+
+    private static Long longValue(Object value) {
+        if (value == null) return null;
+        try {
+            return Long.valueOf(String.valueOf(value));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static Integer intValue(Object value) {
+        if (value == null) return null;
+        try {
+            return Integer.valueOf(String.valueOf(value));
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private RetrievalScope hitsScope(McpCallerContext.Caller caller) {

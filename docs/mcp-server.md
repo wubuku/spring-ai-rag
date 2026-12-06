@@ -13,6 +13,12 @@ the existing REST or OpenAI-compatible interfaces. The legacy `/sse` transport i
   - `rag_search_knowledge`: hybrid retrieval inside the authorized scope; **ACL is pushed
     down to the retrieval layer before top-k truncation**.
   - `rag_get_source_evidence`: fetch one authorized chunk with character offsets.
+- The default transport is `STREAMABLE` (stateful; `POST /mcp` initialize returns
+  `Mcp-Session-Id`), not legacy SSE and not `STATELESS`. Real Codex/Claude `POST /mcp`
+  calls therefore do not return 405. Tests rely on the session header, so the default
+  stays stateful; stateless deployments may explicitly set
+  `spring.ai.mcp.server.protocol=STATELESS` and re-verify separately.
+
 - Chat-side `ToolCallback` beans are not exposed: `spring.ai.mcp.server.tool-callback-converter=false`.
 - No knowledge-graph writes, client-side custom tool passthrough, or proposal writes into the index.
 
