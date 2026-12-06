@@ -3,6 +3,7 @@ package com.springairag.starter.mcp;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.springairag.api.dto.RetrievalResult;
 import com.springairag.core.chat.AuthorizedRetrievalContext;
+import com.springairag.core.chat.SessionIdValidator;
 import com.springairag.core.mcp.McpCallerContext;
 import com.springairag.core.mcp.RagMcpTools;
 import com.springairag.core.rag.CompositeChatDocumentRetriever;
@@ -117,9 +118,32 @@ class RagMcpToolsAuthorizedContextTest {
                 "Query.context() must carry a server-owned AuthorizedRetrievalContext");
         AuthorizedRetrievalContext context = (AuthorizedRetrievalContext) value;
         assertEquals(List.of(ALLOWED_COLLECTION), context.scope().collectionIds());
-        assertTrue(context.principal().id().startsWith("mcp:"));
+        assertTrue(context.principal().id().matches("mcp-[0-9a-f]{16}"),
+                context.principal().id());
         assertEquals(Boolean.TRUE, query.context().get(
                 CompositeChatDocumentRetriever.COMPOSITE_RETRIEVAL_CONTEXT_KEY));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void oauthPrincipalWithColonsAndLongIdYieldsValidSyntheticSessionId() {
+        String oauthPrincipalId = "oidc:http://localhost:19010:" + "a".repeat(200);
+        McpCallerContext.set(new McpCallerContext.Caller(
+                "tenant-a", oauthPrincipalId, "credential-oauth", "NORMAL",
+                true, List.of(ALLOWED_COLLECTION), "ACTIVE", Instant.now()));
+
+        McpServerFeatures.SyncToolSpecification search = tools.specifications().get(0);
+        McpSchema.CallToolResult result = search.call().apply(null, Map.of("query", "secret"));
+        assertFalse(result.isError());
+
+        ArgumentCaptor<Query> queryCaptor = ArgumentCaptor.forClass(Query.class);
+        verify(composite).retrieve(queryCaptor.capture());
+        AuthorizedRetrievalContext context = (AuthorizedRetrievalContext)
+                queryCaptor.getValue().context().get(ProjectDocumentRetriever.CONTEXT_KEY);
+        assertTrue(SessionIdValidator.isValid(context.sessionId()));
+        assertTrue(context.sessionId().matches("mcp-[0-9a-f]{16}"),
+                context.sessionId());
+        assertTrue(context.principal().id().length() <= 36);
     }
 
     @Test

@@ -19,6 +19,9 @@ the existing REST or OpenAI-compatible interfaces. The legacy `/sse` transport i
   stays stateful; stateless deployments may explicitly set
   `spring.ai.mcp.server.protocol=STATELESS` and re-verify separately.
 
+- Both `STREAMABLE` and `STATELESS` expose the same curated tools: the configuration registers
+  ordinary and stateless tool specification lists, so `tools/list` stays identical after a protocol switch.
+
 - Chat-side `ToolCallback` beans are not exposed: `spring.ai.mcp.server.tool-callback-converter=false`.
 - No knowledge-graph writes, client-side custom tool passthrough, or proposal writes into the index.
 

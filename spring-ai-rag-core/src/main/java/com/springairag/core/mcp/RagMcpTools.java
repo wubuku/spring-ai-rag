@@ -32,6 +32,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -262,13 +265,14 @@ public class RagMcpTools {
     private List<RetrievalResult> retrieveViaComposite(
             String text, RetrievalScope scope, RetrievalOptions options, int topK,
             McpCallerContext.Caller caller) {
-        ChatPrincipal principal = new ChatPrincipal(
-                "mcp:" + caller.principalId(), "MCP", false);
+        // OAuth principalId 可能含 ':' / '/' 且很长；合成 id 必须满足 SessionIdValidator。
+        String syntheticId = syntheticMcpId(caller.principalId());
+        ChatPrincipal principal = new ChatPrincipal(syntheticId, "MCP", false);
         AuthorizedRetrievalContext context = new AuthorizedRetrievalContext(
                 scope,
                 options,
                 new RetrievalTraceCollector(),
-                "mcp-" + caller.principalId(),
+                syntheticId,
                 principal,
                 24_000,
                 RetrievalFilters.none());
@@ -282,6 +286,24 @@ public class RagMcpTools {
                 .sorted(Comparator.comparingDouble(RetrievalResult::getScore).reversed())
                 .limit(topK)
                 .toList();
+    }
+
+    /** 确定性合成 id：只含 [A-Za-z0-9-]，长度固定，任何 OAuth principalId 都合法。 */
+    private static String syntheticMcpId(String principalId) {
+        byte[] digest;
+        try {
+            digest = MessageDigest.getInstance("SHA-256")
+                    .digest((principalId == null ? "" : principalId)
+                            .getBytes(StandardCharsets.UTF_8));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
+        StringBuilder hex = new StringBuilder(20);
+        hex.append("mcp-");
+        for (int i = 0; i < 8; i++) {
+            hex.append(String.format("%02x", digest[i]));
+        }
+        return hex.toString();
     }
 
     /** Composite 返回的 Document 由本仓 mapper 生成，只读取服务端写入的元数据。 */

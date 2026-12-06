@@ -3,6 +3,7 @@ package com.springairag.core.mcp;
 import com.springairag.core.service.ApiKeyManagementService;
 import com.springairag.core.tenant.TenantMode;
 import io.modelcontextprotocol.server.McpServerFeatures;
+import io.modelcontextprotocol.server.McpStatelessServerFeatures;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -52,5 +53,20 @@ public class RagMcpServerConfiguration {
     public List<McpServerFeatures.SyncToolSpecification> ragMcpToolSpecifications(
             RagMcpTools tools) {
         return List.copyOf(tools.specifications());
+    }
+
+    /**
+     * STATELESS 协议下 Spring AI 注入的是 stateless 规格列表；1:1 包装同一批工具，
+     * 保证 STREAMABLE 与 STATELESS 两种传输都能发现同样的只读工具。
+     */
+    @Bean
+    @ConditionalOnMissingBean(name = "ragMcpStatelessToolSpecifications")
+    public List<McpStatelessServerFeatures.SyncToolSpecification>
+    ragMcpStatelessToolSpecifications(RagMcpTools tools) {
+        return tools.specifications().stream()
+                .map(specification -> new McpStatelessServerFeatures.SyncToolSpecification(
+                        specification.tool(),
+                        (context, request) -> specification.call().apply(null, request.arguments())))
+                .toList();
     }
 }
