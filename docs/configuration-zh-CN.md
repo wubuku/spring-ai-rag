@@ -218,6 +218,7 @@ principal 或指定 principal。因为响应可能聚合大量数据库行，tok
 rag:
   openai-compatibility:
     enabled: ${RAG_OPENAI_COMPATIBILITY_ENABLED:false}
+    parameter-mode: ${RAG_OPENAI_COMPATIBILITY_PARAMETER_MODE:STRICT}
     require-explicit-scope: ${RAG_OPENAI_REQUIRE_EXPLICIT_SCOPE:false}
     models:
       rag-default:
@@ -231,6 +232,7 @@ rag:
 | 属性 | 默认值 | 说明 |
 |------|--------|------|
 | `rag.openai-compatibility.enabled` | `false` | 注册 `/v1/models` 与 `/v1/chat/completions` |
+| `rag.openai-compatibility.parameter-mode` | `STRICT` | 参数兼容模式；`LENIENT` 只接受明确白名单中的无害字段并在 `X-RAG-Ignored-Parameters` 回报，能力类字段仍 fail-closed |
 | `rag.openai-compatibility.require-explicit-scope` | `false` | 要求每个请求显式提供 `rag.scope` 或 Collection Header |
 | `rag.openai-compatibility.models.<alias>.candidates` | `[]` | 内部 `provider/modelId` 候选链；空列表使用全局 primary/fallback |
 | `rag.openai-compatibility.models.<alias>.mode` | `KNOWLEDGE` | alias 的默认 Chat 模式 |

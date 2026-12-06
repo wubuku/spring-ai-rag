@@ -235,6 +235,7 @@ the API-key ACL.
 rag:
   openai-compatibility:
     enabled: ${RAG_OPENAI_COMPATIBILITY_ENABLED:false}
+    parameter-mode: ${RAG_OPENAI_COMPATIBILITY_PARAMETER_MODE:STRICT}
     require-explicit-scope: ${RAG_OPENAI_REQUIRE_EXPLICIT_SCOPE:false}
     models:
       rag-default:
@@ -248,6 +249,7 @@ rag:
 | Property | Default | Description |
 |----------|---------|-------------|
 | `rag.openai-compatibility.enabled` | `false` | Register `/v1/models` and `/v1/chat/completions` |
+| `rag.openai-compatibility.parameter-mode` | `STRICT` | Parameter compatibility mode; `LENIENT` accepts only an explicit allow-list of harmless fields and reports them in `X-RAG-Ignored-Parameters`; capability fields still fail closed |
 | `rag.openai-compatibility.require-explicit-scope` | `false` | Require every request to supply `rag.scope` or a Collection header |
 | `rag.openai-compatibility.models.<alias>.candidates` | `[]` | Internal `provider/modelId` candidate chain; empty uses the global primary/fallback |
 | `rag.openai-compatibility.models.<alias>.mode` | `KNOWLEDGE` | Default Chat mode for the alias |

@@ -15,7 +15,19 @@ public record OpenAiChatCompletionChunk(
         long created,
         String model,
         List<Choice> choices,
-        OpenAiRagExtension rag) {
+        OpenAiRagExtension rag,
+        OpenAiChatCompletionResponse.Usage usage) {
+
+    /** 保留现有六参数构造签名，确保 API 模块 Java 调用方兼容。 */
+    public OpenAiChatCompletionChunk(
+            String id,
+            String object,
+            long created,
+            String model,
+            List<Choice> choices,
+            OpenAiRagExtension rag) {
+        this(id, object, created, model, choices, rag, null);
+    }
 
     /** 保留现有五参数构造签名，确保 API 模块 Java 调用方兼容。 */
     public OpenAiChatCompletionChunk(

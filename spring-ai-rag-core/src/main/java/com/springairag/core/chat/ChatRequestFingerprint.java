@@ -123,6 +123,18 @@ public final class ChatRequestFingerprint {
             OpenAiChatCompletionRequest request,
             ObjectMapper objectMapper,
             List<String> collectionHeaderValues) {
+        return openAiRequest(request, objectMapper, collectionHeaderValues, false);
+    }
+
+    /**
+     * LENIENT 的 {@code stream_options.include_usage=true} 会改变响应形状（usage chunk），
+     * 因此计入指纹；被忽略的参数不改变行为，不计入指纹，重放保持稳定。
+     */
+    public static Result openAiRequest(
+            OpenAiChatCompletionRequest request,
+            ObjectMapper objectMapper,
+            List<String> collectionHeaderValues,
+            boolean includeUsage) {
         if (request == null) {
             throw new IllegalArgumentException("OpenAI request must not be null");
         }
@@ -156,6 +168,9 @@ public final class ChatRequestFingerprint {
         root.put("declaredModelIdentifier",
                 request.getModel() == null ? "DEFAULT" : request.getModel());
         root.putNull("domainId");
+        if (includeUsage) {
+            root.put("streamOptionsIncludeUsage", true);
+        }
         ObjectNode retrieval = root.putObject("retrieval");
         if (request.getRag() != null) {
             retrieval.set("filters", canonicalize(objectMapper.valueToTree(

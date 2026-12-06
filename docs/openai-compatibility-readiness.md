@@ -448,3 +448,26 @@ provider matrix, TLS/network isolation, operator recovery, and alerting/capacity
 runbooks remain deployment/production-readiness work; neither SDK success nor this
 exposure audit removes them. They also justify keeping the default off; they are
 not protocol defects.
+
+## 12. 2026-12-06 review: LENIENT parameter mode
+
+Added `rag.openai-compatibility.parameter-mode` (`STRICT` default / `LENIENT`, env
+`RAG_OPENAI_COMPATIBILITY_PARAMETER_MODE`) for **pure-chat** clients such as Open WebUI,
+Cherry Studio, LibreChat, and the official OpenAI SDKs. The default `STRICT` fail-closed
+contract is unchanged.
+
+- `LENIENT` accepts only an explicit allow-list of harmless standard fields and reports
+  them in sorted order via `X-RAG-Ignored-Parameters`. With
+  `stream_options.include_usage=true`, a standard usage chunk is emitted before `[DONE]`.
+- Sampling/length parameters are validated and then controlled-ignored; no model sampling
+  semantics are fabricated. Capability fields (tools, functions, response_format, ...),
+  non-text multimodal parts, and unknown fields still fail with 400 in both modes.
+- The fingerprint covers only inputs that change execution or response shape: ignored
+  parameters do not affect replay, while `include_usage` does.
+- Measured: `verify-openai-compatibility.sh` 4 steps passed (including the new mapper/Web
+  tests); 166 existing OpenAI compatibility tests passed; 7+4 new LENIENT tests passed;
+  dependency-version, docs, pessimistic-lock, and `git diff --check` gates passed.
+- Known baseline issue: `verify-openai-sdk-e2e.sh --topology core` fails locally with
+  `CHAT_HISTORY_PERSIST_FAILED` (`rag_chat_history.tenant_id` is NULL), a chat-history
+  persistence defect not introduced by LENIENT parameter mode. Its earlier 24-step pass
+  was recorded at `d17c0b03`.

@@ -649,6 +649,28 @@ Collection，服务端有效 `maxResults` 须在 selected 数量到 100 之间�
   structured output 和 `stream_options`；传入时返回明确的 OpenAI 错误信封；
 - 未知 alias 返回 `404 model_not_found`。
 
+### 宽松兼容模式（LENIENT）
+
+默认 `STRICT` 保持以上 fail-closed 行为。设置
+`RAG_OPENAI_COMPATIBILITY_PARAMETER_MODE=LENIENT` 后，仅针对**纯对话**客户端放宽无害字段：
+
+- `stream_options`：只接受 `{"include_usage": true|false}`；当 `stream=true` 且
+  `include_usage=true` 时，在 `data: [DONE]` 前发送标准 usage chunk
+  （`choices=[]`、`usage={prompt_tokens,completion_tokens,total_tokens}`）。
+- `temperature ∈ [0,2]`、`top_p ∈ (0,1]`、`max_tokens > 0`、
+  `max_completion_tokens > 0`：先校验取值，非法值返回 `400 invalid_value`；合法值**受控忽略**，
+  不伪造模型采样语义。
+- 可忽略并回报的标准字段：`presence_penalty`、`frequency_penalty`、`stop`、`seed`、
+  `user`、`store`、`metadata`、`service_tier`、`reasoning_effort`、`logprobs`、
+  `top_logprobs` 以及 `message.name`。
+- 被忽略字段按字典序写入响应头 `X-RAG-Ignored-Parameters`（逗号分隔）；流式与非流式、
+  幂等重放均返回同一响应头。
+- **任何模式下都继续 400 fail-closed**：`tools`、`tool_choice`、`functions`、
+  `function_call`、`response_format`、`n != 1`、`role=tool`/`tool_calls`、非文本多模态
+  content parts、`rag.*` 未知字段与其他未声明的未知顶层字段（防止拼写错误被静默吞掉）。
+- `Idempotency-Key` 指纹只包含会改变执行/响应形状的输入；被忽略参数不改变指纹，
+  `include_usage=true` 会改变指纹以保证重放一致。
+
 `/v1` 当前没有客户端可指定的 session ID。不同请求默认使用不同内部 session；多轮调用方
 应在每次请求中重传完整 `messages`。即使 alias 配置为 `SERVER` memory，也不能把它理解为
 对外稳定、可由客户端寻址的跨请求会话合同。

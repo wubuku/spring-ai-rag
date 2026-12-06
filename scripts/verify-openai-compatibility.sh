@@ -51,7 +51,7 @@ trap write_summary EXIT
 
 run_step "OpenAI JSON SSE and scope contract tests" \
   mvn -pl spring-ai-rag-core -am \
-    -Dtest=OpenAiModelAliasRegistryTest,OpenAiRequestRetrievalScopeAdapterTest,OpenAiChatRequestMapperTest,OpenAiCompatibilityControllerWebTest,RagWebSecurityConfigurationTest,ChatExecutionServiceTest \
+    -Dtest=OpenAiModelAliasRegistryTest,OpenAiRequestRetrievalScopeAdapterTest,OpenAiChatRequestMapperTest,OpenAiCompatibilityControllerWebTest,RagWebSecurityConfigurationTest,ChatExecutionServiceTest,OpenAiLenientModeMapperTest,OpenAiLenientControllerWebTest,ChatRequestFingerprintOpenAiTest \
     -Dsurefire.failIfNoSpecifiedTests=false test
 run_step "Maven test compile" \
   mvn -pl spring-ai-rag-core -am test-compile -DskipTests

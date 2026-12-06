@@ -28,6 +28,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 
 /**
@@ -42,6 +44,15 @@ public class OpenAiChatRequestMapper {
 
     private static final int MAX_MESSAGES = 100;
     private static final int MAX_CONTENT_CHARACTERS = 1_000_000;
+
+    /**
+     * LENIENT 下可静默接受的无害标准 OpenAI 顶层字段。它们不进入 ChatCommand，
+     * 但必须通过 X-RAG-Ignored-Parameters 透明回报，绝不伪造已生效的语义。
+     */
+    private static final Set<String> HARMLESS_TOP_LEVEL = Set.of(
+            "presence_penalty", "frequency_penalty", "stop", "seed", "user",
+            "store", "metadata", "service_tier", "reasoning_effort",
+            "top_logprobs");
 
     private final OpenAiModelAliasRegistry aliasRegistry;
     private final OpenAiRequestRetrievalScopeAdapter scopeAdapter;
@@ -156,7 +167,7 @@ public class OpenAiChatRequestMapper {
     public Declaration validateDeclaration(
             OpenAiChatCompletionRequest request,
             List<String> collectionHeaderValues) {
-        validateRequest(request);
+        ParameterCompatibility compatibility = validateRequest(request);
         OpenAiChatCompletionRequest.RagOptions rag = request.getRag();
         validateRagShape(rag);
         RetrievalFilters filters = resolveFilters(rag);
@@ -204,13 +215,17 @@ public class OpenAiChatRequestMapper {
             }
         }
         List<ChatInputMessage> inputMessages = parseMessages(
-                request.getMessages());
+                request.getMessages(), compatibility.ignored());
         String latestUser = inputMessages.stream()
                 .filter(message -> message.role() == ChatInputMessage.Role.USER)
                 .reduce((left, right) -> right)
                 .orElseThrow()
                 .content();
-        return new Declaration(latestUser, inputMessages, filters);
+        List<String> ignored = List.copyOf(
+                new TreeSet<>(compatibility.ignored()));
+        return new Declaration(
+                latestUser, inputMessages, filters,
+                ignored, compatibility.includeUsage());
     }
 
     private List<String> headerValues(HttpServletRequest request) {
@@ -431,7 +446,8 @@ public class OpenAiChatRequestMapper {
         }
     }
 
-    private void validateRequest(OpenAiChatCompletionRequest request) {
+    private ParameterCompatibility validateRequest(
+            OpenAiChatCompletionRequest request) {
         if (request == null) {
             throw OpenAiProtocolException.invalid(
                     "Request body is required", null, "invalid_request_body");
@@ -457,19 +473,33 @@ public class OpenAiChatRequestMapper {
             throw OpenAiProtocolException.invalid(
                     "Only n=1 is supported", "n", "unsupported_parameter");
         }
+        boolean lenient = properties.getOpenAiCompatibility().isLenient();
+        List<String> ignored = new ArrayList<>();
+
+        // 采样/长度参数：STRICT 一律拒绝；LENIENT 先校验取值再受控忽略。
+        validateSampling(request.getTemperature(), "temperature",
+                0.0, 2.0, true, lenient, ignored);
+        validateSampling(request.getTopP(), "top_p",
+                0.0, 1.0, false, lenient, ignored);
+        validateSampling(request.getMaxTokens(), "max_tokens",
+                0.0, Double.MAX_VALUE, false, lenient, ignored);
+        validateSampling(request.getMaxCompletionTokens(),
+                "max_completion_tokens",
+                0.0, Double.MAX_VALUE, false, lenient, ignored);
+
+        // 能力类字段在任何模式下都 fail-closed，绝不静默伪造工具/结构化输出能力。
         Map<String, Object> unsupported = new LinkedHashMap<>();
-        unsupported.put("temperature", request.getTemperature());
-        unsupported.put("top_p", request.getTopP());
-        unsupported.put("max_tokens", request.getMaxTokens());
-        unsupported.put("max_completion_tokens",
-                request.getMaxCompletionTokens());
         unsupported.put("tools", request.getTools());
         unsupported.put("tool_choice", request.getToolChoice());
         unsupported.put("functions", request.getFunctions());
         unsupported.put("function_call", request.getFunctionCall());
-        unsupported.put("logprobs", request.getLogprobs());
+        if (!lenient) {
+            unsupported.put("logprobs", request.getLogprobs());
+        }
         unsupported.put("response_format", request.getResponseFormat());
-        unsupported.put("stream_options", request.getStreamOptions());
+        if (!lenient) {
+            unsupported.put("stream_options", request.getStreamOptions());
+        }
         unsupported.entrySet().stream()
                 .filter(entry -> entry.getValue() != null)
                 .findFirst()
@@ -479,18 +509,78 @@ public class OpenAiChatRequestMapper {
                             entry.getKey(),
                             "unsupported_parameter");
                 });
-        if (!request.getAdditionalProperties().isEmpty()) {
-            String field = request.getAdditionalProperties().keySet()
-                    .iterator().next();
+
+        boolean includeUsage = false;
+        if (lenient) {
+            if (request.getLogprobs() != null) {
+                ignored.add("logprobs");
+            }
+            includeUsage = validateStreamOptions(request, ignored);
+        }
+        for (String field : request.getAdditionalProperties().keySet()) {
+            if (lenient && HARMLESS_TOP_LEVEL.contains(field)) {
+                ignored.add(field);
+                continue;
+            }
             throw OpenAiProtocolException.invalid(
                     field + " is not supported by this RAG endpoint",
                     field,
                     "unsupported_parameter");
         }
+        return new ParameterCompatibility(ignored, includeUsage);
+    }
+
+    private void validateSampling(Object value, String field,
+                                  double lower, double upper,
+                                  boolean lowerInclusive,
+                                  boolean lenient, List<String> ignored) {
+        if (value == null) {
+            return;
+        }
+        if (!lenient) {
+            throw OpenAiProtocolException.invalid(
+                    field + " is not supported by this RAG endpoint",
+                    field, "unsupported_parameter");
+        }
+        if (!(value instanceof Number number)) {
+            throw OpenAiProtocolException.invalid(
+                    field + " must be a number", field, "invalid_value");
+        }
+        double parsed = number.doubleValue();
+        boolean lowerOk = lowerInclusive ? parsed >= lower : parsed > lower;
+        if (!Double.isFinite(parsed) || !lowerOk || parsed > upper) {
+            throw OpenAiProtocolException.invalid(
+                    field + " is outside the supported range",
+                    field, "invalid_value");
+        }
+        ignored.add(field);
+    }
+
+    private boolean validateStreamOptions(
+            OpenAiChatCompletionRequest request, List<String> ignored) {
+        Object raw = request.getStreamOptions();
+        if (raw == null) {
+            return false;
+        }
+        JsonNode node = objectMapper.valueToTree(raw);
+        if (node == null || !node.isObject() || node.size() != 1
+                || !node.has("include_usage")
+                || !node.path("include_usage").isBoolean()) {
+            throw OpenAiProtocolException.invalid(
+                    "stream_options must only contain a boolean include_usage",
+                    "stream_options", "invalid_value");
+        }
+        boolean includeUsage = node.path("include_usage").booleanValue();
+        if (includeUsage && Boolean.TRUE.equals(request.getStream())) {
+            return true;
+        }
+        ignored.add("stream_options");
+        return false;
     }
 
     private List<ChatInputMessage> parseMessages(
-            List<OpenAiChatCompletionRequest.Message> messages) {
+            List<OpenAiChatCompletionRequest.Message> messages,
+            List<String> ignored) {
         List<ChatInputMessage> parsed = new ArrayList<>();
         boolean hasUser = false;
         int totalCharacters = 0;
@@ -499,12 +589,20 @@ public class OpenAiChatRequestMapper {
             if (message == null) {
                 throw invalidMessage(index, "message must not be null");
             }
-            if (message.getName() != null
-                    || message.getToolCalls() != null
+            if (message.getName() != null) {
+                if (properties.getOpenAiCompatibility().isLenient()) {
+                    ignored.add("messages[].name");
+                } else {
+                    throw invalidMessage(index,
+                            "name, tool/function calls and unknown message fields "
+                                    + "are not supported");
+                }
+            }
+            if (message.getToolCalls() != null
                     || message.getFunctionCall() != null
                     || !message.getAdditionalProperties().isEmpty()) {
                 throw invalidMessage(index,
-                        "name, tool/function calls and unknown message fields "
+                        "tool/function calls and unknown message fields "
                                 + "are not supported");
             }
             ChatInputMessage.Role role = parseRole(message.getRole(), index);
@@ -593,9 +691,23 @@ public class OpenAiChatRequestMapper {
             ChatCommand command) {
     }
 
+    private record ParameterCompatibility(
+            List<String> ignored, boolean includeUsage) {
+    }
+
     public record Declaration(
             String latestUser,
             List<ChatInputMessage> inputMessages,
-            RetrievalFilters filters) {
+            RetrievalFilters filters,
+            List<String> ignoredParameters,
+            boolean includeUsage) {
+
+        /** 保留现有 Java 调用方的三参数构造签名。 */
+        public Declaration(
+                String latestUser,
+                List<ChatInputMessage> inputMessages,
+                RetrievalFilters filters) {
+            this(latestUser, inputMessages, filters, List.of(), false);
+        }
     }
 }

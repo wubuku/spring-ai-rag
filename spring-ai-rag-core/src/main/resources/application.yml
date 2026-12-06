@@ -413,6 +413,9 @@ rag:
     # 受控网络预览入口。默认关闭，不改变现有 /api/v1/rag/**。
     enabled: ${RAG_OPENAI_COMPATIBILITY_ENABLED:false}
     require-explicit-scope: ${RAG_OPENAI_REQUIRE_EXPLICIT_SCOPE:false}
+    # 参数兼容模式：STRICT 保持既有 fail-closed；LENIENT 仅接受明确白名单中的
+    # 无害标准字段，并通过 X-RAG-Ignored-Parameters 透明回报。
+    parameter-mode: ${RAG_OPENAI_COMPATIBILITY_PARAMETER_MODE:STRICT}
     models:
       rag-default:
         # 空列表表示使用 ChatModelRouter 当前 primary/fallback。

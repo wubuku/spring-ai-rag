@@ -114,15 +114,19 @@ public class OpenAiCompatibilityController {
             @RequestBody OpenAiChatCompletionRequest request,
         HttpServletRequest httpRequest) {
         boolean streamRequested = Boolean.TRUE.equals(request.getStream());
-        requestMapper.validateDeclaration(
-                request,
-                httpRequest == null
-                        ? List.of()
-                        : Collections.list(httpRequest.getHeaders(
-                                OpenAiRequestRetrievalScopeAdapter
-                                        .COLLECTION_KEY_HEADER)));
+        OpenAiChatRequestMapper.Declaration declaration = requestMapper
+                .validateDeclaration(
+                        request,
+                        httpRequest == null
+                                ? List.of()
+                                : Collections.list(httpRequest.getHeaders(
+                                        OpenAiRequestRetrievalScopeAdapter
+                                                .COLLECTION_KEY_HEADER)));
+        List<String> ignoredParameters = declaration == null
+                ? List.of() : declaration.ignoredParameters();
+        boolean includeUsage = declaration != null && declaration.includeUsage();
         ChatTurnOperationService.Prepared prepared =
-                prepareTurn(request, httpRequest);
+                prepareTurn(request, httpRequest, includeUsage);
         ChatTurnOperationService.Claim claim =
                 turnOperationService != null
                         ? turnOperationService.inspectExisting(prepared)
@@ -137,7 +141,9 @@ public class OpenAiCompatibilityController {
                         created,
                         modelFor(claim.operation(), replay, request.getModel()),
                         replay,
-                        claim);
+                        claim,
+                        ignoredParameters,
+                        includeUsage);
             }
             return responseBuilder(
                     jsonResponse(toResponse(
@@ -147,7 +153,8 @@ public class OpenAiCompatibilityController {
                             replay)),
                     claim,
                     null,
-                    true);
+                    true,
+                    ignoredParameters);
         }
 
         OpenAiChatRequestMapper.MappedRequest mapped;
@@ -175,14 +182,14 @@ public class OpenAiCompatibilityController {
                     return keyedReplayStream(
                             completionId, created,
                             modelFor(claim.operation(), replay, request.getModel()),
-                            replay, claim);
+                            replay, claim, ignoredParameters, includeUsage);
                 }
                 return responseBuilder(
                         jsonResponse(toResponse(
                                 completionId, created,
                                 modelFor(claim.operation(), replay, request.getModel()),
                                 replay)),
-                        claim, null, true);
+                        claim, null, true, ignoredParameters);
             }
             mapped = new OpenAiChatRequestMapper.MappedRequest(
                     mapped.modelAlias(),
@@ -225,7 +232,8 @@ public class OpenAiCompatibilityController {
                                     nativeResponse)),
                             claim,
                             traceId,
-                            false);
+                            false,
+                            ignoredParameters);
                 }
                 ChatExecutionResult result = executionService.execute(command);
                 ChatResponse nativeResponse = toNativeResponse(result);
@@ -235,7 +243,8 @@ public class OpenAiCompatibilityController {
                                 nativeResponse)),
                         claim,
                         traceId,
-                        false);
+                        false,
+                        ignoredParameters);
             } catch (RuntimeException error) {
                 if (claim != null && claim.keyed()) {
                     turnOperationService.fail(claim, error);
@@ -271,7 +280,9 @@ public class OpenAiCompatibilityController {
                         mapped.modelAlias(),
                         nativeResponse,
                         claim,
-                        false);
+                        false,
+                        ignoredParameters,
+                        includeUsage);
             } catch (RuntimeException error) {
                 turnOperationService.fail(claim, error);
                 throw error;
@@ -283,8 +294,10 @@ public class OpenAiCompatibilityController {
                 completionId, created,
                 new OpenAiChatRequestMapper.MappedRequest(
                         mapped.modelAlias(), mapped.stream(), command),
-                claim);
-        return responseBuilder(streamEmitter, claim, traceId, false);
+                claim,
+                includeUsage);
+        return responseBuilder(
+                streamEmitter, claim, traceId, false, ignoredParameters);
     }
 
     private void releaseSessionLease(
@@ -320,7 +333,8 @@ public class OpenAiCompatibilityController {
             String id,
             long created,
             OpenAiChatRequestMapper.MappedRequest mapped,
-            ChatTurnOperationService.Claim claim) {
+            ChatTurnOperationService.Claim claim,
+            boolean includeUsage) {
         String role = toJson(
                 new OpenAiChatCompletionChunk(
                         id,
@@ -333,6 +347,8 @@ public class OpenAiCompatibilityController {
                                         "assistant", null),
                                 null))));
         AtomicReference<OpenAiRagExtension> evidence = new AtomicReference<>();
+        AtomicReference<OpenAiChatCompletionResponse.Usage> streamUsage =
+                new AtomicReference<>();
         Flux<String> events =
                 executionService.stream(mapped.command())
                         .doOnNext(event -> {
@@ -344,16 +360,29 @@ public class OpenAiCompatibilityController {
                                         sources.citationRegistry(),
                                         Map.of()));
                             }
+                            if (event instanceof ChatEvent.Completed completed) {
+                                streamUsage.set(usageOrZero(completed.usage()));
+                            }
                         })
                         .concatMap(event -> mapEvent(
                                 id, created, mapped.modelAlias(), event, evidence));
+        Flux<String> tail = includeUsage
+                ? Flux.defer(() -> Flux.just(
+                        usageChunk(id, created, mapped.modelAlias(),
+                                streamUsage.get()), "[DONE]"))
+                : Flux.just("[DONE]");
         Flux<String> response = Flux.concat(
                         Flux.just(role),
                         events,
-                        Flux.just("[DONE]"))
-                .onErrorResume(error -> Flux.just(
-                        toJson(toStreamError(error)),
-                        "[DONE]"));
+                        tail)
+                .onErrorResume(error -> includeUsage
+                        ? Flux.just(
+                                toJson(toStreamError(error)),
+                                usageChunk(id, created, mapped.modelAlias(), ZERO_USAGE),
+                                "[DONE]")
+                        : Flux.just(
+                                toJson(toStreamError(error)),
+                                "[DONE]"));
 
         SseEmitter emitter = new SseEmitter(0L);
         AtomicReference<Disposable> subscription = new AtomicReference<>();
@@ -385,9 +414,12 @@ public class OpenAiCompatibilityController {
             long created,
             String model,
             ChatResponse response,
-            ChatTurnOperationService.Claim claim) {
+            ChatTurnOperationService.Claim claim,
+            List<String> ignoredParameters,
+            boolean includeUsage) {
         return keyedSnapshotStream(
-                id, created, model, response, claim, true);
+                id, created, model, response, claim, true,
+                ignoredParameters, includeUsage);
     }
 
     private ResponseEntity<ResponseBodyEmitter> keyedSnapshotStream(
@@ -396,7 +428,9 @@ public class OpenAiCompatibilityController {
             String model,
             ChatResponse response,
             ChatTurnOperationService.Claim claim,
-            boolean replay) {
+            boolean replay,
+            List<String> ignoredParameters,
+            boolean includeUsage) {
         String role = toJson(new OpenAiChatCompletionChunk(
                 id, "chat.completion.chunk", created, model,
                 List.of(new OpenAiChatCompletionChunk.Choice(
@@ -422,18 +456,25 @@ public class OpenAiCompatibilityController {
             emitter.send(SseEmitter.event().data(utf8Frame(role)));
             emitter.send(SseEmitter.event().data(utf8Frame(content)));
             emitter.send(SseEmitter.event().data(utf8Frame(finish)));
+            if (includeUsage) {
+                emitter.send(SseEmitter.event().data(utf8Frame(
+                        usageChunk(id, created, model,
+                                usageOrZero(response.getUsage())))));
+            }
             emitter.send(SseEmitter.event().data(utf8Frame("[DONE]")));
             emitter.complete();
         } catch (java.io.IOException error) {
             emitter.completeWithError(error);
         }
-        return responseBuilder(emitter, claim, null, replay);
+        return responseBuilder(
+                emitter, claim, null, replay, ignoredParameters);
     }
 
     private ResponseEntity.BodyBuilder responseHeaders(
             ChatTurnOperationService.Claim claim,
             String traceId,
-            boolean replay) {
+            boolean replay,
+            List<String> ignoredParameters) {
         ResponseEntity.BodyBuilder builder = ResponseEntity.ok();
         if (claim != null && claim.keyed()) {
             builder.header("X-RAG-Turn-Id",
@@ -444,6 +485,10 @@ public class OpenAiCompatibilityController {
         if (traceId != null) {
             builder.header(RetrievalTraceHeaders.TRACE_ID, traceId);
         }
+        if (ignoredParameters != null && !ignoredParameters.isEmpty()) {
+            builder.header("X-RAG-Ignored-Parameters",
+                    String.join(",", ignoredParameters));
+        }
         return builder;
     }
 
@@ -451,8 +496,9 @@ public class OpenAiCompatibilityController {
             ResponseBodyEmitter body,
             ChatTurnOperationService.Claim claim,
             String traceId,
-            boolean replay) {
-        return responseHeaders(claim, traceId, replay)
+            boolean replay,
+            List<String> ignoredParameters) {
+        return responseHeaders(claim, traceId, replay, ignoredParameters)
                 .contentType(body instanceof SseEmitter
                         ? MediaType.TEXT_EVENT_STREAM
                         : MediaType.APPLICATION_JSON)
@@ -463,6 +509,13 @@ public class OpenAiCompatibilityController {
     private ChatTurnOperationService.Prepared prepareTurn(
             OpenAiChatCompletionRequest request,
             HttpServletRequest httpRequest) {
+        return prepareTurn(request, httpRequest, false);
+    }
+
+    private ChatTurnOperationService.Prepared prepareTurn(
+            OpenAiChatCompletionRequest request,
+            HttpServletRequest httpRequest,
+            boolean includeUsage) {
         if (turnOperationService == null) {
             return null;
         }
@@ -485,7 +538,8 @@ public class OpenAiCompatibilityController {
                                 ? List.of()
                                 : Collections.list(httpRequest.getHeaders(
                                         OpenAiRequestRetrievalScopeAdapter
-                                                .COLLECTION_KEY_HEADER))));
+                                                .COLLECTION_KEY_HEADER)),
+                        includeUsage));
     }
 
     private ChatResponse toNativeResponse(ChatExecutionResult result) {
@@ -770,6 +824,9 @@ public class OpenAiCompatibilityController {
         return prior == null ? Map.of() : prior.citationRegistry();
     }
 
+    private static final OpenAiChatCompletionResponse.Usage ZERO_USAGE =
+            new OpenAiChatCompletionResponse.Usage(0, 0, 0);
+
     private OpenAiChatCompletionResponse.Usage usage(
             Map<String, Object> usage) {
         if (usage == null || usage.isEmpty()) {
@@ -779,6 +836,25 @@ public class OpenAiCompatibilityController {
                 integer(usage.get("promptTokens")),
                 integer(usage.get("completionTokens")),
                 integer(usage.get("totalTokens")));
+    }
+
+    private OpenAiChatCompletionResponse.Usage usageOrZero(
+            Map<String, Object> usage) {
+        OpenAiChatCompletionResponse.Usage resolved = usage(usage);
+        return resolved == null ? ZERO_USAGE : resolved;
+    }
+
+    private String usageChunk(
+            String id, long created, String model,
+            OpenAiChatCompletionResponse.Usage usage) {
+        return toJson(new OpenAiChatCompletionChunk(
+                id,
+                "chat.completion.chunk",
+                created,
+                model,
+                List.of(),
+                null,
+                usage));
     }
 
     private Integer integer(Object value) {

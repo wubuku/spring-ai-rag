@@ -379,3 +379,21 @@ Python / Node OpenAI SDK 在两种拓扑下分别验证 `/v1/models`、非流式
 legacy static/query 关闭、OAuth/OIDC 身份 federation、目标 provider 全矩阵、TLS/网络隔离、
 operator recovery、告警与容量 runbook 仍属部署/生产 readiness，不由 SDK 通过或暴露面评审
 自动消除。它们也是“默认保持关闭”的运营理由，而不是协议层缺陷。
+
+## 12. 2026-12-06 复核：LENIENT 参数兼容模式
+
+为 Open WebUI / Cherry Studio / LibreChat / 官方 OpenAI SDK 等**纯对话**客户端新增
+`rag.openai-compatibility.parameter-mode`（`STRICT` 默认 / `LENIENT`，环境变量
+`RAG_OPENAI_COMPATIBILITY_PARAMETER_MODE`）。默认 `STRICT` 的 fail-closed 行为与既有契约不变。
+
+- `LENIENT` 只接受明确白名单中的无害标准字段，并通过 `X-RAG-Ignored-Parameters`
+  按字典序透明回报；`stream_options.include_usage=true` 在 `[DONE]` 前发送标准 usage chunk。
+- 采样/长度参数先校验取值再受控忽略；不伪造模型采样能力。能力类字段（tools、
+  functions、response_format 等）、非文本多模态、未知字段在两种模式下都继续 400。
+- 指纹只包含改变执行/响应形状的输入：忽略参数不影响重放，`include_usage` 影响重放。
+- 实测：`verify-openai-compatibility.sh` 4 步通过（含新增 mapper/Web 测试）；
+  既有 OpenAI 兼容测试 166 条通过；新增 LENIENT 测试 7+4 条通过；依赖版本、文档、
+  悲观锁、`git diff --check` 门禁通过。
+- 已知基线问题：`verify-openai-sdk-e2e.sh --topology core` 在本机失败于
+  `CHAT_HISTORY_PERSIST_FAILED`（`rag_chat_history.tenant_id` 为 NULL），属于 chat history
+  持久化链路，非 LENIENT 参数模式引入；该脚本此前 24 步通过记录为 `d17c0b03`。

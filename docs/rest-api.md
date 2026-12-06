@@ -744,6 +744,33 @@ Current compatibility subset:
   error envelopes instead of being ignored;
 - unknown aliases return `404 model_not_found`.
 
+### Lenient parameter mode (LENIENT)
+
+`STRICT` (the default) keeps the fail-closed behavior above. Setting
+`RAG_OPENAI_COMPATIBILITY_PARAMETER_MODE=LENIENT` relaxes only harmless fields for
+pure-chat clients:
+
+- `stream_options` is accepted only as `{"include_usage": true|false}`. With
+  `stream=true` and `include_usage=true`, a standard usage chunk is emitted before
+  `data: [DONE]` with `choices=[]` and
+  `usage={prompt_tokens,completion_tokens,total_tokens}`.
+- `temperature ∈ [0,2]`, `top_p ∈ (0,1]`, `max_tokens > 0`, and
+  `max_completion_tokens > 0` are validated first; invalid values return
+  `400 invalid_value`. Valid values are **controlled-ignored**: no model sampling
+  semantics are fabricated.
+- Ignorable standard fields: `presence_penalty`, `frequency_penalty`, `stop`,
+  `seed`, `user`, `store`, `metadata`, `service_tier`, `reasoning_effort`,
+  `logprobs`, `top_logprobs`, and `message.name`.
+- Ignored fields are returned in sorted order in the `X-RAG-Ignored-Parameters`
+  response header (comma-separated) for streaming, non-streaming, and keyed replay.
+- **Both modes continue to fail closed with 400** for `tools`, `tool_choice`,
+  `functions`, `function_call`, `response_format`, `n != 1`, `role=tool` /
+  `tool_calls`, non-text multimodal content parts, unknown `rag.*` fields, and
+  other undeclared top-level fields (so typos are not silently swallowed).
+- The `Idempotency-Key` fingerprint covers only inputs that change execution or
+  response shape: ignored parameters do not affect it, while
+  `include_usage=true` does, keeping replay stable.
+
 `/v1` currently exposes no client-controlled session ID. Distinct requests use
 distinct internal sessions by default, so multi-turn callers should resend the complete
 `messages` list on every request. Even when an alias selects `SERVER` memory, it is not

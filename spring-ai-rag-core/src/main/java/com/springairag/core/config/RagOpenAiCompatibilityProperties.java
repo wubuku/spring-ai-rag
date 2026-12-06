@@ -15,9 +15,32 @@ import java.util.Map;
  */
 public class RagOpenAiCompatibilityProperties {
 
+    /**
+     * 请求参数兼容模式。STRICT 保持既有 fail-closed 行为；LENIENT 只接受明确列出的
+     * 无害标准 OpenAI 字段并透明回报被忽略参数，不放行任何工具/结构化输出能力。
+     */
+    public enum ParameterMode {
+        STRICT,
+        LENIENT
+    }
+
     private boolean enabled;
     private boolean requireExplicitScope;
+    private ParameterMode parameterMode = ParameterMode.STRICT;
     private Map<String, ModelAlias> models = new LinkedHashMap<>();
+
+    public ParameterMode getParameterMode() {
+        return parameterMode;
+    }
+
+    public void setParameterMode(ParameterMode parameterMode) {
+        this.parameterMode = parameterMode == null
+                ? ParameterMode.STRICT : parameterMode;
+    }
+
+    public boolean isLenient() {
+        return parameterMode == ParameterMode.LENIENT;
+    }
 
     public boolean isEnabled() {
         return enabled;
