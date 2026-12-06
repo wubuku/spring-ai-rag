@@ -364,6 +364,11 @@ CI 在 WebUI job 的 `Committed static build matches a fresh build` 步骤执行
   解锁流程零变化。启用后提供登录入口、主体/租户状态、租户切换与登出；CSRF 只存 React
   内存态，token 不写入浏览器存储。运营方控制台继续使用 root 凭据，不接入租户级 SSO。
   `npm run typecheck`、`npm run test:run`、`npm run build` 与 `npm run lint` 均通过。
+- **用户体验级验收（2026-12-06）**：隔离端口 `19001`(UniAuth) / `18181` 自动避让到
+  `18183`(RAG)，真实 Chromium 六步走查全部通过；截图与 `report.json` 位于
+  [验收证据目录](acceptance/2026-12-06-uniauth-ux/shots/)，人工步骤见
+  [联合验收指南](user-guide/JOINT-E2E-ACCEPTANCE.md)。走查中发现并修复了回调签发的
+  CSRF token 与会话哈希不一致的问题，已补回归单测。
 - **未验项**：尚未对真实 IdP 做联调，也未在真实 PostgreSQL 上执行 V89 迁移演练；
   单元测试用可注入的 HTTP 夹具与模拟 RSA 密钥覆盖协议与负向语义，详见
   [宿主层 OIDC SSO](sso-oidc-zh-CN.md)。

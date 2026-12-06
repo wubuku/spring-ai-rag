@@ -143,8 +143,9 @@ public final class RagOidcSsoService {
         } else {
             binding = bindings.get(0);
         }
-        String sessionId = createSession(issuer, subject, idpSid, binding);
+        // 同一个 token 必须同时写入 Cookie 与会话哈希，否则首次探测即 CSRF 失败。
         String csrfToken = randomToken(32);
+        String sessionId = createSession(issuer, subject, idpSid, binding, csrfToken);
         return new CallbackResult(sessionId, csrfToken, properties.getPostLoginRedirect());
     }
 
@@ -184,9 +185,10 @@ public final class RagOidcSsoService {
                 "UPDATE rag_sso_web_sessions SET revoked_at = CURRENT_TIMESTAMP "
                         + "WHERE session_id_hash = ? AND revoked_at IS NULL",
                 session.sessionIdHash());
+        String newCsrfToken = randomToken(32);
         String newSessionId = createSession(session.issuer(), session.subject(),
-                session.idpSid(), bindings.get(0));
-        return new SwitchResult(newSessionId, randomToken(32), requestedTenant);
+                session.idpSid(), bindings.get(0), newCsrfToken);
+        return new SwitchResult(newSessionId, newCsrfToken, requestedTenant);
     }
 
     /** 本地登出：吊销会话并返回 IdP 的 end_session_endpoint（可为 null）。 */
@@ -305,9 +307,9 @@ public final class RagOidcSsoService {
                 ? new Binding(SingleTenantResolver.DEFAULT_TENANT_ID, role, acl) : null;
     }
 
-    private String createSession(String issuer, String subject, String idpSid, Binding binding) {
+    private String createSession(String issuer, String subject, String idpSid,
+                                 Binding binding, String csrfToken) {
         String sessionId = randomToken(32);
-        String csrfToken = randomToken(32);
         Instant now = Instant.now();
         Instant absolute = now.plus(Duration.ofHours(properties.getSessionAbsoluteHours()));
         jdbcTemplate.update(

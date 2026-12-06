@@ -397,6 +397,11 @@ CI runs the same rebuild and directory comparison in the WebUI job step
   token is written to browser storage. The operator console keeps its root-credential flow and is
   deliberately excluded. `npm run typecheck`, `npm run test:run`, `npm run build`, and
   `npm run lint` all pass.
+- **User-experience acceptance (2026-12-06)**: isolated ports (UniAuth `19001`, RAG auto-fallback
+  `18183`) ran a six-step real-Chromium walkthrough with all steps passing. Screenshots and
+  `report.json` live in the [acceptance evidence directory](acceptance/2026-12-06-uniauth-ux/shots/);
+  manual steps are in the [joint acceptance guide](user-guide/JOINT-E2E-ACCEPTANCE.md). The
+  walkthrough exposed and fixed a callback CSRF token/hash mismatch, now covered by a regression test.
 - **Known unverified items**: no live-IdP integration run and no real-PostgreSQL rehearsal of
   the V89 migration yet. Unit tests cover protocol and negative cases with injectable HTTP
   fixtures and synthetic RSA keys; see [host-layer OIDC SSO](sso-oidc.md).

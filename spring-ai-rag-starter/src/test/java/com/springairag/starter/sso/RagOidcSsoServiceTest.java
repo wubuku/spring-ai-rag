@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -109,6 +110,37 @@ class RagOidcSsoServiceTest {
                 () -> service.handleCallback("code", cookie, null));
         assertEquals(403, error.status());
         assertEquals(RagOidcSsoService.UNBOUND_ERROR, error.errorCode());
+    }
+
+    @Test
+    @DisplayName("回调签发的 CSRF token 必须与写入会话的哈希完全一致")
+    void callbackStoresTheSameCsrfTokenItReturns() throws Exception {
+        when(client.authorizationUrl(any(), any(), any()))
+                .thenReturn("https://idp.example.com/authorize?code_challenge_method=S256");
+        String cookie = service.beginLogin().stateCookieValue();
+        JsonNode state = mapper.readTree(Base64.getUrlDecoder().decode(
+                cookie.substring(0, cookie.indexOf('.'))));
+        String nonce = state.get("n").asText();
+        String verifier = state.get("v").asText();
+        when(client.exchangeCode("code", verifier)).thenReturn(
+                new RagOidcClient.TokenResponse("id-token", "access-token"));
+        when(client.verifyIdToken("id-token", nonce)).thenReturn(claims(Map.of(
+                "sub", "user-1", "sid", "sid-1")));
+        doReturn(List.of(new RagOidcSsoService.Binding("default", "NORMAL", "[]")))
+                .when(jdbcTemplate).query(
+                        anyString(), ArgumentMatchers.<RowMapper<Object>>any(),
+                        any(), any());
+
+        final String[] storedHash = new String[1];
+        doAnswer(invocation -> {
+            Object[] args = invocation.getArguments();
+            storedHash[0] = (String) args[8];
+            return 1;
+        }).when(jdbcTemplate).update(anyString(), any(), any(), any(), any(), any(),
+                any(), any(), any(), any(), any());
+
+        RagOidcSsoService.CallbackResult result = service.handleCallback("code", cookie, null);
+        assertEquals(hash(result.csrfToken()), storedHash[0]);
     }
 
     @Test

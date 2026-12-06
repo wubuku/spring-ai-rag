@@ -1,0 +1,132 @@
+{
+  "startedAt": "2026-12-06T06:29:47.702Z",
+  "ragBase": "http://localhost:18183",
+  "user": "rag-alice",
+  "mode": "real-browser-gui-only",
+  "viewportDesktop": {
+    "width": 1440,
+    "height": 900
+  },
+  "viewportMobile": {
+    "width": 375,
+    "height": 812
+  },
+  "steps": [
+    {
+      "step": 1,
+      "shot": "docs/acceptance/2026-12-06-uniauth-ux/shots/01-rag-unlock-sso-button.png",
+      "result": "SSO 按钮与备选表单均可见"
+    },
+    {
+      "step": 2,
+      "shot": "docs/acceptance/2026-12-06-uniauth-ux/shots/02-uniauth-login-page.png",
+      "result": "已跳转到真实 UniAuth 登录页",
+      "url": "http://localhost:19001/login"
+    },
+    {
+      "step": 3,
+      "shot": "docs/acceptance/2026-12-06-uniauth-ux/shots/03-rag-after-sso-main.png",
+      "result": "回调后进入 /webui/，session 探测 200 且 authenticated=true",
+      "probeStatus": 200,
+      "authenticated": true,
+      "subject": "d1560070-67f0-5c2a-b9f8-ee8564f3e26e",
+      "tenantId": "default"
+    },
+    {
+      "step": 4,
+      "shot": "docs/acceptance/2026-12-06-uniauth-ux/shots/04-rag-core-views.png",
+      "result": "知识库/文档/检索均可点击并渲染（截图停在文档视图）",
+      "navChecks": [
+        {
+          "label": "知识库",
+          "pathname": "/webui/collections",
+          "rendered": true
+        },
+        {
+          "label": "文档",
+          "pathname": "/webui/documents",
+          "rendered": true
+        },
+        {
+          "label": "检索",
+          "pathname": "/webui/search",
+          "rendered": true
+        }
+      ]
+    },
+    {
+      "step": 5,
+      "shot": "docs/acceptance/2026-12-06-uniauth-ux/shots/05-rag-mobile-375.png",
+      "result": "零横向溢出",
+      "metrics": {
+        "scrollWidth": 375,
+        "innerWidth": 375
+      }
+    },
+    {
+      "step": 6,
+      "shot": "docs/acceptance/2026-12-06-uniauth-ux/shots/06-rag-after-logout.png",
+      "result": "已回到未登录/解锁页，SSO 会话注销生效"
+    }
+  ],
+  "console_errors": [
+    "Failed to load resource: the server responded with a status of 500 ()",
+    "Failed to load resource: the server responded with a status of 500 ()",
+    "Failed to load resource: the server responded with a status of 500 ()",
+    "Failed to load resource: the server responded with a status of 500 ()",
+    "Failed to load resource: the server responded with a status of 500 ()",
+    "Failed to load resource: the server responded with a status of 500 ()",
+    "Failed to load resource: the server responded with a status of 500 ()",
+    "Failed to load resource: the server responded with a status of 500 ()"
+  ],
+  "page_errors": [],
+  "key_requests": [
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "http://localhost:18183/api/auth/sso/session"
+    },
+    {
+      "method": "GET",
+      "status": 302,
+      "url": "http://localhost:18183/api/auth/sso/login"
+    },
+    {
+      "method": "GET",
+      "status": 302,
+      "url": "http://localhost:19001/oauth2/authorize?response_type=code&client_id=rag-ux-accept&redirect_uri=http%3A%2F%2Flocalhost%3A18183%2Fapi%2Fauth%2Fsso%2Fcallback&scope=openid+profile+email&state=34ioxTDo8QUJYxeshg5Lsz51wErSJNDtMV7l5CnnVT4&nonce=-CqBExG_hlsTrBjiwQwtVKHKSJjxnbF565LWWWDzrHg&code_challenge=wzvCCKMNrwIau-T9oq9LK3zJq5Mz4ZAek4TzG_iabts&code_challenge_method=S256"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "http://localhost:19001/login"
+    },
+    {
+      "method": "POST",
+      "status": 200,
+      "url": "http://localhost:19001/api/auth/login"
+    },
+    {
+      "method": "GET",
+      "status": 302,
+      "url": "http://localhost:19001/oauth2/authorize?response_type=code&client_id=rag-ux-accept&redirect_uri=http%3A%2F%2Flocalhost%3A18183%2Fapi%2Fauth%2Fsso%2Fcallback&scope=openid+profile+email&state=34ioxTDo8QUJYxeshg5Lsz51wErSJNDtMV7l5CnnVT4&nonce=-CqBExG_hlsTrBjiwQwtVKHKSJjxnbF565LWWWDzrHg&code_challenge=wzvCCKMNrwIau-T9oq9LK3zJq5Mz4ZAek4TzG_iabts&code_challenge_method=S256&continue"
+    },
+    {
+      "method": "GET",
+      "status": 302,
+      "url": "http://localhost:18183/api/auth/sso/callback?code=Uo-GvHWylhUFRMfrh8pk5-DZUbgrXGJUwbuexD9d2X8I-1v2tP59_DBHaDe4ob5H7iQu3Xd8rXjogyrn4F2-UnQVDgVHbnNUZ3ieVEt0zBWQ1HanWb6_Kzc5OZkBzQLK&state=34ioxTDo8QUJYxeshg5Lsz51wErSJNDtMV7l5CnnVT4"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "http://localhost:18183/api/auth/sso/session"
+    },
+    {
+      "method": "POST",
+      "status": 200,
+      "url": "http://localhost:18183/api/auth/sso/logout"
+    }
+  ],
+  "verdict": "PASS",
+  "finishedAt": "2026-12-06T06:29:55.191Z"
+}
