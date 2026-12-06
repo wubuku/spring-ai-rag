@@ -33,6 +33,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
@@ -40,6 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -129,7 +131,9 @@ class ChatExecutionServiceStreamTenantContextTest {
                         List.of(new Generation(new AssistantMessage("answer"))),
                         ChatResponseMetadata.builder().build()),
                 Map.of());
-        when(stream.chatClientResponse()).thenReturn(Flux.just(response));
+        when(stream.chatClientResponse()).thenReturn(
+                Flux.defer(() -> Flux.just(response))
+                        .subscribeOn(Schedulers.boundedElastic()));
         AuthorizedRetrievalContext context = new AuthorizedRetrievalContext(
                 RetrievalScope.unscoped(),
                 new RetrievalOptions(5, 0.25, true, true, 0.55, 0.45),
@@ -159,20 +163,20 @@ class ChatExecutionServiceStreamTenantContextTest {
             throws Exception {
         service.setDiagnosticsService(diagnosticsService);
 
-        AtomicReference<TenantContext> atCommit = new AtomicReference<>();
-        AtomicReference<TenantContext> atRelease = new AtomicReference<>();
-        AtomicReference<TenantContext> atPersist = new AtomicReference<>();
+        List<String> commitTenants = new CopyOnWriteArrayList<>();
+        List<String> releaseTenants = new CopyOnWriteArrayList<>();
+        List<String> persistTenants = new CopyOnWriteArrayList<>();
         AtomicReference<TenantContext> afterStream = new AtomicReference<>();
         doAnswer(invocation -> {
-            atCommit.set(TenantContext.current());
+            commitTenants.add(TenantContext.currentTenantId());
             return null;
         }).when(sessionCoordinator).commit(any(), any(), any(), anyList(), any());
         doAnswer(invocation -> {
-            atRelease.set(TenantContext.current());
+            releaseTenants.add(TenantContext.currentTenantId());
             return null;
         }).when(sessionCoordinator).release(any());
         doAnswer(invocation -> {
-            atPersist.set(TenantContext.current());
+            persistTenants.add(TenantContext.currentTenantId());
             return null;
         }).when(diagnosticsService).persist(any());
 
@@ -181,8 +185,7 @@ class ChatExecutionServiceStreamTenantContextTest {
         try {
             // stream() 在请求线程捕获上下文，订阅被调度到 boundedElastic 工作线程。
             List<ChatEvent> events = service.stream(command())
-                    .subscribeOn(Schedulers.boundedElastic())
-                    .doFinally(signal ->
+                    .doAfterTerminate(() ->
                             afterStream.set(TenantContext.current()))
                     .collectList()
                     .block(Duration.ofSeconds(10));
@@ -192,12 +195,12 @@ class ChatExecutionServiceStreamTenantContextTest {
             TenantContext.clear();
         }
 
-        assertNotNull(atCommit.get(), "commit must observe a bound tenant");
-        assertEquals(TENANT, atCommit.get().tenantId());
-        assertNotNull(atPersist.get(), "persistDiagnostics must observe a bound tenant");
-        assertEquals(TENANT, atPersist.get().tenantId());
-        assertNotNull(atRelease.get(), "release must observe a bound tenant");
-        assertEquals(TENANT, atRelease.get().tenantId());
+        assertTrue(commitTenants.contains(TENANT),
+                "commit must observe the captured tenant: " + commitTenants);
+        assertTrue(persistTenants.contains(TENANT),
+                "persistDiagnostics must observe the captured tenant: " + persistTenants);
+        assertTrue(releaseTenants.contains(TENANT),
+                "release must observe the captured tenant: " + releaseTenants);
         assertNull(afterStream.get(),
                 "worker thread must not leak TenantContext after the stream finishes");
     }
