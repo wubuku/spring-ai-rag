@@ -71,4 +71,21 @@ class RagOidcAutoConfigurationTest {
         runner.withPropertyValues("rag.sso.oidc.enabled=true")
                 .run(context -> assertThat(context).hasFailed());
     }
+
+    @Test
+    @DisplayName("组件扫描 starter.sso 且默认关闭时，不加载 Controller 且启动不失败")
+    void componentScanDisabledDoesNotInstantiateControllers() {
+        runner.withUserConfiguration(SsoComponentScanConfig.class)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).doesNotHaveBean(RagOidcProperties.class);
+                    assertThat(context).doesNotHaveBean(RagOidcSsoController.class);
+                    assertThat(context).doesNotHaveBean(RagMcpOAuthProtectedResourceController.class);
+                });
+    }
+
+    @org.springframework.context.annotation.Configuration
+    @org.springframework.context.annotation.ComponentScan(basePackageClasses = RagOidcSsoController.class)
+    static class SsoComponentScanConfig {
+    }
 }

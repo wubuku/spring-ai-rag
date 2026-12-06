@@ -4,6 +4,7 @@ import com.springairag.core.security.ApiRoutePolicy;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -27,6 +28,7 @@ import java.util.Map;
  * starter 模块， {@code rag.sso.oidc.enabled=false} 时根本不注册。</p>
  */
 @RestController
+@ConditionalOnProperty(prefix = "rag.sso.oidc", name = "enabled", havingValue = "true")
 @RequestMapping({"/api/sso", "/api/auth/sso"})
 @ApiRoutePolicy(access = ApiRoutePolicy.Access.MANAGEMENT)
 public final class RagOidcSsoController {
