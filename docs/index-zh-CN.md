@@ -23,6 +23,7 @@
 |------------------|------|------|
 | 第一次了解项目 | [README-zh-CN.md](../README-zh-CN.md) | [getting-started-zh-CN.md](getting-started-zh-CN.md) |
 | 本地跑通服务 | [getting-started-zh-CN.md](getting-started-zh-CN.md) | [developer-reference-zh-CN.md](developer-reference-zh-CN.md)、`.env.example` |
+| 从零创建、配置、调试并上线专家数字分身与多 Agent 智囊 | [创建数字分身 Cookbook](digital-twin-cookbook-zh-CN.md) | [OpenAI 兼容就绪度](openai-compatibility-readiness-zh-CN.md)、[MCP Server](mcp-server-zh-CN.md) |
 | 改核心架构 / Pipeline | [architecture-zh-CN.md](architecture-zh-CN.md) | [IMPLEMENTATION_COMPARISON.md](IMPLEMENTATION_COMPARISON.md) |
 | 理解 Chat 记忆、上下文预算、RAG 与工具调用 | [Chat 记忆、RAG 与工具调用](chat-memory-rag-tool-calling-zh-CN.md) | [架构文档](architecture-zh-CN.md)、[配置参考](configuration-zh-CN.md) |
 | 接入外部 Agent / MCP 客户端 | [MCP Server](mcp-server-zh-CN.md) | [配置参考](configuration-zh-CN.md)、[验证基线 §10](verification-baseline-zh-CN.md) |

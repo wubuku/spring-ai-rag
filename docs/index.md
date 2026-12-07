@@ -23,6 +23,7 @@ Additive capabilities: [trustworthy assertions, active diagnostics and offline q
 |----------------------------|------------|------|
 | New to the project | [README.md](../README.md) | [getting-started.md](getting-started.md) |
 | Run the service locally | [getting-started.md](getting-started.md) | [developer-reference.md](developer-reference.md), `.env.example` |
+| Deploy, configure, debug, and verify an expert Digital Twin & multi-agent advisor | [Digital Twin Cookbook](digital-twin-cookbook.md) | [OpenAI compatibility readiness](openai-compatibility-readiness.md), [MCP Server](mcp-server.md) |
 | Change core architecture / pipeline | [architecture.md](architecture.md) | [IMPLEMENTATION_COMPARISON.md](IMPLEMENTATION_COMPARISON.md) |
 | Understand Chat memory, context budgets, RAG, and tool calling | [Chat Memory, RAG, And Tool Calling](chat-memory-rag-tool-calling.md) | [Architecture](architecture.md), [Configuration](configuration.md) |
 | Connect an external agent / MCP client | [MCP Server](mcp-server.md) | [Configuration](configuration.md), [verification baseline §10](verification-baseline.md) |
