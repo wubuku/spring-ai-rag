@@ -71,6 +71,7 @@ e2e-start.sh
 e2e-test.properties
 test-results
 .playwright-mcp
+.screenshots/
 
 # Generated verification logs (kept outside Maven target/ so `mvn clean` preserves them)
 .verification/
