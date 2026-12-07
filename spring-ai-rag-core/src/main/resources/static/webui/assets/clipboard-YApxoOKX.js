@@ -1,0 +1,1 @@
+async function e(e){if(e===``)return`failed`;try{let t=typeof navigator>`u`?void 0:navigator.clipboard;return!t||typeof t.writeText!=`function`?`failed`:(await t.writeText(e),`copied`)}catch{return`failed`}}export{e as t};

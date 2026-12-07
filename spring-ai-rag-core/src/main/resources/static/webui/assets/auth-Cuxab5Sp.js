@@ -1,0 +1,1 @@
+import{r as e}from"./client-BcfndLqB.js";var t={currentIdentity:t=>e.get(`/auth/me`,{headers:{"X-API-Key":t}})};export{t as authApi};

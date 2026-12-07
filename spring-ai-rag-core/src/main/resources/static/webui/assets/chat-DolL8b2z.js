@@ -1,0 +1,1 @@
+import{r as e}from"./client-BcfndLqB.js";var t={ask:t=>e.post(`/chat`,t),getHistory:(t,n=50)=>e.get(`/chat/history/${encodeURIComponent(t)}`,{params:{limit:n}}),clearHistory:t=>e.delete(`/chat/history/${t}`),exportConversation:(t,n)=>e.get(`/chat/export/${encodeURIComponent(t)}`,{params:{format:n},responseType:`blob`}).then(e=>e.data)};export{t};
