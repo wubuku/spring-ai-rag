@@ -5,20 +5,24 @@
     "apiKeys": "API 密钥",
     "chat": "对话",
     "closeSidebar": "关闭侧边栏",
+    "collapseSidebar": "折叠侧边栏",
     "collections": "知识库",
     "dashboard": "仪表盘",
     "documents": "文档",
     "embeddings": "嵌入任务",
     "evaluation": "评估",
+    "expandSidebar": "展开侧边栏",
     "files": "文件",
     "metrics": "指标",
     "openSidebar": "打开侧边栏",
+    "resizeSidebar": "调整导航栏宽度",
     "search": "检索",
     "settings": "设置",
     "digitalTwins": "数字分身"
   },
   "tenant": {
-    "readOnly": "当前租户：{{tenantId}} · {{role}} · {{mode}} · {{status}} · 受限集合 {{restrictedCollectionCount}} 个（只读）"
+    "readOnly": "{{tenantId}} · {{role}}",
+    "readOnlyDetail": "当前租户：{{tenantId}} · 角色：{{role}} · 模式：{{mode}} · 状态：{{status}} · 受限集合 {{restrictedCollectionCount}} 个（只读）"
   },
   "unlock": {
     "title": "解锁知识库工作台",
@@ -504,7 +508,8 @@
     "label": "主题",
     "light": "浅色",
     "dark": "深色",
-    "system": "跟随系统"
+    "system": "跟随系统",
+    "cycle": "主题：{{current}}（点击切换）"
   },
   "versions": {
     "title": "版本历史",

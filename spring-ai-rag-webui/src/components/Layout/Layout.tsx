@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Outlet, NavLink, useLocation, useNavigationType } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -16,6 +16,8 @@ import {
   Menu,
   MessageSquare,
   Package,
+  PanelLeftClose,
+  PanelLeftOpen,
   Search,
   Settings,
   X,
@@ -30,8 +32,10 @@ import { useApiKeyAuth } from '../../auth/ApiKeyAuthContext';
 import { useOptionalSsoAuth } from '../../auth/sso/SsoAuthContext';
 import { SsoSessionPanel } from '../../auth/sso/SsoStatus';
 import {
+  readWorkspaceState,
   rememberRoute,
   rememberedRoute,
+  writeWorkspaceState,
   type TopLevelRoute,
 } from '../../utils/workspaceState';
 import styles from './Layout.module.css';
@@ -65,6 +69,31 @@ const TENANT_USER_NAV_PATHS = new Set([
 ]);
 
 const MOBILE_BREAKPOINT = 768;
+const SIDEBAR_LAYOUT_STATE_KEY = 'sidebar-layout';
+const DEFAULT_SIDEBAR_WIDTH = 220;
+const MIN_SIDEBAR_WIDTH = 180;
+const MAX_SIDEBAR_WIDTH = 360;
+const COLLAPSED_SIDEBAR_WIDTH = 64;
+
+interface SidebarLayoutState {
+  width: number;
+  collapsed: boolean;
+}
+
+function clampSidebarWidth(width: number): number {
+  return Math.min(Math.max(Math.round(width), MIN_SIDEBAR_WIDTH), MAX_SIDEBAR_WIDTH);
+}
+
+function isSidebarLayoutState(value: unknown): value is SidebarLayoutState {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as { width?: unknown; collapsed?: unknown };
+  return (
+    Number.isInteger(candidate.width) &&
+    Number(candidate.width) >= MIN_SIDEBAR_WIDTH &&
+    Number(candidate.width) <= MAX_SIDEBAR_WIDTH &&
+    typeof candidate.collapsed === 'boolean'
+  );
+}
 
 export function Layout() {
   const { t } = useTranslation();
@@ -82,6 +111,18 @@ export function Layout() {
   const scrollPositionsRef = useRef<Map<string, number>>(new Map());
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth < MOBILE_BREAKPOINT);
+  const [sidebarWidth, setSidebarWidth] = useState(
+    () => readWorkspaceState(SIDEBAR_LAYOUT_STATE_KEY, isSidebarLayoutState)?.width ?? DEFAULT_SIDEBAR_WIDTH,
+  );
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => readWorkspaceState(SIDEBAR_LAYOUT_STATE_KEY, isSidebarLayoutState)?.collapsed ?? false,
+  );
+  const [isResizingSidebar, setIsResizingSidebar] = useState(false);
+  const resizeStateRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startWidth: number;
+  } | null>(null);
   // Bumped after each route memory write so nav link hrefs re-read the
   // freshly stored query instead of rendering a stale snapshot.
   const [routeMemoryVersion, setRouteMemoryVersion] = useState(0);
@@ -98,6 +139,13 @@ export function Layout() {
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
+
+  useEffect(() => {
+    writeWorkspaceState(SIDEBAR_LAYOUT_STATE_KEY, {
+      width: sidebarWidth,
+      collapsed: sidebarCollapsed,
+    });
+  }, [sidebarWidth, sidebarCollapsed]);
 
   useEffect(() => {
     rememberRoute(location.pathname, location.search);
@@ -147,13 +195,84 @@ export function Layout() {
     }
   };
 
+  const handleResizerPointerDown = useCallback((
+    event: React.PointerEvent<HTMLDivElement>,
+  ) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    resizeStateRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startWidth: sidebarWidth,
+    };
+    setIsResizingSidebar(true);
+  }, [sidebarWidth]);
+
+  const handleResizerPointerMove = useCallback((
+    event: React.PointerEvent<HTMLDivElement>,
+  ) => {
+    const resizeState = resizeStateRef.current;
+    if (!resizeState || resizeState.pointerId !== event.pointerId) return;
+    setSidebarWidth(clampSidebarWidth(resizeState.startWidth + event.clientX - resizeState.startX));
+  }, []);
+
+  const stopSidebarResize = useCallback((
+    event: React.PointerEvent<HTMLDivElement>,
+  ) => {
+    const resizeState = resizeStateRef.current;
+    if (!resizeState || resizeState.pointerId !== event.pointerId) return;
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    resizeStateRef.current = null;
+    setIsResizingSidebar(false);
+  }, []);
+
+  const handleResizerKeyDown = useCallback((
+    event: React.KeyboardEvent<HTMLDivElement>,
+  ) => {
+    const step = event.shiftKey ? 48 : 16;
+    let nextWidth: number | null = null;
+    if (event.key === 'ArrowLeft') nextWidth = sidebarWidth - step;
+    if (event.key === 'ArrowRight') nextWidth = sidebarWidth + step;
+    if (event.key === 'Home') nextWidth = MIN_SIDEBAR_WIDTH;
+    if (event.key === 'End') nextWidth = MAX_SIDEBAR_WIDTH;
+    if (nextWidth === null) return;
+    event.preventDefault();
+    setSidebarWidth(clampSidebarWidth(nextWidth));
+  }, [sidebarWidth]);
+
   const rememberedRouteFor = (route: string) => {
     // routeMemoryVersion 仅作为依赖，确保 sessionStorage 更新后重算 href。
     void routeMemoryVersion;
     return rememberedRoute(route as TopLevelRoute);
   };
+
+  const isCollapsedDesktop = !isMobile && sidebarCollapsed;
+  const tenantReadOnlySummary = identity
+    ? t('tenant.readOnly', {
+      tenantId: identity.tenantId ?? 'default',
+      mode: identity.tenantMode ?? 'SINGLE',
+      status: identity.tenantStatus ?? 'ACTIVE',
+      role: effectiveRole ?? 'TENANT_USER',
+      restrictedCollectionCount:
+        identity.allowedCollectionKeys?.length ?? 0,
+    })
+    : '';
+  const tenantReadOnlyDetail = identity
+    ? t('tenant.readOnlyDetail', {
+      tenantId: identity.tenantId ?? 'default',
+      mode: identity.tenantMode ?? 'SINGLE',
+      status: identity.tenantStatus ?? 'ACTIVE',
+      role: effectiveRole ?? 'TENANT_USER',
+      restrictedCollectionCount:
+        identity.allowedCollectionKeys?.length ?? 0,
+    })
+    : '';
+
   return (
-    <div className={styles.layout}>
+    <div className={`${styles.layout} ${isResizingSidebar ? styles.resizing : ''}`}>
       {/* Mobile overlay */}
       {isMobile && sidebarOpen && (
         // 纯点击遮罩：关闭侧栏的可键盘路径是侧栏内的 IconButton，
@@ -164,11 +283,13 @@ export function Layout() {
       <aside
         id="app-sidebar"
         inert={isMobile && !sidebarOpen}
-        className={`${styles.sidebar} ${isMobile && sidebarOpen ? styles.sidebarOpen : ''}`}
+        data-collapsed={isCollapsedDesktop ? 'true' : undefined}
+        style={!isMobile ? { width: isCollapsedDesktop ? COLLAPSED_SIDEBAR_WIDTH : sidebarWidth } : undefined}
+        className={`${styles.sidebar} ${isCollapsedDesktop ? styles.sidebarCollapsed : ''} ${isMobile && sidebarOpen ? styles.sidebarOpen : ''}`}
       >
         <div className={styles.sidebarHeader}>
-          <div className={styles.logo}>spring-ai-rag</div>
-          {isMobile && (
+          {!isCollapsedDesktop && <div className={styles.logo}>spring-ai-rag</div>}
+          {isMobile ? (
             <IconButton
               label={t('nav.closeSidebar', 'Close sidebar')}
               variant="ghost"
@@ -176,10 +297,25 @@ export function Layout() {
             >
               <X size={18} aria-hidden="true" />
             </IconButton>
+          ) : (
+            <IconButton
+              data-testid="sidebar-collapse-toggle"
+              label={sidebarCollapsed
+                ? t('nav.expandSidebar', 'Expand sidebar')
+                : t('nav.collapseSidebar', 'Collapse sidebar')}
+              variant="ghost"
+              aria-expanded={!sidebarCollapsed}
+              aria-controls="app-sidebar"
+              onClick={() => setSidebarCollapsed(collapsed => !collapsed)}
+            >
+              {sidebarCollapsed
+                ? <PanelLeftOpen size={18} aria-hidden="true" />
+                : <PanelLeftClose size={18} aria-hidden="true" />}
+            </IconButton>
           )}
         </div>
         <div className={styles.themeToggle}>
-          <ThemeToggle />
+          <ThemeToggle compact={isCollapsedDesktop} />
         </div>
         <nav className={styles.nav}>
           {NAV_ITEMS.filter(({ to }) =>
@@ -189,35 +325,61 @@ export function Layout() {
               key={to}
               to={rememberedRouteFor(to)}
               className={({ isActive }) => `${styles.navItem} ${isActive ? styles.active : ''}`}
+              title={isCollapsedDesktop ? t(labelKey) : undefined}
               onClick={handleNavClick}
             >
               <Icon className={styles.icon} size={18} aria-hidden="true" />
-              {t(labelKey)}
+              <span className={isCollapsedDesktop ? styles.visuallyHidden : styles.navLabel}>
+                {t(labelKey)}
+              </span>
             </NavLink>
           ))}
         </nav>
-        {identity && (
-          // WP9：只读展示当前凭据绑定的租户、运行模式与租户状态。
-          // 不做租户切换器 / 邀请码（规划 §6 WP9 明确排除）；缺省值保证旧后端响应不炸。
-          <div className={styles.tenantInfo} data-testid="tenant-info">
-            {t('tenant.readOnly', {
-              tenantId: identity.tenantId ?? 'default',
-              mode: identity.tenantMode ?? 'SINGLE',
-              status: identity.tenantStatus ?? 'ACTIVE',
-              role: effectiveRole ?? 'TENANT_USER',
-              restrictedCollectionCount:
-                identity.allowedCollectionKeys?.length ?? 0,
-            })}
+        {identity && !isCollapsedDesktop && (
+          // WP9：只读展示当前凭据绑定的租户与角色，弱化为轻量元数据条；悬停查看完整模式/状态详情。
+          <div
+            className={styles.tenantInfo}
+            data-testid="tenant-info"
+            title={tenantReadOnlyDetail}
+          >
+            {tenantReadOnlySummary}
           </div>
         )}
-        {!identity && sso?.status === 'authenticated' && <SsoSessionPanel />}
+        {!identity && !isCollapsedDesktop && sso?.status === 'authenticated' && <SsoSessionPanel />}
         <div className={styles.consoleActions}>
-          <button type="button" className={styles.logoutBtn} onClick={logout}>
+          <button
+            type="button"
+            className={styles.logoutBtn}
+            title={isCollapsedDesktop ? t('unlock.logout') : undefined}
+            onClick={logout}
+          >
             <LogOut size={16} aria-hidden="true" />
-            {t('unlock.logout')}
+            <span className={isCollapsedDesktop ? styles.visuallyHidden : undefined}>
+              {t('unlock.logout')}
+            </span>
           </button>
         </div>
       </aside>
+
+      {!isMobile && !sidebarCollapsed && (
+        <div
+          className={styles.sidebarResizer}
+          data-testid="sidebar-resizer"
+          role="separator"
+          aria-label={t('nav.resizeSidebar', 'Resize navigation sidebar')}
+          aria-orientation="vertical"
+          aria-valuemin={MIN_SIDEBAR_WIDTH}
+          aria-valuemax={MAX_SIDEBAR_WIDTH}
+          aria-valuenow={sidebarWidth}
+          tabIndex={0}
+          onPointerDown={handleResizerPointerDown}
+          onPointerMove={handleResizerPointerMove}
+          onPointerUp={stopSidebarResize}
+          onPointerCancel={stopSidebarResize}
+          onKeyDown={handleResizerKeyDown}
+          onDoubleClick={() => setSidebarWidth(DEFAULT_SIDEBAR_WIDTH)}
+        />
+      )}
 
       <div className={styles.mainWrapper}>
         {isMobile && (

@@ -426,10 +426,72 @@ describe('WP9 tenant read-only display', () => {
     );
     const info = screen.getByTestId('tenant-info');
     expect(info).toHaveTextContent('tenant.readOnly');
+    expect(info).toHaveAttribute('title', 'tenant.readOnlyDetail');
     // 只读：没有下拉/切换按钮；展示文案不渲染凭据字段。
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(info.textContent).not.toContain('password');
     expect(info.textContent).not.toContain('credential');
     vi.spyOn(authModule, 'useApiKeyAuth').mockImplementation(original);
+  });
+});
+
+describe('Layout collapsible and resizable desktop sidebar', () => {
+  it('collapses to a 64px minimal rail and expands back', async () => {
+    sessionStorage.removeItem('spring-ai-rag:webui:v1:sidebar-layout');
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <Layout />
+      </MemoryRouter>,
+    );
+
+    const aside = document.querySelector('aside') as HTMLElement;
+    expect(aside.style.width).toBe('220px');
+    expect(aside).not.toHaveAttribute('data-collapsed');
+
+    const toggle = screen.getByTestId('sidebar-collapse-toggle');
+    await user.click(toggle);
+
+    expect(aside).toHaveAttribute('data-collapsed', 'true');
+    expect(aside.style.width).toBe('64px');
+    expect(screen.queryByTestId('sidebar-resizer')).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId('sidebar-collapse-toggle'));
+    expect(aside).not.toHaveAttribute('data-collapsed');
+    expect(aside.style.width).toBe('220px');
+    expect(screen.getByTestId('sidebar-resizer')).toBeInTheDocument();
+    sessionStorage.removeItem('spring-ai-rag:webui:v1:sidebar-layout');
+  });
+
+  it('resizes the sidebar via keyboard and pointer drag and clamps bounds', async () => {
+    sessionStorage.removeItem('spring-ai-rag:webui:v1:sidebar-layout');
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <Layout />
+      </MemoryRouter>,
+    );
+
+    const aside = document.querySelector('aside') as HTMLElement;
+    const resizer = screen.getByTestId('sidebar-resizer');
+
+    resizer.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(aside.style.width).toBe('236px');
+
+    await user.keyboard('{End}');
+    expect(aside.style.width).toBe('360px');
+
+    await user.keyboard('{Home}');
+    expect(aside.style.width).toBe('180px');
+
+    fireEvent.pointerDown(resizer, { button: 0, pointerId: 1, clientX: 180 });
+    fireEvent.pointerMove(resizer, { pointerId: 1, clientX: 280 });
+    fireEvent.pointerUp(resizer, { pointerId: 1, clientX: 280 });
+    expect(aside.style.width).toBe('280px');
+
+    fireEvent.doubleClick(resizer);
+    expect(aside.style.width).toBe('220px');
+    sessionStorage.removeItem('spring-ai-rag:webui:v1:sidebar-layout');
   });
 });

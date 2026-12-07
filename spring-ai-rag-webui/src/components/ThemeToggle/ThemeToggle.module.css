@@ -76,3 +76,33 @@
 .icon {
   display: block;
 }
+
+.compactButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-icon-32);
+  height: var(--control-icon-32);
+  margin: 0 auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-6);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--motion-easing),
+    border-color var(--motion-fast) var(--motion-easing),
+    color var(--motion-fast) var(--motion-easing);
+}
+
+.compactButton:hover {
+  background: var(--color-surface-hover);
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+}
+
+.compactButton:focus-visible {
+  outline: none;
+  border-color: var(--color-focus);
+  box-shadow: var(--shadow-focus);
+}

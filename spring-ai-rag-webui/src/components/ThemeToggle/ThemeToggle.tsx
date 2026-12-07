@@ -19,10 +19,29 @@ const OPTIONS: readonly { value: ThemePreference; Icon: typeof Sun }[] = [
  * and relied on emoji rendering. This is a single radio group, so the active
  * preference is always visible and the sidebar never reflows when switching.
  */
-export function ThemeToggle() {
+export function ThemeToggle({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation();
   const { preference, setPreference } = useTheme();
   const groupName = useId();
+
+  if (compact) {
+    const activeOption = OPTIONS.find(option => option.value === preference) ?? OPTIONS[2];
+    const ActiveIcon = activeOption.Icon;
+    const nextOption = OPTIONS[(OPTIONS.indexOf(activeOption) + 1) % OPTIONS.length];
+    const label = t('theme.cycle', { current: t(`theme.${preference}`) });
+    return (
+      <button
+        type="button"
+        className={styles.compactButton}
+        data-testid="theme-toggle"
+        aria-label={label}
+        title={label}
+        onClick={() => setPreference(nextOption.value)}
+      >
+        <ActiveIcon className={styles.icon} aria-hidden="true" size={16} />
+      </button>
+    );
+  }
 
   return (
     <fieldset className={styles.wrapper} data-testid="theme-toggle">

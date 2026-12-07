@@ -5,20 +5,24 @@
     "apiKeys": "API Keys",
     "chat": "Chat",
     "closeSidebar": "Close sidebar",
+    "collapseSidebar": "Collapse sidebar",
     "collections": "Collections",
     "dashboard": "Dashboard",
     "documents": "Documents",
     "embeddings": "Embeddings",
     "evaluation": "Evaluation",
+    "expandSidebar": "Expand sidebar",
     "files": "Files",
     "metrics": "Metrics",
     "openSidebar": "Open sidebar",
+    "resizeSidebar": "Resize navigation sidebar",
     "search": "Search",
     "settings": "Settings",
     "digitalTwins": "Digital Twins"
   },
   "tenant": {
-    "readOnly": "Tenant: {{tenantId}} · {{role}} · {{mode}} · {{status}} · {{restrictedCollectionCount}} restricted collection(s) (read-only)"
+    "readOnly": "{{tenantId}} · {{role}}",
+    "readOnlyDetail": "Tenant: {{tenantId}} · Role: {{role}} · Mode: {{mode}} · Status: {{status}} · {{restrictedCollectionCount}} restricted collection(s) (read-only)"
   },
   "unlock": {
     "title": "Unlock Management Console",
@@ -504,7 +508,8 @@
     "label": "Theme",
     "light": "Light",
     "dark": "Dark",
-    "system": "System"
+    "system": "System",
+    "cycle": "Theme: {{current}} (click to switch)"
   },
   "versions": {
     "title": "Version History",
