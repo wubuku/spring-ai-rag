@@ -168,7 +168,27 @@ public final class TenantTableCatalog {
                     "宿主层：会话签发/轮换/吊销；app 按请求属性读取已解析主体"),
             entry("rag_oidc_logout_jti", TableOwnership.PLATFORM_GLOBAL,
                     "V89 Back-Channel Logout 的 jti 防重放账本，按 (issuer, jti) 主键精确写入",
-                    "宿主层：回调验签后原子写入；app 不访问")
+                    "宿主层：回调验签后原子写入；app 不访问"),
+
+            // ---- Digital Twin Evolution 新增（V90–V92）----
+            entry("rag_assistant_profiles", TableOwnership.TENANT_PRIVATE,
+                    "V90 数字分身/助手人格配置，含 system_prompt 与默认集合作用域，按租户强制 RLS 隔离",
+                    POOL_NONE),
+            entry("rag_profile_pinned_documents", TableOwnership.TENANT_PRIVATE,
+                    "V90 绑定在 Assistant Profile 上的置顶常驻文档，按租户强制 RLS 隔离",
+                    POOL_NONE),
+            entry("rag_document_import_jobs", TableOwnership.TENANT_PRIVATE,
+                    "V91 大文档异步导入任务队列，CAS 租约认领，按租户强制 RLS 隔离",
+                    POOL_NONE),
+            entry("rag_embed_widgets", TableOwnership.TENANT_PRIVATE,
+                    "V92 公开嵌入式对话组件配置，含 Origin 白名单与公开层过滤，按租户强制 RLS 隔离",
+                    POOL_NONE),
+            entry("rag_embed_widget_directory", TableOwnership.PLATFORM_GLOBAL,
+                    "V92 公开 Widget 按 widget_key 精确路由到 tenant_id 的目录索引，路由早于租户解析，无 RLS",
+                    "app 只读精确查找；管理端同步写入"),
+            entry("rag_embed_widget_quota_window", TableOwnership.PLATFORM_GLOBAL,
+                    "V92 公开 Widget 每日 Token 子配额窗口账本，与 V84 rag_tenant_quota_window 同类，CAS 原子结算",
+                    "app 读写：预留/结算 CAS")
     );
 
     private static TableEntry entry(String tableName, TableOwnership ownership,

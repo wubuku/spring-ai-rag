@@ -41,13 +41,22 @@ public class OpenAiRequestRetrievalScopeAdapter {
     public RetrievalScope resolve(
             OpenAiChatCompletionRequest.RagOptions rag,
             HttpServletRequest request) {
+        return resolve(rag, request, List.of());
+    }
+
+    public RetrievalScope resolve(
+            OpenAiChatCompletionRequest.RagOptions rag,
+            HttpServletRequest request,
+            List<String> profileDefaultCollectionKeys) {
         OpenAiChatCompletionRequest.Scope body =
                 rag != null ? rag.getScope() : null;
         List<String> headerKeys = headerKeys(request);
         boolean hasHeader = !headerKeys.isEmpty();
         boolean hasBody = body != null;
+        boolean hasProfileDefault = profileDefaultCollectionKeys != null
+                && !profileDefaultCollectionKeys.isEmpty();
 
-        if (!hasBody && !hasHeader
+        if (!hasBody && !hasHeader && !hasProfileDefault
                 && properties.getOpenAiCompatibility().isRequireExplicitScope()) {
             throw OpenAiProtocolException.invalid(
                     "This deployment requires an explicit rag.scope or "
@@ -67,6 +76,10 @@ public class OpenAiRequestRetrievalScopeAdapter {
         List<Long> ids = body != null ? body.getCollectionIds() : null;
         List<String> bodyKeys = body != null ? body.getCollectionKeys() : null;
         List<String> keys = bodyKeys;
+        if (!hasBody && !hasHeader && hasProfileDefault) {
+            mode = CollectionScopeMode.SELECTED_COLLECTIONS;
+            keys = List.copyOf(profileDefaultCollectionKeys);
+        }
         if (hasHeader) {
             if (mode != null && mode != CollectionScopeMode.SELECTED_COLLECTIONS) {
                 throw OpenAiProtocolException.invalid(

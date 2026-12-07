@@ -61,6 +61,8 @@
         <module>spring-ai-rag-core</module>
         <module>spring-ai-rag-starter</module>
         <module>spring-ai-rag-documents</module>
+        <module>spring-ai-rag-converter-docling</module>
+        <module>spring-ai-rag-cli</module>
     </modules>
 
     <dependencyManagement>

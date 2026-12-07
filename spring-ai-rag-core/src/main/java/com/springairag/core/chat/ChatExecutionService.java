@@ -100,6 +100,7 @@ public class ChatExecutionService {
     private EvidenceAssessmentEvaluator evidenceAssessmentEvaluator; // optional-claim: 证据评估是旁路；测试构造路径缺失时由本类安全降级
     private ChatObservabilityService chatObservability; // optional-claim: ChatObservabilityService 是无条件 @Component，null 臂只在不走 Spring 装配的构造路径可达；守卫让观测计数缺席时不影响主流程——观测是旁路，不该是调用失败的原因
     private RuntimeSkillCatalog runtimeSkillCatalog; // optional-claim: RuntimeSkillCatalog 是无条件 @Component，null 臂只在不走 Spring 装配的构造路径可达；守卫真正的职责是 enabled() 功能开关
+    private com.springairag.core.service.AssistantProfileService assistantProfileService;
 
     public ChatExecutionService(
             ChatModelRouter modelRouter,
@@ -213,6 +214,11 @@ public class ChatExecutionService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setRuntimeSkillCatalog(RuntimeSkillCatalog runtimeSkillCatalog) {
         this.runtimeSkillCatalog = runtimeSkillCatalog;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setAssistantProfileService(com.springairag.core.service.AssistantProfileService assistantProfileService) {
+        this.assistantProfileService = assistantProfileService;
     }
 
     public ChatExecutionResult execute(ChatCommand command) {
@@ -1693,6 +1699,37 @@ public class ChatExecutionService {
         String prompt = domainPrompt == null || domainPrompt.isBlank()
                 ? modePrompt
                 : domainPrompt + "\n\n" + modePrompt;
+        if (assistantProfileService != null && assistantProfileService.isEnabled()) {
+            Object rawKey = command.clientMetadata().get("assistantProfileKey");
+            if (rawKey instanceof String profileKey && !profileKey.isBlank()) {
+                java.util.Set<Long> allowedIds = command.retrievalScope() != null
+                        && command.retrievalScope().collectionIds() != null
+                        && !command.retrievalScope().collectionIds().isEmpty()
+                        ? new java.util.LinkedHashSet<>(command.retrievalScope().collectionIds())
+                        : null;
+                var runtimeProfile = assistantProfileService.resolveRuntimeContext(
+                        profileKey, prompt, allowedIds);
+                if (runtimeProfile.isPresent()) {
+                    var ctx = runtimeProfile.get();
+                    StringBuilder assembled = new StringBuilder(prompt);
+                    if (ctx.systemPrompt() != null && !ctx.systemPrompt().isBlank()) {
+                        assembled.append("\n\n").append(ctx.systemPrompt().strip());
+                    }
+                    if (ctx.budgetPlan() != null
+                            && ctx.budgetPlan().assembledPinnedPrompt() != null
+                            && !ctx.budgetPlan().assembledPinnedPrompt().isBlank()) {
+                        assembled.append("\n\n--- Pinned Context ---\n")
+                                .append(ctx.budgetPlan().assembledPinnedPrompt());
+                    }
+                    if (ctx.attributionGuardEnabled()) {
+                        assembled.append("\n\n[归属护栏] 检索片段若标注 attribution=quoted 或 ai_dialogue，")
+                                .append("必须明确区分“本人原创观点”与“文中引用他人/AI 对话内容”，绝不张冠李戴；")
+                                .append("若存在不同 published_at 的观点演变，请注明时间脉络。");
+                    }
+                    prompt = assembled.toString();
+                }
+            }
+        }
         if (command.mode() == ChatMode.AGENT
                 && runtimeSkillCatalog != null
                 && runtimeSkillCatalog.enabled()) {

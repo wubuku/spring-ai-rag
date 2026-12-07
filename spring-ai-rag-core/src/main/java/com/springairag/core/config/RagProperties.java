@@ -34,6 +34,9 @@ import com.springairag.core.properties.RagApiKeyRotationProperties;
 import com.springairag.core.properties.RagApiKeyProvisioningProperties;
 import com.springairag.core.properties.RagApiKeyExpiryAlertProperties;
 import com.springairag.core.properties.RagAdmissionProperties;
+import com.springairag.core.properties.RagAssistantProfileProperties;
+import com.springairag.core.properties.RagEmbedWidgetProperties;
+import com.springairag.core.properties.RagImportJobProperties;
 import com.springairag.core.properties.EmbeddingCircuitBreakerProperties;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -128,6 +131,12 @@ public class RagProperties {
     private final RagDataGovernanceProperties dataGovernance =
             new RagDataGovernanceProperties();
     private final RagLlmBudgetProperties llmBudget = new RagLlmBudgetProperties();
+    private final RagAssistantProfileProperties assistantProfiles =
+            new RagAssistantProfileProperties();
+    private final RagImportJobProperties importJobs =
+            new RagImportJobProperties();
+    private final RagEmbedWidgetProperties embedWidget =
+            new RagEmbedWidgetProperties();
 
     public RagEmbeddingProperties getEmbedding() {
         return embedding;
@@ -271,5 +280,17 @@ public class RagProperties {
 
     public RagLlmBudgetProperties getLlmBudget() {
         return llmBudget;
+    }
+
+    public RagAssistantProfileProperties getAssistantProfiles() {
+        return assistantProfiles;
+    }
+
+    public RagImportJobProperties getImportJobs() {
+        return importJobs;
+    }
+
+    public RagEmbedWidgetProperties getEmbedWidget() {
+        return embedWidget;
     }
 }

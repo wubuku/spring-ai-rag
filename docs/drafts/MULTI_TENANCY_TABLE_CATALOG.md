@@ -107,6 +107,12 @@
 | 79 | `rag_oidc_identity_bindings` | 平台全局 | 否 | 否 | `V89__oidc_identity_bindings_and_web_sessions.sql` | 1 | 9 | 0 | 0 | 宿主层外部身份 (issuer, subject) 到本地 tenant/role/ACL 的绑定，认证前按精确索引读取 | "宿主层：绑定读写；app 只读已认证 principal 的绑定" |
 | 80 | `rag_sso_web_sessions` | 平台全局 | 否 | 否 | `V89__oidc_identity_bindings_and_web_sessions.sql` | 1 | 13 | 0 | 0 | V89 Web 会话只存 session_id_hash 与 csrf_token_hash，按哈希精确查找，认证前无租户上下文 | "宿主层：会话签发/轮换/吊销；app 按请求属性读取已解析主体" |
 | 81 | `rag_oidc_logout_jti` | 平台全局 | 否 | 否 | `V89__oidc_identity_bindings_and_web_sessions.sql` | 1 | 4 | 0 | 0 | V89 Back-Channel Logout 的 jti 防重放账本，按 (issuer, jti) 主键精确写入 | "宿主层：回调验签后原子写入；app 不访问" |
+| 82 | `rag_assistant_profiles` | 租户私有 | 是（V90 自带） | 是 | `V90__add_assistant_profiles_and_pinned_documents.sql` | 1 | 16 | 1 | 0 | V90 数字分身/助手人格配置，含 system_prompt 与默认集合作用域，按租户强制 RLS 隔离 | POOL_NONE |
+| 83 | `rag_profile_pinned_documents` | 租户私有 | 是（V90 自带） | 是 | `V90__add_assistant_profiles_and_pinned_documents.sql` | 1 | 10 | 1 | 0 | V90 绑定在 Assistant Profile 上的置顶常驻文档，按租户强制 RLS 隔离 | POOL_NONE |
+| 84 | `rag_document_import_jobs` | 租户私有 | 是（V91 自带） | 是 | `V91__add_document_import_jobs.sql` | 1 | 23 | 1 | 0 | V91 大文档异步导入任务队列，CAS 租约认领，按租户强制 RLS 隔离 | POOL_NONE |
+| 85 | `rag_embed_widgets` | 租户私有 | 是（V92 自带） | 是 | `V92__add_embed_widgets.sql` | 1 | 17 | 1 | 0 | V92 公开嵌入式对话组件配置，含 Origin 白名单与公开层过滤，按租户强制 RLS 隔离 | POOL_NONE |
+| 86 | `rag_embed_widget_directory` | 平台全局 | 否 | 否 | `V92__add_embed_widgets.sql` | 1 | 4 | 0 | 0 | V92 公开 Widget 按 widget_key 精确路由到 tenant_id 的目录索引，路由早于租户解析，无 RLS | "app 只读精确查找；管理端同步写入" |
+| 87 | `rag_embed_widget_quota_window` | 平台全局 | 否 | 否 | `V92__add_embed_widgets.sql` | 1 | 7 | 0 | 0 | V92 公开 Widget 每日 Token 子配额窗口账本，与 V84 rag_tenant_quota_window 同类，CAS 原子结算 | "app 读写：预留/结算 CAS" |
 
 ## 3. 已知例外与 WP2 落地要求
 
