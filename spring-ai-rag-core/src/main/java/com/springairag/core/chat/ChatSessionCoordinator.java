@@ -5,6 +5,7 @@ import com.springairag.core.config.RagProperties;
 import com.springairag.core.exception.RagException;
 import com.springairag.core.repository.ChatTurnOperationRepository;
 import com.springairag.core.repository.RagChatHistoryRepository;
+import com.springairag.core.tenant.TenantSql;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,9 +46,10 @@ public class ChatSessionCoordinator {
 
     private static final String ACQUIRE_SQL = """
             INSERT INTO rag_chat_session_lease
-                (owner_principal_id, session_id, owner_token, acquired_at, expires_at)
+                (owner_principal_id, session_id, owner_token, acquired_at, expires_at, tenant_id)
             VALUES (?, ?, ?, clock_timestamp(),
-                    clock_timestamp() + (? * interval '1 millisecond'))
+                    clock_timestamp() + (? * interval '1 millisecond'),
+                    COALESCE(?, 'default'))
             ON CONFLICT (owner_principal_id, session_id)
             DO UPDATE SET
                 owner_token = EXCLUDED.owner_token,
@@ -161,7 +163,8 @@ public class ChatSessionCoordinator {
                 command.principal().id(),
                 command.sessionId(),
                 token,
-                ttlMs);
+                ttlMs,
+                TenantSql.currentTenantId());
         if (affected != 1) {
             throw new RagException(
                     ErrorCode.SESSION_BUSY,

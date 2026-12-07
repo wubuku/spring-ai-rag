@@ -24,6 +24,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import com.springairag.core.tenant.TenantScopedJob;
+import com.springairag.core.tenant.TenantSql;
 
 /** 以小页调度 Profile 切换；逐文档状态继续由 Processing Run 维护。 */
 @Component
@@ -163,11 +164,12 @@ public class EmbeddingProfileOperationWorker {
             if (runId != null) {
                 jdbcTemplate.update("""
                         INSERT INTO rag_long_running_operation_run_refs (
-                            operation_id, run_id, created_by_operation)
-                        VALUES (?, ?, ?)
+                            operation_id, run_id, created_by_operation, tenant_id)
+                        VALUES (?, ?, ?, COALESCE(?, 'default'))
                         ON CONFLICT (operation_id, run_id) DO NOTHING
                         """, operation.id(), runId,
-                        result.action() == EmbeddingAction.ASYNC_QUEUED);
+                        result.action() == EmbeddingAction.ASYNC_QUEUED,
+                        TenantSql.currentTenantId());
             }
         }
         if (!ownsLease(operation.id(), operation.leaseToken())) {
@@ -526,11 +528,12 @@ public class EmbeddingProfileOperationWorker {
                 if (retry.embeddingJobId() != null) {
                     jdbcTemplate.update("""
                             INSERT INTO rag_long_running_operation_run_refs (
-                                operation_id, run_id, created_by_operation)
-                            VALUES (?, ?, ?)
+                                operation_id, run_id, created_by_operation, tenant_id)
+                            VALUES (?, ?, ?, COALESCE(?, 'default'))
                             ON CONFLICT (operation_id, run_id) DO NOTHING
                             """, operation.id(), retry.runId(),
-                            !Boolean.TRUE.equals(retry.coalesced()));
+                            !Boolean.TRUE.equals(retry.coalesced()),
+                            TenantSql.currentTenantId());
                 }
             } catch (RagException exception) {
                 markDegraded(operation, "PROFILE_CHILD_RUN_NOT_RETRYABLE");

@@ -34,6 +34,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import com.springairag.core.tenant.TenantScopedJob;
+import com.springairag.core.tenant.TenantSql;
 
 /** 保留真实旧身份，在provider成功后原子升级关键词和活动Profile向量。 */
 @Service
@@ -190,8 +191,8 @@ public class ChunkingUpgradeService implements ApplicationRunner {
         List<Map<String, Object>> claims = jdbc.queryForList("""
                 INSERT INTO rag_chunking_upgrade_tasks
                     (document_id, embedding_profile_id, target_version, source_hash,
-                     status, attempt_count, lease_owner, lease_expires_at)
-                VALUES (?, ?, ?, ?, 'RUNNING', 1, ?, NOW() + INTERVAL '120 seconds')
+                     status, attempt_count, lease_owner, lease_expires_at, tenant_id)
+                VALUES (?, ?, ?, ?, 'RUNNING', 1, ?, NOW() + INTERVAL '120 seconds', COALESCE(?, 'default'))
                 ON CONFLICT (document_id, embedding_profile_id) DO UPDATE
                 SET target_version = EXCLUDED.target_version, source_hash = EXCLUDED.source_hash,
                     status = 'RUNNING', lease_owner = EXCLUDED.lease_owner,
@@ -215,7 +216,7 @@ public class ChunkingUpgradeService implements ApplicationRunner {
                            AND rag_chunking_upgrade_tasks.status IN ('RUNNING', 'RETRY')
                            AND rag_chunking_upgrade_tasks.available_at <= NOW()))
                 RETURNING attempt_count, recovery_cycles
-                """, document.getId(), profile.id(), target, document.getContentHash(), owner);
+                """, document.getId(), profile.id(), target, document.getContentHash(), owner, TenantSql.currentTenantId());
         if (claims.isEmpty()) {
             return;
         }
@@ -373,13 +374,13 @@ public class ChunkingUpgradeService implements ApplicationRunner {
 
     private boolean reserveRetry(long profileId) {
         return !jdbc.queryForList("""
-                INSERT INTO rag_chunking_upgrade_retry_buckets (embedding_profile_id, bucket_start, reserved_count)
-                VALUES (?, date_trunc('hour', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC', 1)
+                INSERT INTO rag_chunking_upgrade_retry_buckets (embedding_profile_id, bucket_start, reserved_count, tenant_id)
+                VALUES (?, date_trunc('hour', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC', 1, COALESCE(?, 'default'))
                 ON CONFLICT (embedding_profile_id, bucket_start) DO UPDATE
                     SET reserved_count = rag_chunking_upgrade_retry_buckets.reserved_count + 1
                     WHERE rag_chunking_upgrade_retry_buckets.reserved_count < ?
                 RETURNING reserved_count
-                """, Integer.class, profileId,
+                """, Integer.class, profileId, TenantSql.currentTenantId(),
                 properties.getChunk().getUpgradeRecovery().getRetryDocumentsPerHour()).isEmpty();
     }
 

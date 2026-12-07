@@ -17,6 +17,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import com.springairag.core.tenant.TenantScopedJob;
+import com.springairag.core.tenant.TenantSql;
 
 /**
  * Scheduled chat history cleanup service (TTL expiration policy).
@@ -34,9 +35,10 @@ public class ChatHistoryCleanupService {
     private static final int ROW_BATCH_SIZE = 500;
     private static final String ACQUIRE_MAINTENANCE_LEASE_SQL = """
             INSERT INTO rag_chat_session_lease
-                (owner_principal_id, session_id, owner_token, acquired_at, expires_at)
+                (owner_principal_id, session_id, owner_token, acquired_at, expires_at, tenant_id)
             VALUES (?, ?, ?, clock_timestamp(),
-                    clock_timestamp() + (? * interval '1 millisecond'))
+                    clock_timestamp() + (? * interval '1 millisecond'),
+                    COALESCE(?, 'default'))
             ON CONFLICT (owner_principal_id, session_id)
             DO UPDATE SET
                 owner_token = EXCLUDED.owner_token,
@@ -167,7 +169,8 @@ public class ChatHistoryCleanupService {
                 candidate.ownerPrincipalId(),
                 candidate.sessionId(),
                 token,
-                maintenanceLeaseTtlMs());
+                maintenanceLeaseTtlMs(),
+                TenantSql.currentTenantId());
         if (acquired != 1) {
             log.debug("Skipping active chat session during TTL cleanup: owner={}, session={}",
                     candidate.ownerPrincipalId(), candidate.sessionId());

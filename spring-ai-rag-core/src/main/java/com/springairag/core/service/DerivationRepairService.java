@@ -18,6 +18,7 @@ import com.springairag.core.entity.RagDocument;
 import com.springairag.core.exception.RagException;
 import com.springairag.core.repository.RagDocumentRepository;
 import com.springairag.core.security.ApiKeyCollectionAccess;
+import com.springairag.core.tenant.TenantSql;
 import com.springairag.core.util.DigestUtils;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -117,21 +118,22 @@ public class DerivationRepairService {
         Instant previewDeadline = now.plusSeconds(15 * 60L);
         Instant operationDeadline = now.plusSeconds(60 * 60L);
         Instant resultExpiresAt = now.plusSeconds(24 * 60 * 60L);
+        String tenantId = TenantSql.currentTenantId();
         jdbcTemplate.update(
                 """
                 INSERT INTO rag_derivation_repair_previews (
                     id, owner_principal_id, collection_id, active_embedding_profile_id,
                     preview_token_hash, preview_fingerprint, request_payload,
                     plan_payload, status, preview_deadline, operation_deadline,
-                    result_expires_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, 'PREVIEWED', ?, ?, ?)
+                    result_expires_at, tenant_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, 'PREVIEWED', ?, ?, ?, COALESCE(?, 'default'))
                 """,
                 repairId, ChatPrincipal.fromCurrentRequest().id(), collection.getId(), profileId,
                 tokenHash, fingerprint, json(Map.of(
                         "buckets", buckets, "vectorConditions", vectorConditions,
                         "maxDocuments", max)), json(plan),
                 Timestamp.from(previewDeadline), Timestamp.from(operationDeadline),
-                Timestamp.from(resultExpiresAt));
+                Timestamp.from(resultExpiresAt), tenantId);
         for (PlanItem item : plan) {
             jdbcTemplate.update(
                     """
@@ -140,14 +142,15 @@ public class DerivationRepairService {
                         planned_document_version, planned_content_hash,
                         planned_local_generation, planned_vector_generation,
                         action, reason_code, status, local_action_status,
-                        vector_action_status
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PLANNED', ?, ?)
+                        vector_action_status, tenant_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PLANNED', ?, ?, COALESCE(?, 'default'))
                     """,
                     repairId, item.documentId(), item.documentRevision(),
                     item.documentVersion(), item.contentHash(), item.localGeneration(),
                     item.vectorGeneration(), item.action(), item.reasonCode(),
                     item.localAction() ? "PLANNED" : "NOT_PLANNED",
-                    item.vectorAction() ? "PLANNED" : "NOT_PLANNED");
+                    item.vectorAction() ? "PLANNED" : "NOT_PLANNED",
+                    tenantId);
         }
         Map<String, Long> counts = plan.stream().collect(Collectors.groupingBy(
                 PlanItem::action, LinkedHashMap::new, Collectors.counting()));

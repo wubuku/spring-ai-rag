@@ -8,6 +8,7 @@ import com.springairag.core.embeddingjob.EmbeddingJob;
 import com.springairag.core.embeddingjob.EmbeddingJobStatus;
 import com.springairag.core.logging.SensitiveDataMaskingConverter;
 import com.springairag.core.observability.DocumentProcessingMetrics;
+import com.springairag.core.tenant.TenantSql;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -88,9 +89,9 @@ public class DocumentProcessingRunRepository {
                             execution_attempt, max_attempts, status, active_stage,
                             next_retry_at, cancel_requested_at, dead_lettered_at,
                             dead_letter_reason, last_error_code, last_error, origin,
-                            requested_by_principal_id, supersedes_run_id, legacy_bridge
+                            requested_by_principal_id, supersedes_run_id, legacy_bridge, tenant_id
                         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                                  ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                  ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'default'))
                         """,
                         runId,
                         job.documentId(),
@@ -120,7 +121,8 @@ public class DocumentProcessingRunRepository {
                         normalizedOrigin.name(),
                         principalId,
                         supersedesRunId,
-                        legacyBridge);
+                        legacyBridge,
+                        TenantSql.currentTenantId());
                 insertStages(runId);
                 if (legacyBridge) {
                     if (status != DocumentProcessingRunStatus.QUEUED
@@ -1038,15 +1040,16 @@ public class DocumentProcessingRunRepository {
     }
 
     private void insertStages(UUID runId) {
+        String tenantId = TenantSql.currentTenantId();
         jdbcTemplate.batchUpdate("""
-                INSERT INTO rag_document_processing_stages (run_id, stage_name, stage_order)
-                VALUES (?, ?, ?)
+                INSERT INTO rag_document_processing_stages (run_id, stage_name, stage_order, tenant_id)
+                VALUES (?, ?, ?, COALESCE(?, 'default'))
                 """, List.of(
-                new Object[]{runId, "PARSING", 1},
-                new Object[]{runId, "CHUNKING", 2},
-                new Object[]{runId, "EMBEDDING", 3},
-                new Object[]{runId, "INDEXING", 4},
-                new Object[]{runId, "FINALIZING", 5}));
+                new Object[]{runId, "PARSING", 1, tenantId},
+                new Object[]{runId, "CHUNKING", 2, tenantId},
+                new Object[]{runId, "EMBEDDING", 3, tenantId},
+                new Object[]{runId, "INDEXING", 4, tenantId},
+                new Object[]{runId, "FINALIZING", 5, tenantId}));
     }
 
     private DocumentProcessingRun mapRun(ResultSet rs) throws SQLException {

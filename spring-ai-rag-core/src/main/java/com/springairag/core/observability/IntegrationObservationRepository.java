@@ -2,6 +2,7 @@ package com.springairag.core.observability;
 
 import com.springairag.api.enums.IntegrationObservabilityBucket;
 import com.springairag.api.enums.IntegrationOperation;
+import com.springairag.core.tenant.TenantSql;
 import org.springframework.jdbc.core.BatchPreparedStatementSetter;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -105,8 +106,8 @@ public class IntegrationObservationRepository {
                 duration_max_ms, le_25_ms_count, le_50_ms_count,
                 le_100_ms_count, le_250_ms_count, le_500_ms_count,
                 le_1000_ms_count, le_2500_ms_count, le_5000_ms_count,
-                over_5000_ms_count)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                over_5000_ms_count, tenant_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'default'))
             ON CONFLICT (
                 bucket_start, principal_type, principal_ref, collection_id,
                 operation, http_status)
@@ -570,7 +571,10 @@ public class IntegrationObservationRepository {
                 statement.setLong(parameter++, delta.le1000);
                 statement.setLong(parameter++, delta.le2500);
                 statement.setLong(parameter++, delta.le5000);
-                statement.setLong(parameter, delta.over5000);
+                statement.setLong(parameter++, delta.over5000);
+                if (collection) {
+                    statement.setString(parameter, TenantSql.currentTenantId());
+                }
             }
 
             @Override

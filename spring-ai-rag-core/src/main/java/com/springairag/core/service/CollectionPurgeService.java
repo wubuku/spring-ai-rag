@@ -54,6 +54,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import com.springairag.core.tenant.TenantScopedJob;
+import com.springairag.core.tenant.TenantSql;
 
 /**
  * preview-first、owner-scoped、单事务的 Collection 永久清理协调器。
@@ -671,11 +672,12 @@ public class CollectionPurgeService {
                     active_derivation_repair_count, active_chat_session_count,
                     unindexed_chat_reference_count,
                     unindexed_feedback_reference_count,
-                    preview_deadline, operation_deadline, result_expires_at
+                    preview_deadline, operation_deadline, result_expires_at,
+                    tenant_id
                 ) VALUES (
                     ?, ?, ?, ?, ?, ?, ?, ?, 'PREVIEWED', ?,
                     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                    ?, ?, ?, ?, ?, ?, ?, ?
+                    ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'default')
                 )
                 """,
                 id, owner, collection.getId(), collection.getCollectionKey(),
@@ -693,7 +695,7 @@ public class CollectionPurgeService {
                 c.activeDerivationRepairCount(), c.activeChatSessionCount(),
                 c.unindexedChatReferenceCount(), c.unindexedFeedbackReferenceCount(),
                 Timestamp.from(previewDeadline), Timestamp.from(operationDeadline),
-                Timestamp.from(resultExpiresAt));
+                Timestamp.from(resultExpiresAt), TenantSql.currentTenantId());
         return response(id, collection, c, token, fingerprint,
                 previewDeadline, operationDeadline);
     }
@@ -798,9 +800,9 @@ public class CollectionPurgeService {
                         id, owner_principal_id, resource_type, collection_id,
                         operation_kind, idempotency_key_sha256,
                         request_fingerprint_sha256, status, progress_payload,
-                        source_preview_id, total_count
+                        source_preview_id, total_count, tenant_id
                     ) VALUES (?, ?, 'COLLECTION', ?, 'COLLECTION_PURGE', ?, ?,
-                              'QUEUED', ?::jsonb, ?, ?)
+                              'QUEUED', ?::jsonb, ?, ?, COALESCE(?, 'default'))
                     ON CONFLICT (owner_principal_id, idempotency_key_sha256,
                                  operation_kind, collection_id) DO NOTHING
                     RETURNING id
@@ -808,7 +810,7 @@ public class CollectionPurgeService {
                     (rs, row) -> rs.getObject(1, UUID.class),
                     operationId, owner, collectionId, idempotencyHash,
                     requestFingerprint, progress, preview.id(),
-                    countPreviewDocuments(preview.id()));
+                    countPreviewDocuments(preview.id()), TenantSql.currentTenantId());
         } catch (org.springframework.dao.DuplicateKeyException exception) {
             throw conflict("Collection purge preview has already been submitted");
         }
@@ -834,9 +836,9 @@ public class CollectionPurgeService {
         try {
             jdbcTemplate.update("""
                     INSERT INTO rag_collection_operation_slot (
-                        collection_id, holder_kind, operation_id)
-                    VALUES (?, 'ASYNC_PURGE', ?)
-                    """, collectionId, operationId);
+                        collection_id, holder_kind, operation_id, tenant_id)
+                    VALUES (?, 'ASYNC_PURGE', ?, COALESCE(?, 'default'))
+                    """, collectionId, operationId, TenantSql.currentTenantId());
         } catch (org.springframework.dao.DuplicateKeyException exception) {
             throw new RagException(ErrorCode.COLLECTION_OPERATION_IN_PROGRESS,
                     "Another durable operation is active for this Collection");
@@ -1122,8 +1124,8 @@ public class CollectionPurgeService {
                     ORDER BY value LIMIT ?
                 )
                 INSERT INTO rag_collection_purge_operation_targets (
-                    operation_id, target_kind, target_key)
-                SELECT ?, ?, value FROM page
+                    operation_id, target_kind, target_key, tenant_id)
+                SELECT ?, ?, value, COALESCE(?, 'default') FROM page
                 ON CONFLICT DO NOTHING
                 RETURNING target_key
                 """;
@@ -1131,7 +1133,7 @@ public class CollectionPurgeService {
                 operation.collectionId(), operation.collectionId(),
                 operation.collectionId(), Long.toString(operation.collectionId()),
                 kind, operation.manifestCursor(), pageSize,
-                operation.id(), kind);
+                operation.id(), kind, TenantSql.currentTenantId());
         String nextPhase = operation.phase();
         String nextCursor = inserted.isEmpty()
                 ? operation.manifestCursor() : inserted.getLast();
@@ -1584,9 +1586,9 @@ public class CollectionPurgeService {
         try {
             jdbcTemplate.update("""
                     INSERT INTO rag_collection_operation_slot (
-                        collection_id, holder_kind, operation_id)
-                    VALUES (?, 'SYNC_PURGE', NULL)
-                    """, preview.collectionId());
+                        collection_id, holder_kind, operation_id, tenant_id)
+                    VALUES (?, 'SYNC_PURGE', NULL, COALESCE(?, 'default'))
+                    """, preview.collectionId(), TenantSql.currentTenantId());
         } catch (org.springframework.dao.DuplicateKeyException conflict) {
             throw new RagException(
                     ErrorCode.COLLECTION_OPERATION_IN_PROGRESS,

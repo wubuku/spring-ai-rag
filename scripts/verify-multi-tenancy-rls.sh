@@ -37,30 +37,56 @@ grep -q "TenantMode.STRICT" "${GUARD}" || fail "guard 缺 STRICT 分支"
 grep -q "rlsVerifier.verify()" "${GUARD}" || fail "guard 未委托 verifier"
 grep -q "tenant_id <> 'default'" "${GUARD}" || fail "guard 缺 SINGLE 非 default 凭据校验"
 
-# 1) V80 表清单与 catalog 的 TENANT_PRIVATE 双向一致（不写死张数）。
-python3 - "${CATALOG}" "${RLS_SQL}" "${WP8_SQL}" <<'PY' || fail "V80 表清单与 catalog 不一致"
+# 1) V80 及后续迁移（V81+）的 RLS 表清单与 catalog 的 TENANT_PRIVATE 双向一致（不写死张数与版本号）。
+python3 - "${CATALOG}" "${MIGRATION_DIR}" <<'PY' || fail "RLS 表清单与 catalog 不一致"
 import pathlib, re, sys
-cat, sql = open(sys.argv[1]).read(), open(sys.argv[2]).read()
-priv = {n.lower().replace('spring_ai_chat_memory','spring_ai_chat_memory')
-        for n,o in re.findall(r'entry\("([^"]+)",\s*TableOwnership\.(\w+)', cat)
-        if o == 'TENANT_PRIVATE'}
-priv = {'spring_ai_chat_memory' if n == 'spring_ai_chat_memory' else n
-        for n in priv}  # 框架表在 catalog 为大写，V80 用小写
-priv = {('spring_ai_chat_memory' if n.upper() == 'SPRING_AI_CHAT_MEMORY' else n)
-        for n in priv}
-m = re.search(r'tables TEXT\[\] := ARRAY\[\n(.*?)\n    \];', sql, re.S)
-listed = {x.strip().strip("',") for x in m.group(1).splitlines()
-          if x.strip().startswith("'")}
-# V82 新增的 WP8 证据表由 V82 迁移自带 RLS + 终态断言校验；V80 是已执行事实，不回写。
-wp8 = pathlib.Path(sys.argv[3]).read_text()
-wp8_tables = {t for t in re.findall(r"'(rag_tenant_[a-z_]+)'", wp8)}
-assert listed <= priv, f"V80 清单含非 TENANT_PRIVATE 表：{sorted(listed-priv)}"
-assert priv - listed == wp8_tables, (
-    f"catalog 与 V80+V82 覆盖不一致：未覆盖={sorted(priv-listed-wp8_tables)} "
-    f"V82 幽灵={sorted(wp8_tables-(priv-listed))}")
-print(f"catalog TENANT_PRIVATE={len(priv)}，V80 清单={len(listed)}，V82 新增={len(wp8_tables)}，一致")
+
+cat = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+mig_dir = pathlib.Path(sys.argv[2])
+
+priv = {
+    ('spring_ai_chat_memory' if n.upper() == 'SPRING_AI_CHAT_MEMORY' else n.lower())
+    for n, o in re.findall(r'entry\("([^"]+)",\s*TableOwnership\.(\w+)', cat)
+    if o == 'TENANT_PRIVATE'
+}
+
+v80_tables = set()
+post_v80_tables = set()
+for sql_file in sorted(mig_dir.glob("V*__*.sql")):
+    ver_m = re.match(r"V(\d+)__", sql_file.name)
+    if not ver_m:
+        continue
+    ver = int(ver_m.group(1))
+    if ver < 80:
+        continue
+    sql = sql_file.read_text(encoding="utf-8")
+    if "ENABLE ROW LEVEL SECURITY" not in sql:
+        continue
+    found = set()
+    # 形式 A：PL/pgSQL 批量数组（V80 / V82 / V90）
+    for arr_m in re.finditer(r'tables\s+TEXT\[\]\s*:=\s*ARRAY\[(.*?)\];', sql, re.S | re.I):
+        if "ENABLE ROW LEVEL SECURITY" in sql and "FORCE ROW LEVEL SECURITY" in sql and "tenant_isolation" in sql:
+            for item in re.findall(r"'([a-zA-Z0-9_]+)'", arr_m.group(1)):
+                found.add(item.lower())
+    # 形式 B：单表显式声明（V91 / V92 及后续迁移）
+    enabled = {m.lower() for m in re.findall(r'ALTER\s+TABLE\s+([a-zA-Z0-9_]+)\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY', sql, re.I)}
+    forced = {m.lower() for m in re.findall(r'ALTER\s+TABLE\s+([a-zA-Z0-9_]+)\s+FORCE\s+ROW\s+LEVEL\s+SECURITY', sql, re.I)}
+    policied = {m.lower() for m in re.findall(r'CREATE\s+POLICY\s+tenant_isolation\s+ON\s+([a-zA-Z0-9_]+)', sql, re.I)}
+    found |= (enabled & forced & policied)
+
+    if ver == 80:
+        v80_tables |= found
+    else:
+        post_v80_tables |= found
+
+all_rls = v80_tables | post_v80_tables
+assert all_rls <= priv, f"RLS 迁移清单含非 TENANT_PRIVATE 表：{sorted(all_rls - priv)}"
+assert priv == all_rls, (
+    f"catalog 与 V80+后续迁移 RLS 覆盖不一致：未覆盖={sorted(priv - all_rls)} "
+    f"幽灵={sorted(all_rls - priv)}")
+print(f"catalog TENANT_PRIVATE={len(priv)}，V80 清单={len(v80_tables)}，V81+ 新增={len(post_v80_tables)}，一致")
 PY
-pass "V80 表清单与 catalog 双向一致"
+pass "V80 与后续迁移 RLS 表清单与 catalog 双向一致"
 
 # 2) policy 命名 + GUC 绑定 + 拒绝恒真。
 grep -q "CREATE POLICY tenant_isolation" "${RLS_SQL}" || fail "缺 tenant_isolation policy"
@@ -86,7 +112,38 @@ for method in strictBaselinePasses permissivePolicyIsRejected bypassRlsRoleIsRej
 done
 pass "WP3 5 类 STRICT + SINGLE 凭据 + WP11 函数体/trigger 负向用例齐全"
 
-# 5) 真实 PG 演练（可选）。
+# 5) 静态 SQL 门禁：所有写入 TENANT_PRIVATE 表的 INSERT 必须显式包含 tenant_id 列（防 STRICT RLS WITH CHECK 违例）。
+python3 - "${CATALOG}" "spring-ai-rag-core/src/main/java" <<'PY' || fail "存在写入 TENANT_PRIVATE 表但遗漏 tenant_id 列的 INSERT"
+import pathlib, re, sys
+
+cat = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+src_root = pathlib.Path(sys.argv[2])
+priv = {
+    ('spring_ai_chat_memory' if n.upper() == 'SPRING_AI_CHAT_MEMORY' else n.lower())
+    for n, o in re.findall(r'entry\("([^"]+)",\s*TableOwnership\.(\w+)', cat)
+    if o == 'TENANT_PRIVATE'
+}
+
+violations = []
+for java_file in sorted(src_root.rglob("*.java")):
+    txt = java_file.read_text(encoding="utf-8")
+    for m in re.finditer(r'INSERT\s+INTO\s+([a-zA-Z0-9_]+)\s*\(([^)]*)\)', txt, re.I | re.S):
+        tbl = m.group(1).lower()
+        cols = m.group(2).lower()
+        if tbl in priv and 'tenant_id' not in cols:
+            line = txt[:m.start()].count('\n') + 1
+            violations.append(f"{java_file}:{line} -> {tbl}")
+
+if violations:
+    print("发现遗漏 tenant_id 的 TENANT_PRIVATE INSERT：", file=sys.stderr)
+    for v in violations:
+        print("  " + v, file=sys.stderr)
+    sys.exit(1)
+print(f"扫描 {len(priv)} 张 TENANT_PRIVATE 表：0 处遗漏 tenant_id 的 INSERT")
+PY
+pass "所有 TENANT_PRIVATE 表 INSERT 均显式携带 tenant_id"
+
+# 6) 真实 PG 演练（可选）。
 if [[ "${1:-}" == "--pg" ]]; then
   echo "== 真实 PG 负向集成测试（Testcontainers，需 Docker） =="
   mvn -o -pl spring-ai-rag-core test \

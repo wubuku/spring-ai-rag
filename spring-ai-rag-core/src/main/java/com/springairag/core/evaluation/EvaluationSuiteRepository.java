@@ -3,6 +3,7 @@ package com.springairag.core.evaluation;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.springairag.core.tenant.TenantSql;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,11 +30,11 @@ public class EvaluationSuiteRepository {
     public SuiteRow insertSuite(String suiteKey, String name, String ownerPrincipalId) {
         UUID id = UUID.randomUUID();
         return jdbcTemplate.queryForObject("""
-                INSERT INTO rag_evaluation_suites (id, suite_key, name, owner_principal_id)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO rag_evaluation_suites (id, suite_key, name, owner_principal_id, tenant_id)
+                VALUES (?, ?, ?, ?, COALESCE(?, 'default'))
                 RETURNING id, suite_key, name, owner_principal_id, created_at
                 """,
-                this::mapSuite, id, suiteKey, name, ownerPrincipalId);
+                this::mapSuite, id, suiteKey, name, ownerPrincipalId, TenantSql.currentTenantId());
     }
 
     public List<SuiteRow> listSuites(String ownerPrincipalId) {
@@ -73,11 +74,11 @@ public class EvaluationSuiteRepository {
         UUID id = UUID.randomUUID();
         return jdbcTemplate.queryForObject("""
                 INSERT INTO rag_evaluation_suite_versions
-                    (id, suite_id, version, definition, definition_sha256)
-                VALUES (?, ?, ?, ?::jsonb, ?)
+                    (id, suite_id, version, definition, definition_sha256, tenant_id)
+                VALUES (?, ?, ?, ?::jsonb, ?, COALESCE(?, 'default'))
                 RETURNING id, suite_id, version, definition::text, definition_sha256, created_at
                 """,
-                this::mapVersion, id, suiteId, next, definitionJson, sha256);
+                this::mapVersion, id, suiteId, next, definitionJson, sha256, TenantSql.currentTenantId());
     }
 
     public Optional<VersionRow> findVersion(UUID suiteId, Integer version) {
@@ -132,8 +133,8 @@ public class EvaluationSuiteRepository {
         return jdbcTemplate.queryForObject("""
                 INSERT INTO rag_evaluation_runs (
                     id, suite_version_id, owner_principal_id, status,
-                    configuration_snapshot, code_revision, embedding_profile_key)
-                VALUES (?, ?, ?, ?, ?::jsonb, ?, ?)
+                    configuration_snapshot, code_revision, embedding_profile_key, tenant_id)
+                VALUES (?, ?, ?, ?, ?::jsonb, ?, ?, COALESCE(?, 'default'))
                 RETURNING id, suite_version_id, owner_principal_id, status,
                     configuration_snapshot::text, code_revision, embedding_profile_key,
                     aggregate_metrics::text, error, started_at, finished_at, created_at,
@@ -141,7 +142,8 @@ public class EvaluationSuiteRepository {
                 """,
                 this::mapRun,
                 id, versionId, ownerPrincipalId, status,
-                configurationSnapshot, codeRevision, embeddingProfileKey);
+                configurationSnapshot, codeRevision, embeddingProfileKey,
+                TenantSql.currentTenantId());
     }
 
     /**
@@ -163,8 +165,8 @@ public class EvaluationSuiteRepository {
                 INSERT INTO rag_evaluation_runs (
                     id, suite_version_id, owner_principal_id, status,
                     configuration_snapshot, code_revision, embedding_profile_key,
-                    concurrency_slot)
-                VALUES (?, ?, ?, ?, ?::jsonb, ?, ?, ?)
+                    concurrency_slot, tenant_id)
+                VALUES (?, ?, ?, ?, ?::jsonb, ?, ?, ?, COALESCE(?, 'default'))
                 ON CONFLICT DO NOTHING
                 RETURNING id, suite_version_id, owner_principal_id, status,
                     configuration_snapshot::text, code_revision, embedding_profile_key,
@@ -174,7 +176,7 @@ public class EvaluationSuiteRepository {
                 this::mapRun,
                 id, versionId, ownerPrincipalId, status,
                 configurationSnapshot, codeRevision, embeddingProfileKey,
-                concurrencySlot);
+                concurrencySlot, TenantSql.currentTenantId());
         return rows.stream().findFirst();
     }
 
@@ -295,8 +297,8 @@ public class EvaluationSuiteRepository {
         return jdbcTemplate.update("""
                 INSERT INTO rag_evaluation_case_results (
                     run_id, variant_key, case_id, status, retrieved_identities,
-                    metrics, latency_ms, trace_id, error_code)
-                SELECT r.id, ?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?
+                    metrics, latency_ms, trace_id, error_code, tenant_id)
+                SELECT r.id, ?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, r.tenant_id
                 FROM rag_evaluation_runs r
                 WHERE r.id = ?
                   AND r.status = 'RUNNING'

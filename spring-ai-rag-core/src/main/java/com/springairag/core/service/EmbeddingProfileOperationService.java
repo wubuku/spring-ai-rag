@@ -13,6 +13,7 @@ import com.springairag.core.entity.RagCollection;
 import com.springairag.core.exception.RagException;
 import com.springairag.core.exception.LongRunningOperationCapacityException;
 import com.springairag.core.security.ApiKeyCollectionAccess;
+import com.springairag.core.tenant.TenantSql;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -141,18 +142,20 @@ public class EmbeddingProfileOperationService {
                     id, owner_principal_id, resource_type, collection_id,
                     operation_kind, idempotency_key_sha256,
                     request_fingerprint_sha256, status, progress_payload,
-                    target_embedding_profile_id, total_count
+                    target_embedding_profile_id, total_count, tenant_id
                 ) VALUES (?, ?, 'COLLECTION', ?, 'EMBEDDING_PROFILE_SWITCH',
                           ?, ?, 'QUEUED', ?::jsonb, ?,
                           (SELECT COUNT(*) FROM rag_documents
-                           WHERE collection_id = ? AND enabled = TRUE))
+                           WHERE collection_id = ? AND enabled = TRUE),
+                          COALESCE(?, 'default'))
                 ON CONFLICT (owner_principal_id, idempotency_key_sha256,
                              operation_kind, collection_id) DO NOTHING
                 RETURNING id
                 """,
                 (rs, rowNum) -> rs.getObject(1, UUID.class),
                 operationId, owner, collection.getId(), idempotencyHash,
-                fingerprint, progress, target.id(), collection.getId());
+                fingerprint, progress, target.id(), collection.getId(),
+                TenantSql.currentTenantId());
         if (inserted.isEmpty()) {
             ExistingOperation replay = jdbcTemplate.queryForObject("""
                     SELECT id, request_fingerprint_sha256
@@ -200,9 +203,9 @@ public class EmbeddingProfileOperationService {
         try {
             jdbcTemplate.update("""
                     INSERT INTO rag_collection_operation_slot (
-                        collection_id, holder_kind, operation_id)
-                    VALUES (?, 'PROFILE_SWITCH', ?)
-                    """, collection.getId(), operationId);
+                        collection_id, holder_kind, operation_id, tenant_id)
+                    VALUES (?, 'PROFILE_SWITCH', ?, COALESCE(?, 'default'))
+                    """, collection.getId(), operationId, TenantSql.currentTenantId());
         } catch (org.springframework.dao.DuplicateKeyException exception) {
             throw new RagException(
                     ErrorCode.COLLECTION_OPERATION_IN_PROGRESS,

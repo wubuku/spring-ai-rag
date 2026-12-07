@@ -210,11 +210,12 @@ public class DocumentRelocationService {
                     INSERT INTO rag_document_relocated_addresses (
                         source_collection_id, source_namespace, external_id,
                         document_id, target_collection_id,
-                        relocation_idempotency_operation_id
-                    ) VALUES (?, ?, ?, ?, ?, ?)
+                        relocation_idempotency_operation_id, tenant_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, 'default'))
                     """,
                     source.getId(), normalized.sourceNamespace(), normalized.externalId(),
-                    documentId, target.getId(), reservation.operationId());
+                    documentId, target.getId(), reservation.operationId(),
+                    com.springairag.core.tenant.TenantSql.currentTenantId());
         } catch (DataIntegrityViolationException e) {
             throw new RagException(ErrorCode.CONCURRENT_MODIFICATION,
                     "The source address was retired concurrently", e);
