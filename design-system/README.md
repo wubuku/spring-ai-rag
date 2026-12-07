@@ -8,6 +8,7 @@
 - `scripts/build-tokens.mjs`：确定性生成器，同步输出各应用自包含产物（保证独立 Docker 构建不依赖父目录上下文）：
   - `spring-ai-rag-webui/src/styles/tokens.css`
   - `spring-ai-rag-webui/src/design-system/tokens.generated.ts`
+  - `spring-ai-rag-webui/public/widget.js`（内联 Shadow DOM 令牌块）
   - `spring-ai-rag-operator-console/src/styles/tokens.generated.css`
 - `scripts/gates/check-design-system.mjs`：L2 设计系统门禁（11 类规则，支持 `--app <dir>`）。
 - `scripts/gates/check-a11y-forms.mjs`：L2 表单/按钮/对话框无障碍门禁（6 类规则，支持 `--app <dir>`）。

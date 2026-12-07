@@ -110,10 +110,12 @@ const violations = [
   ...findMissingFacts({ facts, docs }),
   ...findMissingScripts({
     docs,
-    // WebUI 文档里的 scripts/* 是相对 spring-ai-rag-webui/ 的；`.github/scripts/`
-    // 保持原路径。三种写法都按真实位置核对。
+    // WebUI / design-system / operator-console 文档里的 scripts/* 是相对各自子目录的；
+    // `.github/scripts/` 保持原路径。按真实位置核对。
     scriptExists: (script) => fs.existsSync(path.join(root, script))
-      || fs.existsSync(path.join(root, 'spring-ai-rag-webui', script)),
+      || fs.existsSync(path.join(root, 'spring-ai-rag-webui', script))
+      || fs.existsSync(path.join(root, 'design-system', script))
+      || fs.existsSync(path.join(root, 'spring-ai-rag-operator-console', script)),
   }),
   ...findMissingNpmScripts({
     docs,

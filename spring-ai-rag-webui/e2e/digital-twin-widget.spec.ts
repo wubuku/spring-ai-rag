@@ -53,4 +53,46 @@ test.describe('Embeddable Digital Twin Widget E2E (WP7)', () => {
 
     await expect(page.getByText('以清晰边界和自动化门禁驱动工程迭代。')).toBeVisible();
   });
+
+  test('applies L1 dark theme design tokens when data-theme="dark" is set', async ({ page }) => {
+    await page.route('**/public/widgets/wgt-dark/config', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          widgetKey: 'wgt-dark',
+          displayName: '暗色主题数字分身',
+          welcomeMessage: '暗色模式已就绪',
+          disclaimerText: 'AI 数字分身回复，仅供参考。',
+          showCitations: true,
+          theme: {},
+        }),
+      });
+    });
+
+    await page.goto('/webui/');
+    await page.evaluate(() => {
+      const script = document.createElement('script');
+      script.src = '/webui/widget.js';
+      script.setAttribute('data-widget-key', 'wgt-dark');
+      script.setAttribute('data-api-base', window.location.origin);
+      script.setAttribute('data-theme', 'dark');
+      document.body.appendChild(script);
+    });
+
+    await page.getByRole('button', { name: 'Open AI Digital Twin Chat' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Digital Twin Chat' });
+    await expect(dialog).toBeVisible();
+
+    const colors = await dialog.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return {
+        backgroundColor: style.backgroundColor,
+        color: style.color,
+      };
+    });
+    // Canonical L1 dark tokens: --color-surface (#151c24) & --color-text (#e6ebf0)
+    expect(colors.backgroundColor).toBe('rgb(21, 28, 36)');
+    expect(colors.color).toBe('rgb(230, 235, 240)');
+  });
 });

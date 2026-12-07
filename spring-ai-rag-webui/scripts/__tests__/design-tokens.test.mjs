@@ -5,10 +5,12 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import {
   SOURCE_PATH,
+  WIDGET_OUTPUT_PATH,
   buildOutputs,
   parseSource,
   renderCss,
   renderTs,
+  renderWidgetTokensCss,
 } from '../build-design-tokens.mjs';
 import {
   compareToBaseline,
@@ -246,6 +248,31 @@ describe('generator output', () => {
     for (const { path, content } of outputs) {
       expect(readFileSync(path, 'utf8')).toBe(content);
     }
+  });
+
+  it('emits every themed token into Shadow DOM light, dark, and auto media blocks for widget.js', () => {
+    const widgetCss = renderWidgetTokensCss(model);
+    expect(widgetCss).toContain(':host {');
+    expect(widgetCss).toContain(':host([data-theme="dark"]) {');
+    expect(widgetCss).toContain('@media (prefers-color-scheme: dark)');
+    expect(widgetCss).toContain(':host([data-theme="auto"]) {');
+    for (const group of model.groups) {
+      if (!group.themed) continue;
+      for (const token of group.tokens) {
+        expect(widgetCss).toContain(`${token.var}: ${token.light};`);
+        expect(widgetCss).toContain(`${token.var}: ${token.dark};`);
+      }
+    }
+  });
+
+  it('keeps public/widget.js free of hand-written hex colors and bare close glyphs outside generated tokens', () => {
+    const widgetJs = readFileSync(WIDGET_OUTPUT_PATH, 'utf8');
+    const stripped = widgetJs.replace(
+      /\/\* @generated-widget-tokens:start \*\/[\s\S]*?\/\* @generated-widget-tokens:end \*\//,
+      '',
+    );
+    expect(stripped).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    expect(stripped).not.toContain('×');
   });
 });
 
