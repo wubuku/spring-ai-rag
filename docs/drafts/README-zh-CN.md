@@ -32,6 +32,15 @@
 
 ## 当前活跃规划
 
+- [一键构建数字分身与多 Agent 智囊平台演进 RFC](DIGITAL_TWIN_ONE_CLICK_EVOLUTION_RFC.md) 与
+  [全阶段实施规划（WP0–WP9）](DIGITAL_TWIN_ONE_CLICK_EVOLUTION_IMPLEMENTATION_PLAN.md)：
+  产品与架构演进提案及已通过 `3/3` 系统检查的冻结实施规划，收敛 D1–D5 决策，围绕“零破坏性变更、
+  全增量 Schema（V90–V92）、默认关闭 Feature Flag、插件/SPI 隔离”红线，分 Phase 0–3（WP0–WP9）
+  规划 `Assistant Profile` + `OpenAiModelAlias` 智囊绑定、`Pinned Context` 与分项 Token 预算治理、
+  纯 Java（补齐 EPUB/PPTX）+ 可插拔 VLM OCR / Docling Serve 分层摄取与异步导入队列、公开
+  `Embeddable Chat Widget`、`rag-sync` 幂等同步/导出 CLI、WebUI 数字分身工坊与一次性验收矩阵；
+  仅中文。
+
 - [MCP Server 实施进度账本](MCP_SERVER_IMPLEMENTATION_PROGRESS.md)：Streamable HTTP `/mcp` 的
   实施、三项安全纠偏、协议契约与真实 STRICT E2E 证据及未覆盖项；对应规划
   [mcp-server-implementation-plan-2026-12-05.md](mcp-server-implementation-plan-2026-12-05.md)。

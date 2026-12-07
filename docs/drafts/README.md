@@ -38,6 +38,15 @@ Active plans are listed here and in `docs/index*`.
 
 ## Current Active Plans
 
+- [Digital Twin one-click evolution RFC](DIGITAL_TWIN_ONE_CLICK_EVOLUTION_RFC.md) and
+  [full-phase implementation plan (WP0–WP9)](DIGITAL_TWIN_ONE_CLICK_EVOLUTION_IMPLEMENTATION_PLAN.md)
+  (Chinese only): frozen product RFC and `3/3`-reviewed full-phase implementation plan
+  for evolving `spring-ai-rag` into a one-click Digital Twin and multi-agent advisor
+  platform via strictly additive, default-off, SPI/plugin-based enhancements (`Assistant
+  Profiles` + `OpenAiModelAlias` binding, `Pinned Context` & token-budget governance,
+  layered pure-Java + pluggable VLM OCR / Docling Serve ingestion with async import jobs,
+  `Embeddable Chat Widget`, `rag-sync` CLI, and Digital Twin Studio) with zero breaking
+  changes for existing external customers.
 - [WeKnora reference-project research and borrowing plan](WEKNORA_REFERENCE_RESEARCH.md)
   (Chinese; research draft, not an implementation commitment)
 - [Hardening batch loop plan](HARDENING_LOOP_PLAN.md) (Chinese): a recurring
