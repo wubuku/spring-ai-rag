@@ -13,7 +13,25 @@
 # 不要把临时镜像站或单架构 digest 写死在这里。
 ARG MAVEN_IMAGE=maven:3.9-eclipse-temurin-21
 ARG RUNTIME_IMAGE=eclipse-temurin:21-jre-alpine
+ARG NODE_IMAGE=node:22-alpine
 ARG MAVEN_MIRROR_URL=""
+
+# ---- Stage 0: WebUI 构建（设计 token 门禁 + Vite 产物） ----
+# 镜像内的 WebUI / widget.js 每次都由源码现构建，杜绝仓库里过期的静态快照与 404。
+FROM ${NODE_IMAGE} AS webui-builder
+
+WORKDIR /build
+
+# design-system 不依赖 node_modules（tokens 脚本是纯 Node）；先复制它与 WebUI 的
+# lockfile，让 `npm ci` 层在仅前端依赖变化时仍可命中缓存。
+COPY design-system/ design-system/
+COPY spring-ai-rag-webui/package*.json spring-ai-rag-webui/
+RUN npm --prefix spring-ai-rag-webui ci --no-audit --no-fund
+
+COPY spring-ai-rag-webui/ spring-ai-rag-webui/
+# tokens:check 校验已提交的生成物与 tokens.json 一致；build 生成 dist/ 与 widget.js。
+RUN npm --prefix design-system run tokens:check && \
+    npm --prefix spring-ai-rag-webui run build
 
 # ---- Stage 1: Maven 构建 ----
 FROM ${MAVEN_IMAGE} AS builder
@@ -27,6 +45,8 @@ COPY spring-ai-rag-api/pom.xml spring-ai-rag-api/
 COPY spring-ai-rag-core/pom.xml spring-ai-rag-core/
 COPY spring-ai-rag-starter/pom.xml spring-ai-rag-starter/
 COPY spring-ai-rag-documents/pom.xml spring-ai-rag-documents/
+COPY spring-ai-rag-converter-docling/pom.xml spring-ai-rag-converter-docling/
+COPY spring-ai-rag-cli/pom.xml spring-ai-rag-cli/
 COPY demos/demo-basic-rag/pom.xml demos/demo-basic-rag/
 
 # Optional Maven Central mirror for constrained regional networks.
@@ -48,6 +68,13 @@ RUN if [ -n "${MAVEN_MIRROR_URL}" ]; then \
 
 # 复制源码
 COPY . .
+
+# 仓库里 static/webui 是历史快照：先清空，再放入 Stage 0 现构建的产物。
+# 这样镜像内 WebUI 与 widget.js 永远和源码一致，不会出现静态资源 404。
+RUN rm -rf spring-ai-rag-core/src/main/resources/static/webui && \
+    mkdir -p spring-ai-rag-core/src/main/resources/static/webui
+COPY --from=webui-builder /build/spring-ai-rag-webui/dist/ \
+    spring-ai-rag-core/src/main/resources/static/webui/
 
 # Install release artifacts, then package the standalone distribution app.
 RUN mvn clean install -DskipTests -B && \

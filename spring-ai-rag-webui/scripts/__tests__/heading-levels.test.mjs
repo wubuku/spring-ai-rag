@@ -63,7 +63,7 @@ describe('the real page tree', () => {
   const pages = pageFiles(pagesDir);
 
   it('covers all fifteen screens', () => {
-    expect(pages.length).toBe(15);
+    expect(pages.length).toBe(16);
   });
 
   it('reports no skipped heading level', () => {

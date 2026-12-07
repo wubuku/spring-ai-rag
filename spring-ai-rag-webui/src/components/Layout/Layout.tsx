@@ -3,6 +3,7 @@ import { Outlet, NavLink, useLocation, useNavigationType } from 'react-router-do
 import { useTranslation } from 'react-i18next';
 import {
   Bell,
+  Bot,
   ChartColumn,
   CircleCheck,
   Dna,
@@ -40,6 +41,7 @@ import styles from './Layout.module.css';
 // unstable; every icon is decorative and the link text carries the name.
 const NAV_ITEMS: { to: string; labelKey: string; Icon: LucideIcon }[] = [
   { to: '/dashboard', labelKey: 'nav.dashboard', Icon: LayoutDashboard },
+  { to: '/digital-twins', labelKey: 'nav.digitalTwins', Icon: Bot },
   { to: '/documents', labelKey: 'nav.documents', Icon: FileText },
   { to: '/collections', labelKey: 'nav.collections', Icon: Library },
   { to: '/chat', labelKey: 'nav.chat', Icon: MessageSquare },

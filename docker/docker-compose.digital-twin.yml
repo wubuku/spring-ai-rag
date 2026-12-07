@@ -1,0 +1,81 @@
+# ============================================
+# Spring AI RAG - Single-Tenant Digital Twin preset
+# 一键启动：./scripts/start-digital-twin.sh
+# 手动启动：docker compose -f docker/docker-compose.digital-twin.yml up -d --build
+#
+# 只暴露应用端口；数据库仅在 compose 网络内可见。
+# ============================================
+
+services:
+  # PostgreSQL + pgvector（独立持久化卷，不复用通用栈的 pgdata）
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: spring-ai-rag-twin-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-spring_ai_rag}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - twin_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  rag-service:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: spring-ai-rag-twin-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8081}:8081"
+    # 应用启用 server.shutdown=graceful，默认 30s 等待在途请求；容器停止窗口需覆盖它。
+    stop_grace_period: 30s
+    # 容器安全基线：根文件系统只读，唯一可写目录挂在临时内存盘；
+    # 进程不获得新权限，并丢弃全部 Linux capabilities（Java 运行不需要）。
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8081/actuator/health >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 90s
+      retries: 3
+    environment:
+      # Database connection（postgresql profile）
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      POSTGRES_DATABASE: ${POSTGRES_DB:-spring_ai_rag}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      # digital-twin preset: SINGLE 租户 + 全部数字孪生能力默认开启。
+      # 显式声明可覆盖预设里的同名变量。
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-postgresql,digital-twin}
+      # LLM（OpenAI-compatible）
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
+      LLM_MODEL: ${LLM_MODEL:-deepseek-chat}
+      # Embedding（OpenAI-compatible）
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-https://api.siliconflow.cn}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-m3}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1024}
+      # 认证默认开启；仅隔离本地 demo 才考虑关闭，且不要与 prod profile 混用。
+      RAG_SECURITY_ENABLED: ${RAG_SECURITY_ENABLED:-true}
+      # 由 scripts/start-digital-twin.sh 生成并持久化到 .digital-twin.root.key。
+      RAG_ROOT_API_KEY: ${RAG_ROOT_API_KEY:-}
+
+volumes:
+  twin_pgdata:

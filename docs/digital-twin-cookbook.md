@@ -6,7 +6,64 @@
 
 ---
 
-## 1. Architecture Overview: One Knowledge & Persona Base, Three Entry Points
+## 1. Minimal 3-Step Quickstart (Single-Tenant Recommended)
+
+This is the shortest path for single-tenant and personal deployments: two model API keys and one command, with no hand-written `curl` calls and no document IDs to remember. It takes about three minutes. The sections below are the advanced operations and automation reference and do not affect this shortest path.
+
+### 1.1 Step 1: Fill in the Environment Template
+
+Copy `.env.digital-twin.example` to `.env.digital-twin` and fill in only the two required values; leave everything else at its default:
+
+```bash
+cp .env.digital-twin.example .env.digital-twin
+```
+
+| Variable | Meaning |
+|---|---|
+| `LLM_API_KEY` | Chat model API key (any OpenAI-compatible provider) |
+| `EMBEDDING_API_KEY` | Embedding model API key; falls back to `LLM_API_KEY` when omitted |
+
+Optional overrides: `LLM_BASE_URL`, `LLM_MODEL`, `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`, `APP_PORT`. Leave `RAG_ROOT_API_KEY` empty: the launcher generates one automatically and persists it to `.digital-twin.root.key` (already gitignored).
+
+### 1.2 Step 2: Start With One Command
+
+Pick any of the following three options:
+
+Option A (recommended — the script generates the root key and waits for the health check):
+
+```bash
+./scripts/start-digital-twin.sh --env-file .env.digital-twin
+```
+
+Option B (compose directly):
+
+```bash
+docker compose --env-file .env.digital-twin -f docker/docker-compose.digital-twin.yml up -d
+```
+
+Option C (single-container image with PostgreSQL built in):
+
+```bash
+docker build -f docker/Dockerfile.allinone -t spring-ai-rag:digital-twin .
+docker run -p 8081:8081 -v rag_twin_data:/var/lib/postgresql/data \
+  --env-file .env.digital-twin spring-ai-rag:digital-twin
+```
+
+`READY` means the service is up. The root key needed on the unlock page is in the startup log or in `.digital-twin.root.key`.
+
+### 1.3 Step 3: Complete the Four-in-One Workbench in the Browser
+
+Open `http://127.0.0.1:8081/webui/digital-twins`, unlock at `/webui/unlock` with the root key from the previous step, and follow the three-step wizard:
+
+1. **Create the twin**: enter a name, persona description, and model.
+2. **Add material**: drop in documents; the system picks synchronous or asynchronous ingestion by file type and size and shows progress.
+3. **Get the integration code**: copy the OpenAI triplet (`base_url` / `api_key` / `model`), the Widget `<script>` tag, or the MCP configuration.
+
+The workbench combines the twin list, material library, live chat, and integration code on a single page, so there is no page hopping and no hand-written `curl`.
+
+---
+
+## 2. Architecture Overview: One Knowledge & Persona Base, Three Entry Points
 
 In `spring-ai-rag`, a Digital Twin consists of a **Knowledge Collection + Assistant Profile + 4 Pinned Context Document Roles**. Once configured, the same twin serves three consumption surfaces simultaneously:
 
@@ -16,7 +73,7 @@ In `spring-ai-rag`, a Digital Twin consists of a **Knowledge Collection + Assist
 
 ---
 
-## 2. Step 1: Base Deployment and Prerequisites
+## 3. Step 1: Base Deployment and Prerequisites
 
 Base installation, PostgreSQL setup, and container/Kubernetes deployment are covered in existing evergreen guides—refer directly to them without duplicating steps here:
 
@@ -32,7 +89,7 @@ Before proceeding to Step 2, confirm three prerequisites:
 
 ---
 
-## 3. Step 2: Enable Digital Twin Feature Flags
+## 4. Step 2: Enable Digital Twin Feature Flags
 
 All Digital Twin feature flags default to `false` to protect existing deployments. Enable the required flags in `application.yml` or environment variables (see [Configuration Reference](configuration.md) for all keys):
 
@@ -79,13 +136,13 @@ curl -fsS "${RAG_BASE_URL}/actuator/health"
 
 ---
 
-## 4. Step 3: Prepare Knowledge Collection and Ingest Heterogeneous Corpus
+## 5. Step 3: Prepare Knowledge Collection and Ingest Heterogeneous Corpus
 
-### 4.1 Create a Collection and Least-Privilege API Key
+### 5.1 Create a Collection and Least-Privilege API Key
 
 Create a dedicated collection (e.g., `ludi-kb`) following [REST API Reference](rest-api.md), and issue a scoped API key restricted to that collection (exported as `RAG_API_KEY`).
 
-### 4.2 Choose the Right Ingestion Path
+### 5.2 Choose the Right Ingestion Path
 
 - **Standard synchronous upload** (pure-Java deterministic support for `.md`, `.txt`, `.docx`, `.epub`, `.pptx`, `.html`, `.json`, `.csv`, and text-layer `.pdf`; see [File Management and PDF-to-RAG](file-management-and-pdf-rag.md)): use `POST /api/v1/rag/documents/upload` or the WebUI.
 - **Large scanned PDF async import** (requires `rag.import-jobs.enabled=true` and an OCR converter plugin):
@@ -126,9 +183,9 @@ java -cp spring-ai-rag-cli/target/spring-ai-rag-cli-1.0.0.jar \
 
 ---
 
-## 5. Step 4: Create the Assistant Profile and Pin 4 Persona Documents
+## 6. Step 4: Create the Assistant Profile and Pin 4 Persona Documents
 
-### 5.1 Create the Assistant Profile
+### 6.1 Create the Assistant Profile
 
 ```bash
 curl -fsS -X POST "${RAG_BASE_URL}/api/v1/rag/assistant-profiles" \
@@ -153,7 +210,7 @@ curl -fsS -X POST "${RAG_BASE_URL}/api/v1/rag/assistant-profiles" \
   }'
 ```
 
-### 5.2 Pin the 4 Persona Control Documents
+### 6.2 Pin the 4 Persona Control Documents
 
 Upload your four control documents (guardrails, persona profile, current state, and style examples) into `ludi-kb` to obtain their `documentId` values, then pin them by role:
 
@@ -168,9 +225,9 @@ Bind `GUARDRAIL`, `PERSONA`, `STATE`, and `EXAMPLE` documents as needed. At runt
 
 ---
 
-## 6. Step 5: Connect the Three Consumption Entry Points
+## 7. Step 5: Connect the Three Consumption Entry Points
 
-### 6.1 OpenAI Advisor Entry (Multi-Agent Teams)
+### 7.1 OpenAI Advisor Entry (Multi-Agent Teams)
 
 With `expose-assistant-profiles-as-models: true`, any OpenAI-compatible client or coding agent connects with three fields only (see [OpenAI Compatibility Readiness](openai-compatibility-readiness.md)):
 
@@ -184,11 +241,11 @@ With `expose-assistant-profiles-as-models: true`, any OpenAI-compatible client o
 
 Multiple agents can point to different `model` aliases (e.g., `twin-architect`, `twin-ludi`) inside the same multi-agent discussion team; client tool declarations are safely ignored under `LENIENT + ignore-client-tools=true` and transparently reported via `X-RAG-Ignored-Parameters`.
 
-### 6.2 MCP External Memory Entry
+### 7.2 MCP External Memory Entry
 
 For executor agents that need explicit tool-driven retrieval and evidence verification, configure `/mcp` following [MCP Server Guide](mcp-server.md) using the same `ludi-kb` collection and scoped API key.
 
-### 6.3 Public Embeddable Chat Widget
+### 7.3 Public Embeddable Chat Widget
 
 Register a public widget protected by exact Origin allowlists and daily token quotas:
 
@@ -222,7 +279,7 @@ Embed it on the host website with one `<script>` tag:
 
 ---
 
-## 7. Step 6: Debug and Verify Deployment Success (6-Point Checklist)
+## 8. Step 6: Debug and Verify Deployment Success (6-Point Checklist)
 
 Run these 6 checks to confirm the deployment is healthy and fail-closed:
 
@@ -237,7 +294,7 @@ Run these 6 checks to confirm the deployment is healthy and fail-closed:
 
 ---
 
-## 8. Step 7: Common Troubleshooting and Safe Rollback
+## 9. Step 7: Common Troubleshooting and Safe Rollback
 
 For general diagnostics, see [Troubleshooting](troubleshooting.md) and [Observability Runbook](observability-runbook.md). Digital Twin–specific issues:
 

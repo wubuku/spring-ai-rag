@@ -1,0 +1,52 @@
+# ============================================
+# Spring AI RAG - Single-Tenant Digital Twin Preset Profile
+# Activate via: SPRING_PROFILES_ACTIVE=postgresql,digital-twin
+#
+# Preserves 100% backward compatibility for existing customers (default / prod
+# profiles remain untouched). Enables all Digital Twin capabilities out of the
+# box for single-tenant deployments with minimal environment configuration.
+# ============================================
+
+spring:
+  ai:
+    openai:
+      api-key: ${LLM_API_KEY:${SPRING_AI_OPENAI_API_KEY:${OPENAI_API_KEY:dummy}}}
+      base-url: ${LLM_BASE_URL:${SPRING_AI_OPENAI_BASE_URL:${OPENAI_BASE_URL:https://api.deepseek.com}}}
+      chat:
+        options:
+          model: ${LLM_MODEL:${SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL:${OPENAI_MODEL:deepseek-chat}}}
+
+rag:
+  tenant:
+    mode: SINGLE
+
+  embedding:
+    api-key: ${EMBEDDING_API_KEY:${RAG_EMBEDDING_API_KEY:${LLM_API_KEY:}}}
+    base-url: ${EMBEDDING_BASE_URL:${RAG_EMBEDDING_BASE_URL:https://api.siliconflow.cn}}
+    model: ${EMBEDDING_MODEL:${RAG_EMBEDDING_MODEL:BAAI/bge-m3}}
+    dimensions: ${EMBEDDING_DIMENSIONS:${RAG_EMBEDDING_DIMENSIONS:1024}}
+
+  assistant-profiles:
+    enabled: ${RAG_ASSISTANT_PROFILES_ENABLED:true}
+    default-model-context-window-tokens: ${RAG_ASSISTANT_PROFILES_CONTEXT_WINDOW:32768}
+    default-reserved-output-tokens: ${RAG_ASSISTANT_PROFILES_RESERVED_OUTPUT:4096}
+    min-retrieved-chunks-budget-ratio: ${RAG_ASSISTANT_PROFILES_MIN_RETRIEVED_RATIO:0.40}
+    max-pinned-budget-ratio: ${RAG_ASSISTANT_PROFILES_MAX_PINNED_RATIO:0.35}
+
+  openai-compatibility:
+    enabled: ${RAG_OPENAI_COMPATIBILITY_ENABLED:true}
+    expose-assistant-profiles-as-models: ${RAG_OPENAI_EXPOSE_ASSISTANT_PROFILES:true}
+    parameter-mode: ${RAG_OPENAI_COMPATIBILITY_PARAMETER_MODE:LENIENT}
+    ignore-client-tools: ${RAG_OPENAI_COMPATIBILITY_IGNORE_CLIENT_TOOLS:true}
+
+  import-jobs:
+    enabled: ${RAG_IMPORT_JOBS_ENABLED:true}
+    max-upload-bytes: ${RAG_IMPORT_JOBS_MAX_UPLOAD_BYTES:157286400}
+
+  embed-widget:
+    enabled: ${RAG_EMBED_WIDGET_ENABLED:true}
+    allow-wildcard-origin: ${RAG_EMBED_WIDGET_ALLOW_WILDCARD_ORIGIN:false}
+
+  chat:
+    knowledge:
+      defer-streaming-for-evidence-safety: ${RAG_CHAT_KNOWLEDGE_DEFER_STREAMING_FOR_EVIDENCE_SAFETY:false}

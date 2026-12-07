@@ -424,7 +424,7 @@ describe('the real page tree', () => {
   it('contains the thirteen protected pages, the unlock screen and the 404 page', () => {
     // If a page is renamed out from under the gate, this is the assertion that
     // notices rather than the suite quietly checking four files.
-    expect(pages.length).toBe(15);
+    expect(pages.length).toBe(16);
   });
 
   it('reports no violations', () => {

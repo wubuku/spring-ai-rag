@@ -6,7 +6,64 @@
 
 ---
 
-## 1. 架构总览：同一份知识与人格，一键暴露三种入口
+## 1. 极简 3 步快速上线（单租户推荐）
+
+本节是单租户与个人部署的最短路径：只需两个模型 API Key 和一条命令，无需手敲 `curl`，也无需记忆任何文档 ID。全过程约 3 分钟。后续章节是进阶运维与自动化参考，不影响本节的最短路径。
+
+### 1.1 第 1 步：填写环境变量模板
+
+复制 `.env.digital-twin.example` 为 `.env.digital-twin`，只填两个必填项，其余保持默认值：
+
+```bash
+cp .env.digital-twin.example .env.digital-twin
+```
+
+| 变量 | 说明 |
+|---|---|
+| `LLM_API_KEY` | 对话模型 API Key（任意 OpenAI 兼容服务） |
+| `EMBEDDING_API_KEY` | 嵌入模型 API Key；留空时自动复用 `LLM_API_KEY` |
+
+可选覆盖项：`LLM_BASE_URL`、`LLM_MODEL`、`EMBEDDING_BASE_URL`、`EMBEDDING_MODEL`、`EMBEDDING_DIMENSIONS`、`APP_PORT`。`RAG_ROOT_API_KEY` 留空即可，启动脚本会自动生成并持久化到 `.digital-twin.root.key`（该文件已加入 `.gitignore`）。
+
+### 1.2 第 2 步：一条命令启动
+
+三种方式任选其一：
+
+方式 A（推荐，脚本自动生成 root key 并等待健康检查通过）：
+
+```bash
+./scripts/start-digital-twin.sh --env-file .env.digital-twin
+```
+
+方式 B（直接使用编排文件）：
+
+```bash
+docker compose --env-file .env.digital-twin -f docker/docker-compose.digital-twin.yml up -d
+```
+
+方式 C（单容器体验镜像，内置 PostgreSQL）：
+
+```bash
+docker build -f docker/Dockerfile.allinone -t spring-ai-rag:digital-twin .
+docker run -p 8081:8081 -v rag_twin_data:/var/lib/postgresql/data \
+  --env-file .env.digital-twin spring-ai-rag:digital-twin
+```
+
+看到 `READY` 即表示启动成功。解锁页面所需的 root key 位于启动日志或 `.digital-twin.root.key` 中。
+
+### 1.3 第 3 步：在浏览器完成四合一工作台
+
+打开 `http://127.0.0.1:8081/webui/digital-twins`，在 `/webui/unlock` 用上一步的 root key 解锁，然后跟随 3 步向导：
+
+1. **建分身**：填写名称、人格描述与所用模型；
+2. **传资料**：拖入文档，系统按文件类型与大小自动选择同步或异步摄取，并展示处理进度；
+3. **拿接入代码**：复制 OpenAI 三元组（`base_url` / `api_key` / `model`）、Widget 的 `<script>` 标签或 MCP 配置。
+
+工作台把「分身列表、资料库、在线试聊、接入代码」四件事合并在同一页面完成，无需在多个页面间来回跳转，也无需手写任何 `curl` 命令。
+
+---
+
+## 2. 架构总览：同一份知识与人格，一键暴露三种入口
 
 在 `spring-ai-rag` 中，一个数字分身由**知识集合（Collection）+ 人格配置（Assistant Profile）+ 4 类置顶常驻文档（Pinned Context）**构成。配置完成后，可同时以三种形态对外提供服务：
 
@@ -16,7 +73,7 @@
 
 ---
 
-## 2. 第 1 步：基础部署与环境就绪
+## 3. 第 1 步：基础部署与环境就绪
 
 基础安装、数据库初始化与容器/K8s 部署步骤已在既有长青文档中详细说明，本文不重复展开，请直接按需参阅：
 
@@ -32,7 +89,7 @@
 
 ---
 
-## 3. 第 2 步：开启数字分身配置开关
+## 4. 第 2 步：开启数字分身配置开关
 
 为保护既有外部客户零回归，所有数字分身特性开关**默认均为 `false`**。请在 `application.yml` 或对应环境变量中按需开启（完整配置项见 [配置参考](configuration-zh-CN.md)）：
 
@@ -79,13 +136,13 @@ curl -fsS "${RAG_BASE_URL}/actuator/health"
 
 ---
 
-## 4. 第 3 步：准备知识集合与摄取异构语料
+## 5. 第 3 步：准备知识集合与摄取异构语料
 
-### 4.1 创建集合与最小权限凭据
+### 5.1 创建集合与最小权限凭据
 
 按 [REST API 文档](rest-api-zh-CN.md) 创建一个专属知识集合（例如 `ludi-kb`），并为每个数字分身签发**仅授权访问该集合**的受限 API Key（遵循最小权限原则，后续所有请求通过环境变量 `RAG_API_KEY` 传入）。
 
-### 4.2 按语料类型选择摄取方式
+### 5.2 按语料类型选择摄取方式
 
 - **常规文档同步上传**（原生纯 Java 确定性支持 `.md`、`.txt`、`.docx`、`.epub`、`.pptx`、`.html`、`.json`、`.csv` 及文本型 `.pdf`，详见 [文件管理与 PDF-to-RAG 流程](file-management-and-pdf-rag-zh-CN.md)）：直接调用 `POST /api/v1/rag/documents/upload` 或在 WebUI 上传。
 - **百兆扫描版 PDF 异步导入**（需开启 `rag.import-jobs.enabled=true` 及可选 OCR 插件）：
@@ -126,9 +183,9 @@ java -cp spring-ai-rag-cli/target/spring-ai-rag-cli-1.0.0.jar \
 
 ---
 
-## 5. 第 4 步：创建数字分身 Profile 与置顶人格文档
+## 6. 第 4 步：创建数字分身 Profile 与置顶人格文档
 
-### 5.1 创建 Assistant Profile
+### 6.1 创建 Assistant Profile
 
 ```bash
 curl -fsS -X POST "${RAG_BASE_URL}/api/v1/rag/assistant-profiles" \
@@ -153,7 +210,7 @@ curl -fsS -X POST "${RAG_BASE_URL}/api/v1/rag/assistant-profiles" \
   }'
 ```
 
-### 5.2 绑定 4 类置顶常驻文档（Pinned Context）
+### 6.2 绑定 4 类置顶常驻文档（Pinned Context）
 
 先将 4 份高密度控制文档（红线护栏、核心人格、当下状态、风格范例）作为普通文档上传到 `ludi-kb` 获取各自的 `documentId`，再按角色绑定到 `twin-ludi`：
 
@@ -168,9 +225,9 @@ curl -fsS -X POST "${RAG_BASE_URL}/api/v1/rag/assistant-profiles/twin-ludi/pinne
 
 ---
 
-## 6. 第 5 步：接入三大消费入口
+## 7. 第 5 步：接入三大消费入口
 
-### 6.1 OpenAI 智囊入口（多 Agent 团队直连）
+### 7.1 OpenAI 智囊入口（多 Agent 团队直连）
 
 开启 `expose-assistant-profiles-as-models: true` 后，任何兼容 OpenAI 协议的客户端或 Agent 仅需配置三元组即可接入（完整协议矩阵见 [OpenAI 兼容就绪度](openai-compatibility-readiness-zh-CN.md)）：
 
@@ -184,11 +241,11 @@ curl -fsS -X POST "${RAG_BASE_URL}/api/v1/rag/assistant-profiles/twin-ludi/pinne
 
 当多个 Agent 分别指向不同 `model`（例如 `twin-architect`、`twin-ludi`）时，它们可以作为“纯问答智囊”直接加入同一个多 Agent 讨论组；客户端自带的工具声明会在 `LENIENT + ignore-client-tools=true` 下被安全忽略并通过 `X-RAG-Ignored-Parameters` 透明回告。
 
-### 6.2 MCP 外挂记忆入口
+### 7.2 MCP 外挂记忆入口
 
 若执行者 Agent 需要主动检索与逐条取证，请直接按 [MCP Server 文档](mcp-server-zh-CN.md) 配置 `/mcp` 端点，复用同一份 `ludi-kb` 集合与受限 API Key。
 
-### 6.3 公开嵌入式对话组件（Embed Widget）
+### 7.3 公开嵌入式对话组件（Embed Widget）
 
 创建受 Origin 白名单与日配额保护的公开 Widget：
 
@@ -222,7 +279,7 @@ curl -fsS -X POST "${RAG_BASE_URL}/api/v1/rag/embed-widgets" \
 
 ---
 
-## 7. 第 6 步：调试与确认部署成功（6 项验收清单）
+## 8. 第 6 步：调试与确认部署成功（6 项验收清单）
 
 按以下 6 步逐项验收，全部通过即可确认数字分身已安全上线：
 
@@ -237,7 +294,7 @@ curl -fsS -X POST "${RAG_BASE_URL}/api/v1/rag/embed-widgets" \
 
 ---
 
-## 8. 第 7 步：常见排障与安全回滚
+## 9. 第 7 步：常见排障与安全回滚
 
 通用系统排障请参阅 [排障指南](troubleshooting-zh-CN.md) 与 [可观测性 Runbook](observability-runbook-zh-CN.md)；数字分身场景高频问题速查如下：
 

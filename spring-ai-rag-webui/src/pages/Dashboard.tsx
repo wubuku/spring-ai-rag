@@ -118,6 +118,7 @@ export function Dashboard() {
         />
         <Metric
           label={t('dashboard.lastCheck')}
+          compact
           failed={healthError}
           pending={healthPending}
           onRetry={() => void refetchHealth()}
@@ -143,12 +144,14 @@ function Metric({
   value,
   failed,
   pending,
+  compact,
   onRetry,
 }: {
   label: string;
   value: string | number | undefined;
   failed: boolean;
   pending?: boolean;
+  compact?: boolean;
   onRetry?: () => void;
 }) {
   const { t } = useTranslation();
@@ -159,7 +162,7 @@ function Metric({
       ) : (
         <>
           <div
-            className={styles.metric}
+            className={`${styles.metric} ${compact ? styles.metricCompact : ''}`}
             data-unavailable={failed || undefined}
             title={failed ? t('dashboard.metricUnavailable') : undefined}
           >

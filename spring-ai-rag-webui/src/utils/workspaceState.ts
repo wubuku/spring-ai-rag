@@ -5,6 +5,7 @@ const MAX_ROUTE_BYTES = 16 * 1024;
 
 export const TOP_LEVEL_ROUTES = [
   '/dashboard',
+  '/digital-twins',
   '/documents',
   '/collections',
   '/chat',
@@ -126,6 +127,9 @@ function legalPath(route: TopLevelRoute, pathname: string): boolean {
   }
   if (route === '/abtest') {
     return /^\/abtest\/\d+$/.test(pathname);
+  }
+  if (route === '/digital-twins') {
+    return /^\/digital-twins\/[^/?#]{1,128}$/.test(pathname);
   }
   return false;
 }

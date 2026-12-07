@@ -88,7 +88,7 @@ describe('Layout', () => {
       const nav = screen.getByRole('navigation');
       const links = within(nav).getAllByRole('link');
 
-      expect(links).toHaveLength(13);
+      expect(links).toHaveLength(14);
       for (const link of links) {
         const icon = link.querySelector('svg');
         expect(icon).not.toBeNull();
@@ -134,6 +134,7 @@ describe('Layout', () => {
 
       expect(labels).toEqual([
         'nav.dashboard',
+        'nav.digitalTwins',
         'nav.documents',
         'nav.collections',
         'nav.chat',

@@ -32,9 +32,17 @@
 
 
 .metric {
-  font-size: 2rem;
+  font-size: var(--typography-size-24);
   font-weight: 700;
-  margin-bottom: 4px;
+  line-height: var(--typography-line-height-tight);
+  margin-bottom: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.metricCompact {
+  font-size: var(--typography-size-16);
+  font-weight: 600;
+  line-height: var(--typography-line-height-normal);
 }
 
 /*

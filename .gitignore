@@ -82,3 +82,11 @@ __pycache__/
 
 # Local acceptance run logs
 .acceptance/
+
+# ============================================
+# Single-tenant Digital Twin local state
+# ============================================
+.env.digital-twin
+.digital-twin.root.key
+# The template must stay tracked; the `.env*` rule above would otherwise hide it.
+!.env.digital-twin.example

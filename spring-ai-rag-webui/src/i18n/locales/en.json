@@ -14,7 +14,8 @@
     "metrics": "Metrics",
     "openSidebar": "Open sidebar",
     "search": "Search",
-    "settings": "Settings"
+    "settings": "Settings",
+    "digitalTwins": "Digital Twins"
   },
   "tenant": {
     "readOnly": "Tenant: {{tenantId}} · {{role}} · {{mode}} · {{status}} · {{restrictedCollectionCount}} restricted collection(s) (read-only)"
@@ -56,7 +57,10 @@
     "you": "You",
     "assistant": "Assistant",
     "unknownError": "Unknown error",
-    "draftNotSavedCredential": "Draft not saved: it looks like it contains an API key or token, so it was kept out of this browser's storage."
+    "draftNotSavedCredential": "Draft not saved: it looks like it contains an API key or token, so it was kept out of this browser's storage.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Unable to copy — select the text and copy manually"
   },
   "update": {
     "available": "A new version is available. Refresh when you are ready.",
@@ -823,7 +827,16 @@
     "applyRepairFailed": "Unable to apply the repair",
     "readinessLoadFailed": "Unable to load embedding readiness",
     "derivationLoadFailed": "Unable to load derivation integrity status",
-    "detailLoadFailed": "Unable to load the job details"
+    "detailLoadFailed": "Unable to load the job details",
+    "allStatuses": "All statuses",
+    "clearFilters": "Clear filters",
+    "closeDetail": "Close detail",
+    "rawJson": "Raw JSON",
+    "model": "Model",
+    "createdAt": "Created",
+    "updatedAt": "Updated",
+    "chunksProgress": "Chunks progress",
+    "viewDetail": "Inspect"
   },
   "sso": {
     "login": "Sign in with SSO",
@@ -833,5 +846,113 @@
     "switching": "Switching…",
     "logout": "Sign out (SSO)",
     "error": "SSO request failed. Please try again."
+  },
+  "digitalTwins": {
+    "title": "Digital Twins",
+    "subtitle": "Create, train, test, and publish AI digital twins with scoped OpenAI, MCP, and embeddable web widgets.",
+    "createBtn": "New Digital Twin",
+    "createFirst": "Create your first Digital Twin",
+    "empty": "No digital twins yet. Launch one in 3 steps with a starter template.",
+    "loadFailed": "Unable to load digital twins. Confirm rag.assistant-profiles.enabled=true.",
+    "created": "Digital twin created",
+    "createFailed": "Failed to create digital twin",
+    "deleted": "Digital twin deleted",
+    "deleteFailed": "Failed to delete digital twin",
+    "deleteTitle": "Delete digital twin",
+    "deleteConfirm": "Delete \"{{name}}\"? Its profile and pinned bindings will be removed; underlying documents remain intact.",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "openaiBadge": "OpenAI Model",
+    "attributionBadge": "Attribution Guard",
+    "openStudio": "Open Studio",
+    "backToList": "Back to Digital Twins",
+    "workbenchSubtitle": "Feed knowledge, tune persona guardrails, test live answers, and publish.",
+    "wizardTitle": "Create a Digital Twin",
+    "wizardSubmit": "Create & Open Studio",
+    "selectStarter": "1. Choose a starter template",
+    "starter": {
+      "expert-advisor": {
+        "title": "Expert Advisor",
+        "desc": "Strict attribution guard + 4 pinned persona/guardrail slots + OpenAI model alias."
+      },
+      "product-consultant": {
+        "title": "Product Docs Consultant",
+        "desc": "Higher retrieval budget (50%) for documentation Q&A and website widget embedding."
+      },
+      "architecture-reviewer": {
+        "title": "Architecture Reviewer",
+        "desc": "64k context window + strict attribution guard for multi-agent technical reviews."
+      }
+    },
+    "starterPrompt": {
+      "expert-advisor": "You are a domain expert digital twin. Answer strictly from the knowledge base and pinned guardrails; state clearly when a topic is outside your documented knowledge.",
+      "product-consultant": "You are a helpful product documentation consultant. Answer clearly using verified docs and cite sources.",
+      "architecture-reviewer": "You are a principal architecture reviewer. Provide concrete, evidence-backed trade-off analyses grounded in the repository and design docs."
+    },
+    "displayName": "Display name",
+    "displayNamePlaceholder": "e.g., Alex's Engineering Twin",
+    "profileKey": "Model / Profile key",
+    "collectionKey": "Knowledge collection key",
+    "description": "Short description",
+    "descriptionPlaceholder": "What topics does this digital twin cover?",
+    "systemPrompt": "System persona prompt",
+    "autoCreateCollection": "Auto-create dedicated collection if missing",
+    "exposeAsOpenAi": "Expose as OpenAI /v1/chat/completions model alias",
+    "attributionGuard": "Enable attribution guard (do not confuse quoted/AI text as self)",
+    "tabKnowledge": "1. Knowledge",
+    "tabPersona": "2. Persona & Pinned",
+    "tabPlayground": "3. Playground",
+    "tabPublish": "4. Publish & Integrate",
+    "uploadTitle": "Feed Knowledge Documents",
+    "uploadHint": "Upload .md, .txt, .pdf, .docx, .epub, .pptx, .html, .json, or .csv. Large files run asynchronously via import jobs.",
+    "selectFile": "Choose document file",
+    "uploadSubmit": "Upload & Import",
+    "uploadAccepted": "Document import job queued",
+    "uploadFailed": "Failed to upload document",
+    "importStatusFailed": "Unable to read import job status",
+    "budgetTitle": "Context Token Budget Allocation",
+    "budgetPinned": "Pinned context cap: {{pct}}%",
+    "budgetRetrieved": "Retrieved evidence floor: {{pct}}%",
+    "budgetOutput": "Output & headroom: {{pct}}%",
+    "pinnedTitle": "Pinned Always-On Documents (GUARDRAIL / PERSONA / STATE / EXAMPLE)",
+    "documentId": "Document ID",
+    "pinRole": "Pin role",
+    "pinSubmit": "Pin document",
+    "pinnedSaved": "Pinned document bound",
+    "pinFailed": "Failed to bind pinned document",
+    "unpinnedSaved": "Pinned document removed",
+    "unpinFailed": "Failed to remove pinned document",
+    "playgroundTitle": "Live Test Playground",
+    "playgroundPrompt": "Test question",
+    "playgroundPlaceholder": "Ask your digital twin a question to verify knowledge recall and tone…",
+    "playgroundSend": "Ask Digital Twin",
+    "playgroundFailed": "Test chat failed",
+    "openaiPublishTitle": "OpenAI Advisor & MCP Agent Integration",
+    "mintScopedKey": "Mint Scoped Read-Only API Key",
+    "mintKeyFailed": "Failed to issue scoped API key",
+    "keyIssued": "Scoped read-only API key issued",
+    "issuedKeyOnce": "Copy this API key now — it is shown only once:",
+    "copyOpenAi": "Copy OpenAI JSON",
+    "copyMcp": "Copy MCP JSON",
+    "widgetPublishTitle": "Embeddable Website Chat Widget",
+    "widgetLoadFailed": "Unable to load embed widgets",
+    "widgetKey": "Widget key",
+    "widgetTheme": "Widget theme",
+    "allowedOrigins": "Allowed Origins (comma-separated, full https://origin, no *)",
+    "invalidOrigins": "Provide at least one explicit http:// or https:// origin without wildcards (*).",
+    "createWidget": "Create Embed Widget",
+    "widgetCreated": "Embed widget created",
+    "widgetCreateFailed": "Failed to create embed widget",
+    "copySnippet": "Copy <script> snippet",
+    "defaultWidgetWelcome": "Hello! Ask me anything from my knowledge base.",
+    "defaultWidgetDisclaimer": "AI Digital Twin response — for reference only.",
+    "role": {
+      "GUARDRAIL": "Guardrail (Always-On)",
+      "PERSONA": "Persona",
+      "STATE": "Current State",
+      "EXAMPLE": "Style Example"
+    },
+    "unpinTitle": "Remove pinned document",
+    "unpinConfirm": "Unpin document #{{id}} from this digital twin?"
   }
 }

@@ -204,7 +204,26 @@ export function Evaluation() {
             {feedbackStatsQ.data && (
               <div className={styles.subSection}>
                 <h2>{t('evaluation.feedbackStats')}</h2>
-                <pre className={styles.pre}>{JSON.stringify(feedbackStatsQ.data, null, 2)}</pre>
+                <div className={styles.cards}>
+                  {Object.entries(feedbackStatsQ.data as Record<string, unknown>).map(
+                    ([key, val]) => (
+                      <Card key={key}>
+                        <div className={styles.cardLabel}>
+                          {key === 'thumbsUp'
+                            ? t('evaluation.thumbsUp')
+                            : key === 'thumbsDown'
+                              ? t('evaluation.thumbsDown')
+                              : key}
+                        </div>
+                        <div className={styles.cardValue}>
+                          {typeof val === 'number' || typeof val === 'string'
+                            ? String(val)
+                            : JSON.stringify(val)}
+                        </div>
+                      </Card>
+                    ),
+                  )}
+                </div>
               </div>
             )}
 

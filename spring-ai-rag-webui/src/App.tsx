@@ -27,6 +27,7 @@ const Settings = lazy(() => import('./pages/Settings').then(m => ({ default: m.S
 const Files = lazy(() => import('./pages/Files').then(m => ({ default: m.Files })));
 const Evaluation = lazy(() => import('./pages/Evaluation').then(m => ({ default: m.Evaluation })));
 const Embeddings = lazy(() => import('./pages/Embeddings').then(m => ({ default: m.Embeddings })));
+const DigitalTwins = lazy(() => import('./pages/DigitalTwins').then(m => ({ default: m.DigitalTwins })));
 const NotFound = lazy(() => import('./pages/NotFound').then(m => ({ default: m.NotFound })));
 // 解锁页只在未登录时出现，代码和样式都不该进入登录后的首屏。
 const Unlock = lazy(() => import('./pages/Unlock').then(m => ({ default: m.Unlock })));
@@ -189,6 +190,22 @@ export default function App() {
                 element={
                   <Suspense fallback={<PageFallback />}>
                     <ApiKeys />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="digital-twins"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <DigitalTwins />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="digital-twins/:profileKey"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <DigitalTwins />
                   </Suspense>
                 }
               />

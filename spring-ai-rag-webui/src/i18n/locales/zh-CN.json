@@ -14,7 +14,8 @@
     "metrics": "指标",
     "openSidebar": "打开侧边栏",
     "search": "检索",
-    "settings": "设置"
+    "settings": "设置",
+    "digitalTwins": "数字分身"
   },
   "tenant": {
     "readOnly": "当前租户：{{tenantId}} · {{role}} · {{mode}} · {{status}} · 受限集合 {{restrictedCollectionCount}} 个（只读）"
@@ -56,7 +57,10 @@
     "you": "你",
     "assistant": "助手",
     "unknownError": "未知错误",
-    "draftNotSavedCredential": "草稿未保存：内容里像是有 API 密钥或令牌，为安全起见没有存进这个浏览器。"
+    "draftNotSavedCredential": "草稿未保存：内容里像是有 API 密钥或令牌，为安全起见没有存进这个浏览器。",
+    "copy": "复制",
+    "copied": "已复制",
+    "copyFailed": "无法复制，请手动选择文本复制"
   },
   "update": {
     "available": "有新版本可用，准备好后刷新即可。",
@@ -823,7 +827,16 @@
     "applyRepairFailed": "无法应用修复",
     "readinessLoadFailed": "无法加载嵌入就绪状态",
     "derivationLoadFailed": "无法加载派生完整性状态",
-    "detailLoadFailed": "无法加载任务详情"
+    "detailLoadFailed": "无法加载任务详情",
+    "allStatuses": "全部状态",
+    "clearFilters": "清空筛选",
+    "closeDetail": "关闭详情",
+    "rawJson": "原始 JSON",
+    "model": "模型",
+    "createdAt": "创建时间",
+    "updatedAt": "更新时间",
+    "chunksProgress": "分块进度",
+    "viewDetail": "查看详情"
   },
   "sso": {
     "login": "使用单点登录",
@@ -833,5 +846,113 @@
     "switching": "正在切换…",
     "logout": "登出单点登录",
     "error": "单点登录请求失败，请重试。"
+  },
+  "digitalTwins": {
+    "title": "数字分身",
+    "subtitle": "三步创建、投喂知识、在线试聊并一键发布为 OpenAI 智囊、MCP 记忆与官网嵌入式聊天气泡。",
+    "createBtn": "新建数字分身",
+    "createFirst": "创建我的第一个数字分身",
+    "empty": "还没有数字分身，选择一个预设模板即可在 3 步内完成创建。",
+    "loadFailed": "无法加载数字分身列表，请确认已开启 rag.assistant-profiles.enabled=true（或使用 digital-twin Profile 启动）。",
+    "created": "数字分身已创建",
+    "createFailed": "创建数字分身失败",
+    "deleted": "数字分身已删除",
+    "deleteFailed": "删除数字分身失败",
+    "deleteTitle": "删除数字分身",
+    "deleteConfirm": "确定删除「{{name}}」？仅删除分身配置与置顶绑定，不会删除底层知识文档。",
+    "enabled": "已启用",
+    "disabled": "已停用",
+    "openaiBadge": "OpenAI 模型别名",
+    "attributionBadge": "归属护栏",
+    "openStudio": "进入工作台",
+    "backToList": "返回数字分身列表",
+    "workbenchSubtitle": "一站式完成知识投喂、人格护栏调优、实时试聊与多入口发布。",
+    "wizardTitle": "创建数字分身",
+    "wizardSubmit": "创建并进入工作台",
+    "selectStarter": "第 1 步：选择场景预设模板",
+    "starter": {
+      "expert-advisor": {
+        "title": "领域专家智囊",
+        "desc": "开启观点归属护栏 + 4 类置顶护栏位 + 暴露为 OpenAI 模型别名。"
+      },
+      "product-consultant": {
+        "title": "产品文档顾问",
+        "desc": "更高检索证据占比（50%），适合产品文档问答与官网挂件嵌入。"
+      },
+      "architecture-reviewer": {
+        "title": "架构评审智囊",
+        "desc": "64k 上下文窗口 + 严格归属护栏，适合多 Agent 技术方案评审。"
+      }
+    },
+    "starterPrompt": {
+      "expert-advisor": "你是一位领域专家的数字分身。严格基于知识库与置顶原则回答，知识库未覆盖的事实请直接说明未知，不得编造。",
+      "product-consultant": "你是一位严谨的产品文档顾问。基于已验证文档清晰回答问题并附带引用来源。",
+      "architecture-reviewer": "你是一位资深架构评审专家。结合仓库与设计文档给出有依据的权衡分析与可执行建议。"
+    },
+    "displayName": "分身名称",
+    "displayNamePlaceholder": "例如：路迪的架构智囊分身",
+    "profileKey": "模型 / 分身标识（Profile Key）",
+    "collectionKey": "专属知识库标识（Collection Key）",
+    "description": "一句话定位",
+    "descriptionPlaceholder": "这个数字分身主要回答哪类问题？",
+    "systemPrompt": "系统人设提示词",
+    "autoCreateCollection": "若专属知识库不存在则自动创建",
+    "exposeAsOpenAi": "暴露为 OpenAI /v1/chat/completions 模型别名",
+    "attributionGuard": "开启观点归属护栏（不把引用他人或 AI 对话误当本人观点）",
+    "tabKnowledge": "1. 知识投喂",
+    "tabPersona": "2. 人格与置顶",
+    "tabPlayground": "3. 在线试聊",
+    "tabPublish": "4. 一键发布",
+    "uploadTitle": "投喂知识文档",
+    "uploadHint": "支持 .md、.txt、.pdf、.docx、.epub、.pptx、.html、.json、.csv；大文件自动走异步导入任务。",
+    "selectFile": "选择文档文件",
+    "uploadSubmit": "上传并导入",
+    "uploadAccepted": "文档异步导入任务已提交",
+    "uploadFailed": "上传文档失败",
+    "importStatusFailed": "无法查询导入任务状态",
+    "budgetTitle": "上下文 Token 预算分配",
+    "budgetPinned": "置顶人格上限：{{pct}}%",
+    "budgetRetrieved": "检索证据保底：{{pct}}%",
+    "budgetOutput": "输出与余量：{{pct}}%",
+    "pinnedTitle": "置顶常驻文档（GUARDRAIL / PERSONA / STATE / EXAMPLE）",
+    "documentId": "文档 ID",
+    "pinRole": "置顶角色",
+    "pinSubmit": "绑定置顶文档",
+    "pinnedSaved": "置顶文档已绑定",
+    "pinFailed": "绑定置顶文档失败",
+    "unpinnedSaved": "已取消置顶绑定",
+    "unpinFailed": "取消置顶绑定失败",
+    "playgroundTitle": "实时试聊调试",
+    "playgroundPrompt": "测试提问",
+    "playgroundPlaceholder": "向你的数字分身提一个问题，验证知识召回与语气是否符合预期…",
+    "playgroundSend": "向分身提问",
+    "playgroundFailed": "试聊请求失败",
+    "openaiPublishTitle": "OpenAI 智囊与 MCP Agent 接入",
+    "mintScopedKey": "一键签发最小权限只读 API Key",
+    "mintKeyFailed": "签发受限 API Key 失败",
+    "keyIssued": "已签发仅限本分身知识库的只读 API Key",
+    "issuedKeyOnce": "请立即复制保存以下 API Key（仅显示一次）：",
+    "copyOpenAi": "复制 OpenAI 配置",
+    "copyMcp": "复制 MCP 配置",
+    "widgetPublishTitle": "官网 / 博客嵌入式聊天气泡（Embed Widget）",
+    "widgetLoadFailed": "无法加载挂件列表",
+    "widgetKey": "挂件标识（Widget Key）",
+    "widgetTheme": "挂件主题",
+    "allowedOrigins": "允许嵌入的域名（逗号分隔，须带 https://，禁止通配符 *）",
+    "invalidOrigins": "请至少填写一个完整的 http:// 或 https:// 域名，且不得包含通配符 *。",
+    "createWidget": "创建嵌入式挂件",
+    "widgetCreated": "嵌入式挂件已创建",
+    "widgetCreateFailed": "创建嵌入式挂件失败",
+    "copySnippet": "复制 <script> 嵌入代码",
+    "defaultWidgetWelcome": "你好，欢迎就我的知识库内容提问。",
+    "defaultWidgetDisclaimer": "AI 数字分身回复，仅供参考，不代表本人实时意见。",
+    "role": {
+      "GUARDRAIL": "红线护栏（永不丢弃）",
+      "PERSONA": "核心人格",
+      "STATE": "当下状态",
+      "EXAMPLE": "风格范例"
+    },
+    "unpinTitle": "取消置顶文档",
+    "unpinConfirm": "确定取消置顶文档 #{{id}}？"
   }
 }

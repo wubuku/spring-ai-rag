@@ -42,6 +42,7 @@ describe('workspaceState', () => {
       ['/alerts', '/alerts?tab=notification-deliveries'],
       ['/abtest', '/abtest/42'],
       ['/api-keys', '/api-keys?filter=active'],
+      ['/digital-twins', '/digital-twins/twin-ludi'],
       ['/files', '/files?path=batch-1%2F&q=manual'],
       ['/settings', '/settings?tab=cache'],
     ]);

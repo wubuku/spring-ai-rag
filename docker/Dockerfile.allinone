@@ -1,0 +1,181 @@
+# ============================================
+# Spring AI RAG - Digital Twin 单容器体验镜像
+#
+#   docker build -f docker/Dockerfile.allinone -t spring-ai-rag:digital-twin .
+#   docker run -p 8081:8081 -v rag_twin_data:/var/lib/postgresql/data \
+#       --env-file .env.digital-twin spring-ai-rag:digital-twin
+#
+# 镜像内自带 PostgreSQL(pgvector) + Java 21 + 现构建的 WebUI，entrypoint 负责
+# 初始化数据库、生成并持久化 RAG_ROOT_API_KEY，然后启动应用。
+# ============================================
+
+ARG MAVEN_IMAGE=maven:3.9-eclipse-temurin-21
+ARG NODE_IMAGE=node:22-alpine
+ARG JRE_IMAGE=eclipse-temurin:21-jre
+ARG PGVECTOR_IMAGE=pgvector/pgvector:pg16
+ARG MAVEN_MIRROR_URL=""
+
+# ---- Stage 0: WebUI 构建 ----
+FROM ${NODE_IMAGE} AS webui-builder
+
+WORKDIR /build
+COPY design-system/ design-system/
+COPY spring-ai-rag-webui/package*.json spring-ai-rag-webui/
+RUN npm --prefix spring-ai-rag-webui ci --no-audit --no-fund
+COPY spring-ai-rag-webui/ spring-ai-rag-webui/
+RUN npm --prefix design-system run tokens:check && \
+    npm --prefix spring-ai-rag-webui run build
+
+# ---- Stage 1: Maven 构建 ----
+FROM ${MAVEN_IMAGE} AS builder
+
+ARG MAVEN_MIRROR_URL
+WORKDIR /build
+
+COPY pom.xml .
+COPY spring-ai-rag-api/pom.xml spring-ai-rag-api/
+COPY spring-ai-rag-core/pom.xml spring-ai-rag-core/
+COPY spring-ai-rag-starter/pom.xml spring-ai-rag-starter/
+COPY spring-ai-rag-documents/pom.xml spring-ai-rag-documents/
+COPY spring-ai-rag-converter-docling/pom.xml spring-ai-rag-converter-docling/
+COPY spring-ai-rag-cli/pom.xml spring-ai-rag-cli/
+COPY demos/demo-basic-rag/pom.xml demos/demo-basic-rag/
+
+RUN if [ -n "${MAVEN_MIRROR_URL}" ]; then \
+      mkdir -p /root/.m2 && \
+      printf '%s\n' \
+        '<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0">' \
+        '  <mirrors>' \
+        '    <mirror>' \
+        '      <id>regional-central</id>' \
+        '      <name>Regional Maven Central mirror</name>' \
+        "      <url>${MAVEN_MIRROR_URL}</url>" \
+        '      <mirrorOf>central</mirrorOf>' \
+        '    </mirror>' \
+        '  </mirrors>' \
+        '</settings>' \
+        > /root/.m2/settings.xml; \
+    fi
+
+COPY . .
+
+# 用 Stage 0 的现构建产物替换仓库里的历史静态快照。
+RUN rm -rf spring-ai-rag-core/src/main/resources/static/webui && \
+    mkdir -p spring-ai-rag-core/src/main/resources/static/webui
+COPY --from=webui-builder /build/spring-ai-rag-webui/dist/ \
+    spring-ai-rag-core/src/main/resources/static/webui/
+
+RUN mvn clean install -DskipTests -B && \
+    mvn -f demos/demo-basic-rag/pom.xml clean package -DskipTests -B
+
+# ---- Stage 2: 官方 Temurin Java 21 JRE（不依赖 apt 源） ----
+FROM ${JRE_IMAGE} AS jre
+
+# ---- Stage 3: 单容器运行时 ----
+FROM ${PGVECTOR_IMAGE} AS runtime
+
+# pgvector 镜像基于 Debian bookworm，其主源没有 openjdk-21；直接复制官方 JRE。
+COPY --from=jre /opt/java/openjdk /opt/java/openjdk
+ENV JAVA_HOME=/opt/java/openjdk
+ENV PATH="/opt/java/openjdk/bin:${PATH}"
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl gosu \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --shell /bin/bash springairag
+
+WORKDIR /app
+
+COPY --from=builder /build/demos/demo-basic-rag/target/demo-basic-rag-*.jar /app/app.jar
+RUN chmod 644 /app/app.jar
+
+ENV JAVA_TOOL_OPTIONS="-XX:+UseG1GC \
+  -XX:+UseContainerSupport \
+  -XX:MaxRAMPercentage=75.0 \
+  -XX:+ExitOnOutOfMemoryError \
+  -Djava.security.egd=file:/dev/./urandom \
+  --add-opens=java.base/java.lang=ALL-UNNAMED \
+  --add-opens=java.base/java.lang.reflect=ALL-UNNAMED \
+  --add-opens=java.base/java.util=ALL-UNNAMED \
+  --add-opens=java.base/java.io=ALL-UNNAMED \
+  --add-opens=java.base/java.net=ALL-UNNAMED \
+  --add-opens=java.base/java.nio=ALL-UNNAMED \
+  --add-opens=java.base/sun.nio.ch=ALL-UNNAMED \
+  --add-opens=java.base/java.lang.invoke=ALL-UNNAMED"
+
+COPY <<'EOF' /app/entrypoint.sh
+#!/bin/bash
+# Digital Twin 单容器入口：初始化本地 PG、生成持久化 root key、启动应用。
+set -euo pipefail
+
+PGDATA="${PGDATA:-/var/lib/postgresql/data}"
+DB_NAME="${POSTGRES_DATABASE:-spring_ai_rag}"
+DB_USER="${POSTGRES_USER:-postgres}"
+DB_PASS="${POSTGRES_PASSWORD:-postgres}"
+KEY_FILE="${RAG_ROOT_KEY_FILE:-${PGDATA}/.rag_root_api_key}"
+
+mkdir -p "${PGDATA}"
+chown -R postgres:postgres "${PGDATA}"
+
+# 首次启动：初始化集簇。--pwfile 提供 superuser 口令，host 连接走 scram。
+if [ ! -s "${PGDATA}/PG_VERSION" ]; then
+  printf '%s\n' "${DB_PASS}" > /tmp/.pgpass
+  chown postgres:postgres /tmp/.pgpass
+  chmod 600 /tmp/.pgpass
+  gosu postgres initdb -D "${PGDATA}" \
+    --username="${DB_USER}" \
+    --auth-local=trust --auth-host=scram-sha-256 \
+    --pwfile=/tmp/.pgpass
+  rm -f /tmp/.pgpass
+fi
+
+# 启动 PG（unix socket 管理连接为 trust，TCP 供应用连接）。
+if ! gosu postgres pg_isready -q; then
+  gosu postgres pg_ctl -D "${PGDATA}" \
+    -l /tmp/postgresql.log \
+    -o "-c listen_addresses=127.0.0.1 -p 5432" \
+    -w start
+fi
+
+# 业务库不存在时创建（数据卷复用时幂等）。
+if ! gosu postgres psql -tAc \
+    "SELECT 1 FROM pg_database WHERE datname = '${DB_NAME}'" | grep -q 1; then
+  gosu postgres createdb "${DB_NAME}"
+fi
+
+# root API key：外部未传时生成一次并随数据卷持久化，重启保持不变。
+if [ -z "${RAG_ROOT_API_KEY:-}" ]; then
+  if [ -s "${KEY_FILE}" ]; then
+    RAG_ROOT_API_KEY="$(tr -d '\r\n' < "${KEY_FILE}")"
+  else
+    RAG_ROOT_API_KEY="rag_root_$(head -c 20 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+    printf '%s\n' "${RAG_ROOT_API_KEY}" > "${KEY_FILE}"
+    chmod 600 "${KEY_FILE}"
+  fi
+fi
+export RAG_ROOT_API_KEY
+
+echo "============================================================"
+echo "  Spring AI RAG Digital Twin (all-in-one) is starting"
+echo "  RAG_ROOT_API_KEY = ${RAG_ROOT_API_KEY}"
+echo "  Persisted at     = ${KEY_FILE}"
+echo "  Paste it into the WebUI Unlock page: /webui/unlock"
+echo "============================================================"
+
+export SPRING_PROFILES_ACTIVE="postgresql,digital-twin"
+export POSTGRES_HOST="127.0.0.1"
+export POSTGRES_PORT="5432"
+export POSTGRES_DATABASE="${DB_NAME}"
+export POSTGRES_USER="${DB_USER}"
+export POSTGRES_PASSWORD="${DB_PASS}"
+
+exec gosu springairag java -jar /app/app.jar
+EOF
+RUN chmod 755 /app/entrypoint.sh
+
+EXPOSE 8081
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
+  CMD curl -fsS http://127.0.0.1:8081/actuator/health >/dev/null 2>&1 || exit 1
+
+ENTRYPOINT ["/app/entrypoint.sh"]

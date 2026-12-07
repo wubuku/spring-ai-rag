@@ -16,7 +16,23 @@ import { useImeComposition } from '../utils/ime';
 import { SHORT_ID_LENGTH, truncate } from '../utils/text';
 import { failureMessage } from '../utils/failureReason';
 import styles from './Embeddings.module.css';
-import { EmptyState, PageHeader, QueryErrorBanner } from '../components/ui';
+import { EmptyState, PageHeader, QueryErrorBanner, StatusBadge } from '../components/ui';
+
+function jobStatusTone(status?: string): 'success' | 'info' | 'warning' | 'error' | 'neutral' {
+  switch ((status ?? '').toUpperCase()) {
+    case 'SUCCEEDED':
+    case 'COMPLETED':
+      return 'success';
+    case 'RUNNING':
+      return 'info';
+    case 'QUEUED':
+      return 'warning';
+    case 'FAILED':
+      return 'error';
+    default:
+      return 'neutral';
+  }
+}
 
 function ImeSafeFilterInput({
   label,
@@ -56,9 +72,10 @@ function ImeSafeFilterInput({
   };
 
   return (
-    <label>
-      {label}
+    <label className={styles.field}>
+      <span className={styles.fieldLabel}>{label}</span>
       <input
+        className={styles.input}
         aria-label={label}
         value={draft}
         onChange={handleChange}
@@ -140,39 +157,68 @@ export function Embeddings() {
     setSearchParams(next);
   };
 
+  const hasFilters = Boolean(status || collectionKey || batchId);
+  const detailRecord = detailQ.data as
+    | (typeof detailQ.data & {
+        model?: string;
+        batchId?: string;
+        createdAt?: string;
+        updatedAt?: string;
+        progress?: {
+          stage?: string;
+          percent?: number;
+          processedChunks?: number;
+          totalChunks?: number;
+        };
+      })
+    | undefined;
+
   return (
-    <div>
+    <div className={styles.page}>
       <PageHeader title={t('embeddings.title')} description={t('embeddings.subtitle')} />
 
       <section className={styles.section} aria-label={t('embeddings.filters')}>
-        <div className={styles.form}>
-          <ImeSafeFilterInput
-            label={t('embeddings.status')}
-            value={status}
-            placeholder="QUEUED"
-            onCommit={value => setFilter('status', value)}
-          />
-          <ImeSafeFilterInput
-            label={t('embeddings.collectionKey')}
-            value={collectionKey}
-            onCommit={value => setFilter('collectionKey', value)}
-          />
-          <ImeSafeFilterInput
-            label={t('embeddings.batchId')}
-            value={batchId}
-            onCommit={value => setFilter('batchId', value)}
-          />
-        </div>
+        <Card>
+          <div className={styles.filterCard}>
+            <div className={styles.filterGrid}>
+              <ImeSafeFilterInput
+                label={t('embeddings.status')}
+                value={status}
+                placeholder="QUEUED"
+                onCommit={value => setFilter('status', value)}
+              />
+              <ImeSafeFilterInput
+                label={t('embeddings.collectionKey')}
+                value={collectionKey}
+                onCommit={value => setFilter('collectionKey', value)}
+              />
+              <ImeSafeFilterInput
+                label={t('embeddings.batchId')}
+                value={batchId}
+                onCommit={value => setFilter('batchId', value)}
+              />
+              {hasFilters && (
+                <button
+                  type="button"
+                  className={styles.secondaryBtn}
+                  onClick={() => setSearchParams(new URLSearchParams())}
+                >
+                  {t('embeddings.clearFilters')}
+                </button>
+              )}
+            </div>
+          </div>
+        </Card>
       </section>
 
-      {/* 三个面板过去都是 `{q.data && …}`：请求失败时整段直接不渲染，
-          页面看起来就像"没有需要嵌入的文档"。失败与"确实没有"必须分开。 */}
       {readinessQ.isError && (
         <QueryErrorBanner>{t('embeddings.readinessLoadFailed')}</QueryErrorBanner>
       )}
       {readinessQ.data && (
         <section className={styles.section} aria-label={t('embeddings.readiness')}>
-          <h2>{t('embeddings.readiness')}</h2>
+          <div className={styles.sectionHeader}>
+            <h2>{t('embeddings.readiness')}</h2>
+          </div>
           <div className={styles.cards}>
             {[
               ['enabled', readinessQ.data.enabledDocuments],
@@ -242,6 +288,7 @@ export function Embeddings() {
           <>
             <button
               type="button"
+              className={styles.secondaryBtn}
               onClick={() => setRepairPreview(null)}
               disabled={applyRepairM.isPending}
             >
@@ -260,8 +307,6 @@ export function Embeddings() {
       >
         {repairPreview && (
           <section className={styles.section}>
-            {/* 失败提示必须放在对话框内部：失败后对话框还开着，
-                写在页面上的提示会被模态遮住，用户根本看不到。 */}
             {applyRepairM.isError && (
               <QueryErrorBanner>
                 {failureMessage(t, 'embeddings.applyRepairFailed', applyRepairM.error)}
@@ -283,7 +328,7 @@ export function Embeddings() {
                 <tbody>
                   {repairPreview.items.map(item => (
                     <tr key={item.documentId}>
-                      <td>{item.documentId}</td>
+                      <td className={styles.mono}>{item.documentId}</td>
                       <td>{item.action}</td>
                       <td>{item.reasonCode}</td>
                     </tr>
@@ -296,8 +341,6 @@ export function Embeddings() {
       </Dialog>
 
       <section className={styles.section} aria-label={t('embeddings.jobs')}>
-        {/* 取消/重试都是逐行的按钮，失败时必须指名是哪一个动作失败了：
-            两者共用一个提示会让用户以为是另一个操作出错。 */}
         {(cancelM.isError || retryM.isError) && (
           <QueryErrorBanner>
             {cancelM.isError
@@ -329,37 +372,48 @@ export function Embeddings() {
               </thead>
               <tbody>
                 {jobsQ.data.items.map(job => (
-                  <tr key={job.id}>
+                  <tr key={job.id} data-selected={selectedId === job.id ? 'true' : undefined}>
                     <td>
                       <button
                         type="button"
-                        className={styles.primaryBtn}
+                        className={styles.jobIdBtn}
+                        title={job.id}
                         onClick={() => setFilter('jobId', job.id)}
                       >
                         {truncate(job.id, SHORT_ID_LENGTH)}
                       </button>
                     </td>
-                    <td>{job.status}</td>
-                    <td>{job.origin ?? '—'}</td>
-                    <td>{job.documentId ?? '—'}</td>
-                    <td>{job.attemptCount}/{job.maxAttempts}</td>
-                    <td>{job.progress?.stage ?? '—'}</td>
-                    <td className={styles.ellipsis}>{job.lastError ?? '—'}</td>
                     <td>
-                      <button
-                        type="button"
-                        onClick={() => cancelM.mutate(job.id)}
-                        disabled={cancelM.isPending}
-                      >
-                        {t('embeddings.cancel')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => retryM.mutate(job.id)}
-                        disabled={retryM.isPending}
-                      >
-                        {t('embeddings.retry')}
-                      </button>
+                      <StatusBadge tone={jobStatusTone(job.status)}>{job.status}</StatusBadge>
+                    </td>
+                    <td>{job.origin ?? '—'}</td>
+                    <td className={styles.mono}>{job.documentId ?? '—'}</td>
+                    <td className={styles.mono}>
+                      {job.attemptCount}/{job.maxAttempts}
+                    </td>
+                    <td>{job.progress?.stage ?? '—'}</td>
+                    <td className={styles.ellipsis} title={job.lastError ?? undefined}>
+                      {job.lastError ?? '—'}
+                    </td>
+                    <td>
+                      <div className={styles.actionGroup}>
+                        <button
+                          type="button"
+                          className={styles.dangerBtn}
+                          onClick={() => cancelM.mutate(job.id)}
+                          disabled={cancelM.isPending}
+                        >
+                          {t('embeddings.cancel')}
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.secondaryBtn}
+                          onClick={() => retryM.mutate(job.id)}
+                          disabled={retryM.isPending}
+                        >
+                          {t('embeddings.retry')}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -372,11 +426,94 @@ export function Embeddings() {
       {detailQ.isError && (
         <QueryErrorBanner>{t('embeddings.detailLoadFailed')}</QueryErrorBanner>
       )}
-      {detailQ.data && (
+      {detailRecord && (
         <section className={styles.section} aria-label={t('embeddings.detail')}>
-          <h2>{t('embeddings.detail')}</h2>
-          <pre className={styles.pre}>{JSON.stringify(detailQ.data, null, 2)}</pre>
-          <Link to="/documents">{t('embeddings.backToDocuments')}</Link>
+          <Card>
+            <div className={styles.section}>
+              <div className={styles.sectionHeader}>
+                <div className={styles.actionGroup}>
+                  <h2>{t('embeddings.detail')}</h2>
+                  <span className={styles.cardMeta}>{truncate(detailRecord.id, SHORT_ID_LENGTH)}</span>
+                </div>
+                <div className={styles.actionGroup}>
+                  <Link className={styles.backLink} to="/documents">
+                    {t('embeddings.backToDocuments')}
+                  </Link>
+                  <button
+                    type="button"
+                    className={styles.secondaryBtn}
+                    onClick={() => setFilter('jobId', '')}
+                  >
+                    {t('embeddings.closeDetail')}
+                  </button>
+                </div>
+              </div>
+
+              {detailRecord.lastError && (
+                <QueryErrorBanner>{detailRecord.lastError}</QueryErrorBanner>
+              )}
+
+              {typeof detailRecord.progress?.percent === 'number' && (
+                <div className={styles.section}>
+                  <div className={styles.sectionHeader}>
+                    <span className={styles.fieldLabel}>{t('embeddings.chunksProgress')}</span>
+                    <span className={styles.mono}>
+                      {detailRecord.progress.processedChunks ?? 0} /{' '}
+                      {detailRecord.progress.totalChunks ?? 0} ({detailRecord.progress.percent}%)
+                    </span>
+                  </div>
+                  <div className={styles.progressTrack}>
+                    <div
+                      className={styles.progressFill}
+                      style={{ width: `${Math.min(100, Math.max(0, detailRecord.progress.percent))}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <dl className={styles.detailGrid}>
+                <div className={styles.detailItem}>
+                  <dt>{t('embeddings.jobId')}</dt>
+                  <dd className={styles.mono}>{detailRecord.id}</dd>
+                </div>
+                <div className={styles.detailItem}>
+                  <dt>{t('embeddings.documentId')}</dt>
+                  <dd className={styles.mono}>{detailRecord.documentId ?? '—'}</dd>
+                </div>
+                <div className={styles.detailItem}>
+                  <dt>{t('embeddings.origin')}</dt>
+                  <dd>{detailRecord.origin ?? '—'}</dd>
+                </div>
+                <div className={styles.detailItem}>
+                  <dt>{t('embeddings.attempt')}</dt>
+                  <dd className={styles.mono}>
+                    {detailRecord.attemptCount}/{detailRecord.maxAttempts}
+                  </dd>
+                </div>
+                <div className={styles.detailItem}>
+                  <dt>{t('embeddings.progress')}</dt>
+                  <dd>{detailRecord.progress?.stage ?? '—'}</dd>
+                </div>
+                {detailRecord.model && (
+                  <div className={styles.detailItem}>
+                    <dt>{t('embeddings.model')}</dt>
+                    <dd className={styles.mono}>{detailRecord.model}</dd>
+                  </div>
+                )}
+                {detailRecord.batchId && (
+                  <div className={styles.detailItem}>
+                    <dt>{t('embeddings.batchId')}</dt>
+                    <dd className={styles.mono}>{detailRecord.batchId}</dd>
+                  </div>
+                )}
+              </dl>
+
+              <details className={styles.rawDetails}>
+                <summary>{t('embeddings.rawJson')}</summary>
+                <pre className={styles.pre}>{JSON.stringify(detailRecord, null, 2)}</pre>
+              </details>
+            </div>
+          </Card>
         </section>
       )}
     </div>
