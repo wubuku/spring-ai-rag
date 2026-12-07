@@ -1017,6 +1017,20 @@ class EmbeddingProfilePostgresIntegrationTest {
             assertEquals(0L,
                     embeddings.countFreshChunksByDocumentIdAndProfileId(
                             documentA, profileA.id()));
+
+            // Disabled documents must not be reported as missing embeddings or queued for re-embed.
+            long disabledDoc = insertDocument("coverage-disabled", "disabled content", "hash-disabled");
+            jdbcTemplate.update("UPDATE rag_documents SET enabled = false WHERE id = ?", disabledDoc);
+            assertEquals(2L, documents.countDocumentsWithoutEmbeddings(profileA.id()));
+            assertEquals(List.of(documentA, documentB),
+                    documents.findDocumentsWithoutEmbeddings(profileA.id())
+                            .stream().map(RagDocument::getId).sorted().toList());
+            assertEquals(2L, documents.countDocumentsWithoutCurrentEmbeddings(
+                    profileA.id(), chunkerVersion(), chunkerVersion()));
+            assertEquals(List.of(documentA, documentB),
+                    documents.findDocumentsWithoutCurrentEmbeddings(
+                                    profileA.id(), chunkerVersion(), chunkerVersion())
+                            .stream().map(RagDocument::getId).sorted().toList());
         }
     }
 

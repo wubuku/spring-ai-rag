@@ -189,11 +189,12 @@ public interface RagDocumentRepository extends JpaRepository<RagDocument, Long> 
     List<Long> findIdsByCollectionIdIn(@Param("collectionIds") List<Long> collectionIds);
 
     /**
-     * Find documents without a fresh COMPLETED state for one Embedding Profile.
+     * Find enabled documents without a fresh COMPLETED state for one Embedding Profile.
      */
     @org.springframework.data.jpa.repository.Query(
         value = "SELECT d.* FROM rag_documents d " +
-                "WHERE NOT EXISTS (" +
+                "WHERE d.enabled = TRUE " +
+                "AND NOT EXISTS (" +
                 "SELECT 1 FROM rag_document_embedding_state s " +
                 "WHERE s.document_id = d.id " +
                 "AND s.embedding_profile_id = :embeddingProfileId " +
@@ -206,7 +207,8 @@ public interface RagDocumentRepository extends JpaRepository<RagDocument, Long> 
 
     @org.springframework.data.jpa.repository.Query(
         value = "SELECT d.* FROM rag_documents d " +
-                "WHERE NOT EXISTS (" +
+                "WHERE d.enabled = TRUE " +
+                "AND NOT EXISTS (" +
                 "SELECT 1 FROM rag_document_embedding_state s " +
                 "WHERE s.document_id = d.id " +
                 "AND s.embedding_profile_id = :embeddingProfileId " +
@@ -224,7 +226,8 @@ public interface RagDocumentRepository extends JpaRepository<RagDocument, Long> 
 
     @org.springframework.data.jpa.repository.Query(
         value = "SELECT d.* FROM rag_documents d " +
-                "WHERE d.collection_id IN (:collectionIds) " +
+                "WHERE d.enabled = TRUE " +
+                "AND d.collection_id IN (:collectionIds) " +
                 "AND NOT EXISTS (" +
                 "SELECT 1 FROM rag_document_embedding_state s " +
                 "WHERE s.document_id = d.id " +
@@ -243,11 +246,12 @@ public interface RagDocumentRepository extends JpaRepository<RagDocument, Long> 
             @Param("jsonChunkerVersion") String jsonChunkerVersion);
 
     /**
-     * Count documents without a fresh COMPLETED state for one Embedding Profile.
+     * Count enabled documents without a fresh COMPLETED state for one Embedding Profile.
      */
     @org.springframework.data.jpa.repository.Query(
         value = "SELECT COUNT(*) FROM rag_documents d " +
-                "WHERE NOT EXISTS (" +
+                "WHERE d.enabled = TRUE " +
+                "AND NOT EXISTS (" +
                 "SELECT 1 FROM rag_document_embedding_state s " +
                 "WHERE s.document_id = d.id " +
                 "AND s.embedding_profile_id = :embeddingProfileId " +
@@ -260,7 +264,8 @@ public interface RagDocumentRepository extends JpaRepository<RagDocument, Long> 
 
     @org.springframework.data.jpa.repository.Query(
         value = "SELECT COUNT(*) FROM rag_documents d " +
-                "WHERE NOT EXISTS (" +
+                "WHERE d.enabled = TRUE " +
+                "AND NOT EXISTS (" +
                 "SELECT 1 FROM rag_document_embedding_state s " +
                 "WHERE s.document_id = d.id " +
                 "AND s.embedding_profile_id = :embeddingProfileId " +
@@ -278,7 +283,8 @@ public interface RagDocumentRepository extends JpaRepository<RagDocument, Long> 
 
     @org.springframework.data.jpa.repository.Query(
         value = "SELECT COUNT(*) FROM rag_documents d " +
-                "WHERE d.collection_id IN (:collectionIds) " +
+                "WHERE d.enabled = TRUE " +
+                "AND d.collection_id IN (:collectionIds) " +
                 "AND NOT EXISTS (" +
                 "SELECT 1 FROM rag_document_embedding_state s " +
                 "WHERE s.document_id = d.id " +
