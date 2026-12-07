@@ -57,7 +57,7 @@ public final class DocumentTextExtractor {
     }
 
     public enum Format {
-        PDF, DOCX, HTML, MARKDOWN, TEXT, JSON, XML, CSV, LOG
+        PDF, DOCX, EPUB, PPTX, HTML, MARKDOWN, TEXT, JSON, XML, CSV, LOG
     }
 
     /**
@@ -94,6 +94,8 @@ public final class DocumentTextExtractor {
         return switch (name.substring(dot + 1)) {
             case "pdf" -> Format.PDF;
             case "docx" -> Format.DOCX;
+            case "epub" -> Format.EPUB;
+            case "pptx" -> Format.PPTX;
             case "html", "htm" -> Format.HTML;
             case "md", "markdown", "mdx" -> Format.MARKDOWN;
             case "txt", "text" -> Format.TEXT;
@@ -141,6 +143,8 @@ public final class DocumentTextExtractor {
             } else {
                 text = switch (format) {
                     case DOCX -> docxText(bytes);
+                    case EPUB -> epubText(bytes);
+                    case PPTX -> pptxText(bytes);
                     case HTML -> htmlText(bytes);
                     case MARKDOWN, TEXT, JSON, XML, CSV, LOG -> decodeText(bytes, filename);
                     case PDF -> throw new IllegalStateException("PDF handled above");
@@ -408,6 +412,314 @@ public final class DocumentTextExtractor {
         String name = node.getNodeName();
         int colon = name.indexOf(':');
         return colon >= 0 ? name.substring(colon + 1) : name;
+    }
+
+    private static String epubText(byte[] bytes) {
+        if (!startsWith(bytes, ZIP_MAGIC)) {
+            throw new DocumentExtractionException(
+                    DocumentExtractionException.Reason.FILE_TYPE_MISMATCH,
+                    "File extension .epub does not match its content");
+        }
+        java.util.Map<String, byte[]> entries = readAllZipEntries(bytes, "EPUB");
+        byte[] containerXml = entries.get("META-INF/container.xml");
+        if (containerXml == null) {
+            throw new DocumentExtractionException(
+                    DocumentExtractionException.Reason.CONVERSION_FAILED,
+                    "EPUB is corrupt or missing META-INF/container.xml");
+        }
+        String opfPath = parseEpubRootfilePath(containerXml);
+        if (opfPath == null || opfPath.isBlank()) {
+            throw new DocumentExtractionException(
+                    DocumentExtractionException.Reason.CONVERSION_FAILED,
+                    "EPUB container.xml is missing rootfile full-path");
+        }
+        byte[] opfBytes = entries.get(opfPath);
+        if (opfBytes == null) {
+            throw new DocumentExtractionException(
+                    DocumentExtractionException.Reason.CONVERSION_FAILED,
+                    "EPUB OPF package not found: " + opfPath);
+        }
+        String baseDir = opfPath.contains("/")
+                ? opfPath.substring(0, opfPath.lastIndexOf('/') + 1)
+                : "";
+        List<String> spineHrefs = parseEpubSpineHrefs(opfBytes);
+        if (spineHrefs.isEmpty()) {
+            throw new DocumentExtractionException(
+                    DocumentExtractionException.Reason.NO_EXTRACTABLE_TEXT,
+                    "EPUB spine contains no readable chapters");
+        }
+        StringBuilder output = new StringBuilder();
+        for (String href : spineHrefs) {
+            String resolved = resolveZipPath(baseDir, href);
+            byte[] chapterBytes = entries.get(resolved);
+            if (chapterBytes == null) {
+                continue;
+            }
+            String chapterHtml = new String(chapterBytes, StandardCharsets.UTF_8);
+            Document doc = Jsoup.parse(chapterHtml);
+            doc.select("script, style, noscript, template, iframe, svg, canvas, nav").remove();
+            String chapterText = extractStructuredHtmlText(doc);
+            if (!chapterText.isBlank()) {
+                if (!output.isEmpty()) {
+                    output.append("\n\n");
+                }
+                output.append(chapterText);
+            }
+        }
+        if (output.toString().isBlank()) {
+            throw new DocumentExtractionException(
+                    DocumentExtractionException.Reason.NO_EXTRACTABLE_TEXT,
+                    "EPUB contains no extractable text");
+        }
+        return output.toString();
+    }
+
+    private static String pptxText(byte[] bytes) {
+        if (startsWith(bytes, OLE_MAGIC)) {
+            throw new DocumentExtractionException(
+                    DocumentExtractionException.Reason.ENCRYPTED_DOCUMENT,
+                    "PPTX is encrypted or uses an unsupported binary container");
+        }
+        if (!startsWith(bytes, ZIP_MAGIC)) {
+            throw new DocumentExtractionException(
+                    DocumentExtractionException.Reason.FILE_TYPE_MISMATCH,
+                    "File extension .pptx does not match its content");
+        }
+        java.util.Map<String, byte[]> entries = readAllZipEntries(bytes, "PPTX");
+        java.util.TreeMap<Integer, byte[]> slides = new java.util.TreeMap<>();
+        java.util.TreeMap<Integer, byte[]> notes = new java.util.TreeMap<>();
+        java.util.regex.Pattern slidePattern = java.util.regex.Pattern.compile("^ppt/slides/slide(\\d+)\\.xml$");
+        java.util.regex.Pattern notePattern = java.util.regex.Pattern.compile("^ppt/notesSlides/notesSlide(\\d+)\\.xml$");
+        for (java.util.Map.Entry<String, byte[]> entry : entries.entrySet()) {
+            java.util.regex.Matcher sm = slidePattern.matcher(entry.getKey());
+            if (sm.matches()) {
+                slides.put(Integer.parseInt(sm.group(1)), entry.getValue());
+                continue;
+            }
+            java.util.regex.Matcher nm = notePattern.matcher(entry.getKey());
+            if (nm.matches()) {
+                notes.put(Integer.parseInt(nm.group(1)), entry.getValue());
+            }
+        }
+        if (slides.isEmpty()) {
+            throw new DocumentExtractionException(
+                    DocumentExtractionException.Reason.CONVERSION_FAILED,
+                    "PPTX is corrupt or contains no slides");
+        }
+        StringBuilder output = new StringBuilder();
+        for (java.util.Map.Entry<Integer, byte[]> slide : slides.entrySet()) {
+            int slideNum = slide.getKey();
+            String slideText = extractPptxXmlText(slide.getValue());
+            byte[] noteBytes = notes.get(slideNum);
+            String noteText = noteBytes != null ? extractPptxXmlText(noteBytes) : "";
+            if (slideText.isBlank() && noteText.isBlank()) {
+                continue;
+            }
+            if (!output.isEmpty()) {
+                output.append("\n\n");
+            }
+            output.append("## Slide ").append(slideNum).append('\n');
+            if (!slideText.isBlank()) {
+                output.append(slideText).append('\n');
+            }
+            if (!noteText.isBlank()) {
+                output.append("\n### Notes\n").append(noteText).append('\n');
+            }
+        }
+        if (output.toString().isBlank()) {
+            throw new DocumentExtractionException(
+                    DocumentExtractionException.Reason.NO_EXTRACTABLE_TEXT,
+                    "PPTX contains no extractable text");
+        }
+        return output.toString();
+    }
+
+    private static java.util.Map<String, byte[]> readAllZipEntries(byte[] bytes, String label) {
+        java.util.Map<String, byte[]> entries = new java.util.LinkedHashMap<>();
+        long totalUncompressed = 0;
+        int count = 0;
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(bytes))) {
+            ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                count++;
+                if (count > MAX_ZIP_ENTRIES) {
+                    throw new DocumentExtractionException(
+                            DocumentExtractionException.Reason.CONVERSION_FAILED,
+                            label + " contains too many ZIP entries");
+                }
+                if (entry.isDirectory()) {
+                    continue;
+                }
+                String entryName = entry.getName().replace('\\', '/');
+                if (entryName.startsWith("/") || entryName.contains("../")) {
+                    continue;
+                }
+                ByteArrayOutputStream output = new ByteArrayOutputStream();
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = zip.read(buffer)) != -1) {
+                    totalUncompressed += read;
+                    if (totalUncompressed > MAX_UNCOMPRESSED_DOCX_BYTES) {
+                        throw new DocumentExtractionException(
+                                DocumentExtractionException.Reason.CONVERSION_FAILED,
+                                label + " uncompressed content exceeds the limit");
+                    }
+                    output.write(buffer, 0, read);
+                }
+                entries.put(entryName, output.toByteArray());
+            }
+        } catch (IOException e) {
+            throw new DocumentExtractionException(
+                    DocumentExtractionException.Reason.CONVERSION_FAILED,
+                    label + " archive is corrupt and cannot be read", e);
+        }
+        return entries;
+    }
+
+    private static org.w3c.dom.Document parseSecureXml(byte[] xmlBytes, String label) {
+        try {
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            factory.setNamespaceAware(true);
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+            factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            factory.setXIncludeAware(false);
+            factory.setExpandEntityReferences(false);
+            return factory.newDocumentBuilder().parse(new ByteArrayInputStream(xmlBytes));
+        } catch (Exception e) {
+            throw new DocumentExtractionException(
+                    DocumentExtractionException.Reason.CONVERSION_FAILED,
+                    label + " XML is malformed", e);
+        }
+    }
+
+    private static String parseEpubRootfilePath(byte[] containerXml) {
+        org.w3c.dom.Document doc = parseSecureXml(containerXml, "EPUB container");
+        NodeList nodes = doc.getElementsByTagName("*");
+        for (int i = 0; i < nodes.getLength(); i++) {
+            Node node = nodes.item(i);
+            if ("rootfile".equals(localName(node)) && node.getAttributes() != null) {
+                Node attr = node.getAttributes().getNamedItem("full-path");
+                if (attr != null && attr.getNodeValue() != null && !attr.getNodeValue().isBlank()) {
+                    return attr.getNodeValue().trim();
+                }
+            }
+        }
+        return null;
+    }
+
+    private static List<String> parseEpubSpineHrefs(byte[] opfBytes) {
+        org.w3c.dom.Document doc = parseSecureXml(opfBytes, "EPUB OPF");
+        java.util.Map<String, String> manifest = new java.util.LinkedHashMap<>();
+        List<String> spineIds = new ArrayList<>();
+        NodeList nodes = doc.getElementsByTagName("*");
+        for (int i = 0; i < nodes.getLength(); i++) {
+            Node node = nodes.item(i);
+            String name = localName(node);
+            if ("item".equals(name) && node.getAttributes() != null) {
+                Node id = node.getAttributes().getNamedItem("id");
+                Node href = node.getAttributes().getNamedItem("href");
+                Node mediaType = node.getAttributes().getNamedItem("media-type");
+                if (id != null && href != null) {
+                    String mt = mediaType != null ? mediaType.getNodeValue() : "";
+                    String h = href.getNodeValue();
+                    if (mt.contains("html") || mt.contains("xml")
+                            || h.endsWith(".xhtml") || h.endsWith(".html") || h.endsWith(".htm")) {
+                        manifest.put(id.getNodeValue(), h);
+                    }
+                }
+            } else if ("itemref".equals(name) && node.getAttributes() != null) {
+                Node idref = node.getAttributes().getNamedItem("idref");
+                if (idref != null && idref.getNodeValue() != null) {
+                    spineIds.add(idref.getNodeValue());
+                }
+            }
+        }
+        List<String> result = new ArrayList<>();
+        for (String idref : spineIds) {
+            String href = manifest.get(idref);
+            if (href != null) {
+                result.add(href);
+            }
+        }
+        return result;
+    }
+
+    private static String resolveZipPath(String baseDir, String href) {
+        String clean = href;
+        int hash = clean.indexOf('#');
+        if (hash >= 0) {
+            clean = clean.substring(0, hash);
+        }
+        try {
+            clean = java.net.URLDecoder.decode(clean, StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException ignored) {
+            // Keep raw path if percent-encoding is malformed.
+        }
+        java.nio.file.Path normalized = java.nio.file.Paths.get(baseDir + clean).normalize();
+        return normalized.toString().replace('\\', '/');
+    }
+
+    private static String extractStructuredHtmlText(Document doc) {
+        org.jsoup.nodes.Element body = doc.body();
+        if (body == null) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder();
+        for (org.jsoup.nodes.Element el : body.select("h1, h2, h3, h4, h5, h6, p, li, blockquote, pre")) {
+            String text = el.text().strip();
+            if (text.isEmpty()) {
+                continue;
+            }
+            String tag = el.tagName().toLowerCase(Locale.ROOT);
+            if (tag.length() == 2 && tag.charAt(0) == 'h' && Character.isDigit(tag.charAt(1))) {
+                int level = tag.charAt(1) - '0';
+                out.append("#".repeat(Math.max(1, Math.min(6, level)))).append(' ').append(text).append("\n\n");
+            } else if ("li".equals(tag)) {
+                out.append("- ").append(text).append('\n');
+            } else {
+                out.append(text).append("\n\n");
+            }
+        }
+        String structured = out.toString().strip();
+        return structured.isEmpty() ? body.wholeText() : structured;
+    }
+
+    private static String extractPptxXmlText(byte[] xmlBytes) {
+        org.w3c.dom.Document doc = parseSecureXml(xmlBytes, "PPTX slide");
+        StringBuilder out = new StringBuilder();
+        NodeList nodes = doc.getElementsByTagName("*");
+        for (int i = 0; i < nodes.getLength(); i++) {
+            Node node = nodes.item(i);
+            if ("p".equals(localName(node))) {
+                StringBuilder line = new StringBuilder();
+                appendPptxParagraphText(node, line);
+                String text = line.toString().strip();
+                if (!text.isEmpty()) {
+                    out.append(text).append('\n');
+                }
+            }
+        }
+        return out.toString().strip();
+    }
+
+    private static void appendPptxParagraphText(Node parent, StringBuilder out) {
+        NodeList children = parent.getChildNodes();
+        for (int i = 0; i < children.getLength(); i++) {
+            Node node = children.item(i);
+            if (node.getNodeType() != Node.ELEMENT_NODE) {
+                continue;
+            }
+            String name = localName(node);
+            if ("t".equals(name)) {
+                out.append(node.getTextContent());
+            } else if ("br".equals(name)) {
+                out.append('\n');
+            } else {
+                appendPptxParagraphText(node, out);
+            }
+        }
     }
 
     private static String htmlText(byte[] bytes) {

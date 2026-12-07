@@ -28,6 +28,7 @@ public class RagOpenAiCompatibilityProperties {
     private boolean requireExplicitScope;
     private ParameterMode parameterMode = ParameterMode.STRICT;
     private boolean ignoreClientTools;
+    private boolean exposeAssistantProfilesAsModels;
     private Map<String, ModelAlias> models = new LinkedHashMap<>();
 
     public ParameterMode getParameterMode() {
@@ -49,6 +50,14 @@ public class RagOpenAiCompatibilityProperties {
 
     public void setIgnoreClientTools(boolean ignoreClientTools) {
         this.ignoreClientTools = ignoreClientTools;
+    }
+
+    public boolean isExposeAssistantProfilesAsModels() {
+        return exposeAssistantProfilesAsModels;
+    }
+
+    public void setExposeAssistantProfilesAsModels(boolean exposeAssistantProfilesAsModels) {
+        this.exposeAssistantProfilesAsModels = exposeAssistantProfilesAsModels;
     }
 
     public boolean isEnabled() {
@@ -81,6 +90,7 @@ public class RagOpenAiCompatibilityProperties {
         private MemoryMode memory = MemoryMode.STATELESS;
         private boolean allowRequestModeOverride;
         private boolean allowRequestMemoryOverride;
+        private String assistantProfileKey;
 
         public List<String> getCandidates() {
             return candidates;
@@ -122,6 +132,14 @@ public class RagOpenAiCompatibilityProperties {
 
         public void setAllowRequestMemoryOverride(boolean allowRequestMemoryOverride) {
             this.allowRequestMemoryOverride = allowRequestMemoryOverride;
+        }
+
+        public String getAssistantProfileKey() {
+            return assistantProfileKey;
+        }
+
+        public void setAssistantProfileKey(String assistantProfileKey) {
+            this.assistantProfileKey = assistantProfileKey;
         }
     }
 }

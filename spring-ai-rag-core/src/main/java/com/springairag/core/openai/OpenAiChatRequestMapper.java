@@ -102,7 +102,9 @@ public class OpenAiChatRequestMapper {
                     "rag.scope.coverage_mode",
                     "unsupported_parameter");
         }
-        RetrievalScope scope = scopeAdapter.resolve(rag, httpRequest);
+        RetrievalScope scope = alias.defaultCollectionKeys().isEmpty()
+                ? scopeAdapter.resolve(rag, httpRequest)
+                : scopeAdapter.resolve(rag, httpRequest, alias.defaultCollectionKeys());
 
         ChatPrincipal principal = ChatPrincipal.from(httpRequest);
         String sessionId = sessionIdOverride != null
@@ -128,6 +130,9 @@ public class OpenAiChatRequestMapper {
                     retrievalOptions.fulltextWeight());
         }
         validateCoverageLimit(scope, retrievalOptions.maxResults());
+        Map<String, Object> clientMetadata = alias.assistantProfileKey() != null
+                ? Map.of("assistantProfileKey", alias.assistantProfileKey())
+                : Map.of();
         ChatCommand command = new ChatCommand(
                 declaration.latestUser(),
                 sessionId,
@@ -141,7 +146,7 @@ public class OpenAiChatRequestMapper {
                 null,
                 scope,
                 retrievalOptions,
-                Map.of(),
+                clientMetadata,
                 declaration.inputMessages(),
                 alias.candidates())
                 .withRequestTraceId(RequestTraceFilter.currentRequestTraceId())
