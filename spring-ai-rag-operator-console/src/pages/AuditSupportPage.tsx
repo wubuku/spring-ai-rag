@@ -91,6 +91,7 @@ export function AuditSupportPage({
             <p className="text-[11px] text-[var(--muted-foreground)]">所有开户、状态变更、凭据签发/吊销、配额调整与支持会话操作均不可篡改落库。</p>
           </div>
           <select
+            aria-label="按租户筛选审计流水"
             value={tenantFilter}
             onChange={(e) => setTenantFilter(e.target.value)}
             className="rounded-[4px] border border-[var(--border-strong)] bg-[var(--card)] px-2.5 py-1 font-mono text-xs"
@@ -180,8 +181,9 @@ export function AuditSupportPage({
       >
             <div className="mt-3 space-y-3">
               <div>
-                <label className="block font-medium">目标租户</label>
+                <label htmlFor="support-target-tenant" className="block font-medium">目标租户</label>
                 <select
+                  id="support-target-tenant"
                   value={targetTenant}
                   onChange={(e) => setTargetTenant(e.target.value)}
                   className="mt-1 w-full rounded-[4px] border border-[var(--border-strong)] bg-[var(--background)] px-2.5 py-1.5 font-mono text-xs"
@@ -192,8 +194,9 @@ export function AuditSupportPage({
                 </select>
               </div>
               <div>
-                <label className="block font-medium">关联工单号（必填）</label>
+                <label htmlFor="support-ticket-ref" className="block font-medium">关联工单号（必填）</label>
                 <input
+                  id="support-ticket-ref"
                   value={ticketRef}
                   onChange={(e) => setTicketRef(e.target.value)}
                   placeholder="例如：INC-4902"
@@ -201,8 +204,9 @@ export function AuditSupportPage({
                 />
               </div>
               <div>
-                <label className="block font-medium">申请原因（必填）</label>
+                <label htmlFor="support-reason" className="block font-medium">申请原因（必填）</label>
                 <input
+                  id="support-reason"
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="例如：核查队列失败任务元数据"
@@ -210,8 +214,9 @@ export function AuditSupportPage({
                 />
               </div>
               <div>
-                <label className="block font-medium">会话有效期</label>
+                <label htmlFor="support-ttl" className="block font-medium">会话有效期</label>
                 <select
+                  id="support-ttl"
                   value={ttlMinutes}
                   onChange={(e) => setTtlMinutes(Number(e.target.value))}
                   className="mt-1 w-full rounded-[4px] border border-[var(--border-strong)] bg-[var(--background)] px-2.5 py-1.5 text-xs"

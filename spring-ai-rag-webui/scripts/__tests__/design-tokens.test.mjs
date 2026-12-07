@@ -3,7 +3,13 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync } from 'nod
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { buildOutputs, parseSource, renderCss, renderTs } from '../build-design-tokens.mjs';
+import {
+  SOURCE_PATH,
+  buildOutputs,
+  parseSource,
+  renderCss,
+  renderTs,
+} from '../build-design-tokens.mjs';
 import {
   compareToBaseline,
   countUnresolved,
@@ -14,7 +20,7 @@ import {
 } from '../check-design-system.mjs';
 
 const projectRoot = fileURLToPath(new URL('../..', import.meta.url));
-const sourceText = readFileSync(join(projectRoot, 'design-tokens/tokens.json'), 'utf8');
+const sourceText = readFileSync(SOURCE_PATH, 'utf8');
 const model = parseSource(sourceText);
 
 /** Minimal valid source used to exercise the validator in isolation. */
@@ -654,7 +660,7 @@ describe('design-language document tracks the gate', () => {
   // shape that rots: this batch shipped a document claiming "ten classes"
   // while the checker enforced eleven, and `weak-allow-reason` was simply
   // missing. Nothing failed. So the copy is now checked against the original.
-  const checkerSource = readFileSync(join(projectRoot, 'scripts/check-design-system.mjs'), 'utf8');
+  const checkerSource = readFileSync(join(projectRoot, '../design-system/scripts/gates/check-design-system.mjs'), 'utf8');
 
   const enforcedKinds = () =>
     [...new Set([...checkerSource.matchAll(/kind: '([a-z-]+)'/g)].map(match => match[1]))].sort();

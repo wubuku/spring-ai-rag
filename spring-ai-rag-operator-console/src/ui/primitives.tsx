@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Check, Copy, X } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, Check, Copy, X } from 'lucide-react';
 import type { IssuedApiKeyResult } from '../domain/operatorContract';
 
 export type Tone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger';
@@ -160,12 +160,12 @@ export function Drawer({
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-black/35" onClick={onClose}>
+    <div className="fixed inset-0 z-40 flex justify-end">
+      <div aria-hidden="true" className="fixed inset-0 bg-black/35" onClick={onClose} />
       <div
         role="dialog"
         aria-label={title}
-        className="flex h-full w-full max-w-[540px] flex-col border-l border-[var(--border)] bg-[var(--card)]"
-        onClick={(e) => e.stopPropagation()}
+        className="relative z-10 flex h-full w-full max-w-[540px] flex-col border-l border-[var(--border)] bg-[var(--card)]"
       >
         <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] px-5 py-4">
           <div className="min-w-0">
@@ -218,21 +218,22 @@ export function ConfirmModal({
   const canSubmit = targetOk && reason.trim().length >= 2 && !busy;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" onClick={onCancel}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div aria-hidden="true" className="fixed inset-0 bg-black/45" onClick={onCancel} />
       <div
         role="dialog"
         aria-modal="true"
-        className="w-full max-w-[460px] rounded-[8px] border border-[var(--border)] bg-[var(--card)] p-5"
-        onClick={(e) => e.stopPropagation()}
+        className="relative z-10 w-full max-w-[460px] rounded-[8px] border border-[var(--border)] bg-[var(--card)] p-5"
       >
         <h3 className="text-base font-semibold text-[var(--foreground)]">{title}</h3>
         <p className="mt-1.5 text-xs leading-5 text-[var(--muted-foreground)]">{description}</p>
         {confirmTarget && (
           <div className="mt-4">
-            <label className="block text-xs font-medium text-[var(--foreground)]">
+            <label htmlFor="confirm-modal-target" className="block text-xs font-medium text-[var(--foreground)]">
               请输入目标标识 <code className="rounded bg-[var(--muted)] px-1 py-0.5 font-mono">{confirmTarget}</code> 以确认
             </label>
             <input
+              id="confirm-modal-target"
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
               placeholder={confirmTarget}
@@ -241,8 +242,9 @@ export function ConfirmModal({
           </div>
         )}
         <div className="mt-3">
-          <label className="block text-xs font-medium text-[var(--foreground)]">操作原因（写入平台审计流水，必填）</label>
+          <label htmlFor="confirm-modal-reason" className="block text-xs font-medium text-[var(--foreground)]">操作原因（写入平台审计流水，必填）</label>
           <input
+            id="confirm-modal-reason"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="例如：工单 #INC-4821 客户申请暂停服务"
@@ -399,18 +401,17 @@ export function Modal({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
-      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
       data-testid={testId}
     >
+      <div aria-hidden="true" className="fixed inset-0 bg-black/45" onClick={onClose} />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className="w-full max-w-[460px] rounded-[8px] border border-[var(--border)] bg-[var(--card)] p-5 text-xs outline-none"
-        onClick={(e) => e.stopPropagation()}
+        className="relative z-10 w-full max-w-[460px] rounded-[8px] border border-[var(--border)] bg-[var(--card)] p-5 text-xs outline-none"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -472,5 +473,10 @@ export function EmptyState({
 
 /** 排序图标：三态循环提示（未排序 / 升序 / 降序）。 */
 export function SortIcon({ active, direction }: { active: boolean; direction: 'asc' | 'desc' }) {
-  return <span aria-hidden>{!active ? '↕' : direction === 'asc' ? '↑' : '↓'}</span>;
+  if (!active) return <ArrowUpDown className="h-3 w-3" aria-hidden="true" />;
+  return direction === 'asc' ? (
+    <ArrowUp className="h-3 w-3" aria-hidden="true" />
+  ) : (
+    <ArrowDown className="h-3 w-3" aria-hidden="true" />
+  );
 }

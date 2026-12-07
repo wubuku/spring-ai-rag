@@ -208,6 +208,7 @@ export function TenantsPage({
           <div className="relative min-w-[200px] flex-1">
             <Search className="pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 text-[var(--muted-foreground)]" />
             <input
+              aria-label="搜索租户标识或租户名称"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="搜索租户标识或租户名称…"
@@ -215,6 +216,7 @@ export function TenantsPage({
             />
           </div>
           <select
+            aria-label="按状态筛选租户"
             value={status}
             onChange={(e) => setStatus(e.target.value as TenantStatus | 'ALL')}
             className="rounded-[4px] border border-[var(--border-strong)] bg-[var(--card)] px-2.5 py-1 text-xs"
@@ -259,10 +261,17 @@ export function TenantsPage({
                       <tr
                         key={t.tenantId}
                         ref={(el) => { rowRefs.current[idx] = el; }}
+                        role="button"
                         tabIndex={0}
                         data-testid={`tenant-row-${t.tenantId}`}
                         data-row={idx}
                         onClick={() => onSelectTenant(t.tenantId)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onSelectTenant(t.tenantId);
+                          }
+                        }}
                         onFocus={() => setFocusedIdx(idx)}
                         className={`cursor-pointer ${idx === focusedIdx ? 'bg-[var(--primary-soft)]/45' : ''}`}
                       >
@@ -302,7 +311,15 @@ export function TenantsPage({
               {filtered.map((t) => (
                 <div
                   key={t.tenantId}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => onSelectTenant(t.tenantId)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onSelectTenant(t.tenantId);
+                    }
+                  }}
                   className="p-3.5 text-xs hover:bg-[var(--muted)]/40 cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -368,8 +385,9 @@ export function TenantsPage({
       >
         <div className="space-y-3">
           <div>
-            <label className="block font-medium">租户标识（小写字母 / 数字 / 连字符）</label>
+            <label htmlFor="new-tenant-id" className="block font-medium">租户标识（小写字母 / 数字 / 连字符）</label>
             <input
+              id="new-tenant-id"
               data-testid="new-tenant-id"
               value={newId}
               onChange={(e) => setNewId(e.target.value)}
@@ -383,8 +401,9 @@ export function TenantsPage({
             )}
           </div>
           <div>
-            <label className="block font-medium">展示名称</label>
+            <label htmlFor="new-tenant-name" className="block font-medium">展示名称</label>
             <input
+              id="new-tenant-name"
               data-testid="new-tenant-name"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
@@ -398,8 +417,9 @@ export function TenantsPage({
           </label>
           {issueKey && (
             <div>
-              <label className="block font-medium">首把 Key 角色</label>
+              <label htmlFor="new-tenant-bootstrap-role" className="block font-medium">首把 Key 角色</label>
               <select
+                id="new-tenant-bootstrap-role"
                 data-testid="new-tenant-bootstrap-role"
                 value={bootstrapRole}
                 onChange={(event) => setBootstrapRole(event.target.value as ApiKeyRole)}
@@ -411,8 +431,9 @@ export function TenantsPage({
             </div>
           )}
           <div>
-            <label className="block font-medium">开户原因（写入平台审计）</label>
+            <label htmlFor="new-tenant-reason" className="block font-medium">开户原因（写入平台审计）</label>
             <input
+              id="new-tenant-reason"
               data-testid="new-tenant-reason"
               value={reason}
               onChange={(e) => setReason(e.target.value)}

@@ -1,0 +1,14 @@
+{
+  "name": "@spring-ai-rag/design-system",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Framework-agnostic L1 Design Tokens and L2 Static Design/A11y Gates shared across spring-ai-rag Web GUIs.",
+  "scripts": {
+    "tokens:build": "node scripts/build-tokens.mjs",
+    "tokens:check": "node scripts/build-tokens.mjs --check",
+    "check:webui": "node scripts/gates/check-design-system.mjs --app ../spring-ai-rag-webui && node scripts/gates/check-a11y-forms.mjs --app ../spring-ai-rag-webui && node scripts/gates/check-reduced-motion.mjs --app ../spring-ai-rag-webui",
+    "check:operator-console": "node scripts/gates/check-design-system.mjs --app ../spring-ai-rag-operator-console && node scripts/gates/check-a11y-forms.mjs --app ../spring-ai-rag-operator-console && node scripts/gates/check-reduced-motion.mjs --app ../spring-ai-rag-operator-console",
+    "check:all": "npm run tokens:check && npm run check:webui && npm run check:operator-console"
+  }
+}

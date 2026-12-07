@@ -174,7 +174,7 @@ export function App() {
           <Button size="sm" onClick={() => setPaletteOpen(true)} aria-label="打开命令面板">
             <Search className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">命令面板</span>
-            <kbd className="hidden sm:inline rounded border border-[var(--border)] px-1 font-mono text-[10px]">⌘K</kbd>
+            <kbd className="hidden sm:inline rounded border border-[var(--border)] px-1 font-mono text-[10px]">Cmd+K</kbd>
           </Button>
           <Button
             variant="ghost"

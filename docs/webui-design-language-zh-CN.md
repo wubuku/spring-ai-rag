@@ -10,24 +10,24 @@
 
 ## 1. Token 的唯一事实源
 
-`design-tokens/tokens.json` 是引入颜色、间距档位、字号档位的**唯一**文件。
-以下两个产物由它生成，**绝不要手改**：
+仓库根目录的 `design-system/tokens/tokens.json` 是 `spring-ai-rag-webui` 与 `spring-ai-rag-operator-console` 共享的**唯一**设计令牌事实源（冲突项以 Operator Console 为准）。以下产物由它确定性生成，**绝不要手改**：
 
 | 产物 | 消费方 | 重新生成 |
 |---|---|---|
-| `src/styles/tokens.css` | 所有样式表 | `npm run tokens:build` |
-| `src/design-system/tokens.generated.ts` | TS/TSX、图表库 | `npm run tokens:build` |
+| `spring-ai-rag-webui/src/styles/tokens.css` | WebUI 所有样式表 | `npm run tokens:build` |
+| `spring-ai-rag-webui/src/design-system/tokens.generated.ts` | WebUI TS/TSX、图表库 | `npm run tokens:build` |
+| `spring-ai-rag-operator-console/src/styles/tokens.generated.css` | Operator Console（Tailwind v4 `@theme` 桥接） | `npm run tokens:build` |
 
-`npm run tokens:check` 只比对不写盘，CI 应该跑这个。
+`npm run tokens:check`（或 `npm --prefix design-system run check:all`）只比对不写盘，CI 应该跑这个。
 
 ### 1.1 新增 token
 
-1. 加到 `design-tokens/tokens.json` 中正确的分组。
+1. 加到 `design-system/tokens/tokens.json` 中正确的分组。
 2. 如果该分组是 `themed: true`，**light 与 dark 两侧都必须给出**。
    只写一侧的分组会被拒绝——不对称的主题正是 `--color-surface-2`
    只在亮色下定义、到了暗色就渲染错的原因。
-3. 跑 `npm run tokens:build` 并提交重新生成的产物。
-4. 跑 `npm run check:design-system`。
+3. 跑 `npm run tokens:build`（或 `npm --prefix design-system run tokens:build`）并提交重新生成的双端产物。
+4. 跑 `npm --prefix design-system run check:all`。
 
 alias 只用于迁移期，在构建期解析，且每条必须指向一个 canonical token。
 Batch 757 已移除 8 条兼容 alias，不要重新引入。

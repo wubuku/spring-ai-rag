@@ -123,6 +123,7 @@ export function QuotasPage({
       <div className="surface">
         <div className="filter-bar">
           <input
+            aria-label="搜索租户标识或名称"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="搜索租户标识或名称…"
@@ -247,8 +248,9 @@ export function QuotasPage({
             启用窗口硬阈值拦截
           </label>
           <div>
-            <label className="block font-medium">Token 上限（留空表示不限）</label>
+            <label htmlFor="quota-max-tokens-input" className="block font-medium">Token 上限（留空表示不限）</label>
             <input
+              id="quota-max-tokens-input"
               data-testid="quota-max-tokens-input"
               type="number"
               min={0}
@@ -258,8 +260,9 @@ export function QuotasPage({
             />
           </div>
           <div>
-            <label className="block font-medium">变更原因（写入平台审计）</label>
+            <label htmlFor="quota-reason-input" className="block font-medium">变更原因（写入平台审计）</label>
             <input
+              id="quota-reason-input"
               data-testid="quota-reason-input"
               value={reason}
               onChange={(e) => setReason(e.target.value)}

@@ -14,25 +14,29 @@ this document is stale.
 
 ## 1. The single source of truth for tokens
 
-`design-tokens/tokens.json` is the only file where a colour, spacing step, or
-type size may be introduced. Two artefacts are generated from it and must never
-be edited by hand:
+`design-system/tokens/tokens.json` at the repository root is the **only** file
+where a colour, spacing step, or type size may be introduced for both
+`spring-ai-rag-webui` and `spring-ai-rag-operator-console` (conflicts resolved
+in favour of Operator Console). The generated artefacts below must never be
+edited by hand:
 
 | Artefact | Consumed by | Regenerate with |
 |---|---|---|
-| `src/styles/tokens.css` | every stylesheet | `npm run tokens:build` |
-| `src/design-system/tokens.generated.ts` | TS/TSX, chart libraries | `npm run tokens:build` |
+| `spring-ai-rag-webui/src/styles/tokens.css` | WebUI stylesheets | `npm run tokens:build` |
+| `spring-ai-rag-webui/src/design-system/tokens.generated.ts` | WebUI TS/TSX, chart libraries | `npm run tokens:build` |
+| `spring-ai-rag-operator-console/src/styles/tokens.generated.css` | Operator Console (Tailwind v4 `@theme` bridge) | `npm run tokens:build` |
 
-`npm run tokens:check` compares without writing and is what CI should run.
+`npm run tokens:check` (or `npm --prefix design-system run check:all`) compares
+without writing and is what CI should run.
 
 ### 1.1 Adding a token
 
-1. Add it to the correct group in `design-tokens/tokens.json`.
+1. Add it to the correct group in `design-system/tokens/tokens.json`.
 2. If the group is `themed: true`, specify **both** `light` and `dark`.
    A themed group with only one side is rejected — an asymmetric theme is how
    `--color-surface-2` shipped light-only and then rendered wrong in dark mode.
-3. Run `npm run tokens:build` and commit the regenerated artefacts.
-4. Run `npm run check:design-system`.
+3. Run `npm run tokens:build` (or `npm --prefix design-system run tokens:build`) and commit the regenerated artefacts.
+4. Run `npm --prefix design-system run check:all`.
 
 Aliases exist for migration only. They are resolved at build time and each one
 must point at a canonical token. Eight compatibility aliases were removed in

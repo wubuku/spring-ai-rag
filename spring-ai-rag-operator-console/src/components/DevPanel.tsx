@@ -27,8 +27,9 @@ export function DevPanel({ onRefresh }: { onRefresh: () => void }) {
         </span>
       </div>
       <div className="mt-2.5 space-y-2">
-        <label className="block text-[11px] text-[var(--muted-foreground)]">强制返回错误码</label>
+        <label htmlFor="dev-fault-select" className="block text-[11px] text-[var(--muted-foreground)]">强制返回错误码</label>
         <select
+          id="dev-fault-select"
           data-testid="dev-fault-select"
           value={cfg.forcedError ?? ''}
           onChange={(e) => {

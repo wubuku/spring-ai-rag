@@ -101,6 +101,7 @@ export function CredentialsPage({
       <div className="surface">
         <div className="filter-bar">
           <select
+            aria-label="按租户筛选凭据"
             value={tenantFilter}
             onChange={(e) => setTenantFilter(e.target.value)}
             className="rounded-[4px] border border-[var(--border-strong)] bg-[var(--card)] px-2.5 py-1 text-xs font-mono"
@@ -111,6 +112,7 @@ export function CredentialsPage({
             ))}
           </select>
           <select
+            aria-label="按状态筛选凭据"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as CredentialStatus | 'ALL')}
             className="rounded-[4px] border border-[var(--border-strong)] bg-[var(--card)] px-2.5 py-1 text-xs"
@@ -267,8 +269,9 @@ export function CredentialsPage({
         {issueTarget && (
             <div className="mt-3 space-y-3">
               <div>
-                <label className="block font-medium">目标正常租户</label>
+                <label htmlFor="issue-key-tenant" className="block font-medium">目标正常租户</label>
                 <select
+                  id="issue-key-tenant"
                   value={issueTarget.tenantId}
                   disabled={Boolean(issueTarget.principalId)}
                   onChange={(e) => setIssueTarget({ ...issueTarget, tenantId: e.target.value })}
@@ -285,8 +288,9 @@ export function CredentialsPage({
                 </div>
               )}
               <div>
-                <label className="block font-medium">密钥标签</label>
+                <label htmlFor="issue-key-label" className="block font-medium">密钥标签</label>
                 <input
+                  id="issue-key-label"
                   value={issueLabel}
                   onChange={(e) => setIssueLabel(e.target.value)}
                   placeholder="例如：prod-ingestion-key"
@@ -294,8 +298,9 @@ export function CredentialsPage({
                 />
               </div>
               <div>
-                <label className="block font-medium">Key 角色</label>
+                <label htmlFor="issue-key-role" className="block font-medium">Key 角色</label>
                 <select
+                  id="issue-key-role"
                   data-testid="issue-key-role"
                   value={issueRole}
                   onChange={(event) => setIssueRole(event.target.value as ApiKeyRole)}
@@ -306,8 +311,9 @@ export function CredentialsPage({
                 </select>
               </div>
               <div>
-                <label className="block font-medium">签发原因（写入平台审计）</label>
+                <label htmlFor="issue-key-reason" className="block font-medium">签发原因（写入平台审计）</label>
                 <input
+                  id="issue-key-reason"
                   value={issueReason}
                   onChange={(e) => setIssueReason(e.target.value)}
                   placeholder="例如：客户接入新业务线"

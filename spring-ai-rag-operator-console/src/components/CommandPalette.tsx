@@ -40,17 +40,18 @@ export function CommandPalette({
     .slice(0, 6);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/45 pt-24 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-24 p-4">
+      <div aria-hidden="true" className="fixed inset-0 bg-black/45" onClick={onClose} />
       <div
         role="dialog"
         aria-label="快速命令面板"
-        className="w-full max-w-[520px] overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--card)]"
-        onClick={(e) => e.stopPropagation()}
+        className="relative z-10 w-full max-w-[520px] overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--card)]"
       >
         <div className="flex items-center gap-2 border-b border-[var(--border)] px-3.5 py-2.5">
-          <Search className="h-4 w-4 text-[var(--muted-foreground)]" />
+          <Search className="h-4 w-4 text-[var(--muted-foreground)]" aria-hidden="true" />
           <input
             autoFocus
+            aria-label="跳转视图或搜索租户"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="跳转视图或搜索 tenant_id / 租户名称…"

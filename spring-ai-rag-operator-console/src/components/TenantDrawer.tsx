@@ -89,6 +89,7 @@ export function TenantDrawer({
               {editingName && (
                 <div className="mt-3 flex gap-2">
                   <input
+                    aria-label="租户显示名称"
                     value={nameInput}
                     onChange={(e) => setNameInput(e.target.value)}
                     className="flex-1 rounded-[4px] border border-[var(--border-strong)] bg-[var(--background)] px-2.5 py-1 text-xs"

@@ -318,7 +318,7 @@ describe('the design-language document tracks this gate', () => {
   // claiming "ten classes" while the checker enforced eleven, and nothing
   // failed. The new gate inherits the same protection instead of waiting for
   // the same rot.
-  const checkerSource = readFileSync(join(projectRoot, 'scripts/check-a11y-forms.mjs'), 'utf8');
+  const checkerSource = readFileSync(join(projectRoot, '../design-system/scripts/gates/check-a11y-forms.mjs'), 'utf8');
 
   const enforcedKinds = () => [...VIOLATION_KINDS].sort();
 
