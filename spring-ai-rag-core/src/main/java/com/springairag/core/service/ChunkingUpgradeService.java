@@ -31,8 +31,10 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
+import com.springairag.core.tenant.TenantContext;
 import com.springairag.core.tenant.TenantScopedJob;
 import com.springairag.core.tenant.TenantSql;
 
@@ -54,7 +56,7 @@ public class ChunkingUpgradeService implements ApplicationRunner {
     private final EmbeddingBatchService embeddings;
     private final TransactionTemplate transactions;
     private final ChunkingUpgradeMetrics metrics;
-    private final AtomicBoolean scanning = new AtomicBoolean();
+    private final Set<String> scanningTenants = ConcurrentHashMap.newKeySet();
     private volatile boolean ready;
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(task -> {
         Thread thread = new Thread(task, "chunking-upgrade");
@@ -126,19 +128,22 @@ public class ChunkingUpgradeService implements ApplicationRunner {
 
     @Scheduled(initialDelay = 1000, fixedDelay = 30000)
     public void schedule() {
-        if (!ready || !properties.getChunk().isAutoUpgradeEnabled()
-                || !scanning.compareAndSet(false, true)) {
+        if (!ready || !properties.getChunk().isAutoUpgradeEnabled()) {
             return;
         }
-        worker.execute(() -> {
+        String tenantKey = Objects.requireNonNullElse(TenantSql.currentTenantId(), "default");
+        if (!scanningTenants.add(tenantKey)) {
+            return;
+        }
+        worker.execute(TenantContext.wrap(() -> {
             try {
                 scanOnce();
             } catch (RuntimeException failure) {
                 log.warn("分块自动升级扫描失败 code=CHUNK_UPGRADE_SCAN_FAILED");
             } finally {
-                scanning.set(false);
+                scanningTenants.remove(tenantKey);
             }
-        });
+        }));
     }
 
     public void scanOnce() {
@@ -222,7 +227,8 @@ public class ChunkingUpgradeService implements ApplicationRunner {
         }
         int attempt = ((Number) claims.get(0).get("attempt_count")).intValue();
         int recoveryCycles = ((Number) claims.get(0).get("recovery_cycles")).intValue();
-        var heartbeat = heartbeats.scheduleAtFixedRate(() -> heartbeat(document.getId(), profile.id(), owner),
+        var heartbeat = heartbeats.scheduleAtFixedRate(
+                TenantContext.wrap(() -> heartbeat(document.getId(), profile.id(), owner)),
                 30, 30, TimeUnit.SECONDS);
         try {
             String serving = document.getDerivationChunkerVersion();

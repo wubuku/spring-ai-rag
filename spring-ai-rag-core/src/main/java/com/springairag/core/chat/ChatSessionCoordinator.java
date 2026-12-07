@@ -5,6 +5,7 @@ import com.springairag.core.config.RagProperties;
 import com.springairag.core.exception.RagException;
 import com.springairag.core.repository.ChatTurnOperationRepository;
 import com.springairag.core.repository.RagChatHistoryRepository;
+import com.springairag.core.tenant.TenantContext;
 import com.springairag.core.tenant.TenantSql;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
@@ -190,7 +191,7 @@ public class ChatSessionCoordinator {
             throw timeout();
         }
         CompletableFuture<T> future = CompletableFuture.supplyAsync(
-                invocation,
+                TenantContext.wrap(invocation),
                 invocationExecutor);
         try {
             T result = future.get(remaining, TimeUnit.MILLISECONDS);
@@ -555,7 +556,7 @@ public class ChatSessionCoordinator {
     private void scheduleRenewal(LeaseHandle handle) {
         long renewEveryMs = renewIntervalMs();
         ScheduledFuture<?> renewal = renewExecutor.scheduleAtFixedRate(
-                () -> renew(handle),
+                TenantContext.wrap(() -> renew(handle)),
                 renewEveryMs,
                 renewEveryMs,
                 TimeUnit.MILLISECONDS);

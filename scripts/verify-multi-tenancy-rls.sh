@@ -124,15 +124,42 @@ priv = {
     if o == 'TENANT_PRIVATE'
 }
 
+def strip_java_comments(source: str) -> str:
+    def repl(match: re.Match) -> str:
+        s = match.group(0)
+        if s.startswith(('"', "'")):
+            return s
+        return re.sub(r'[^\n]', ' ', s)
+    pattern = re.compile(
+        r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|/\*[\s\S]*?\*/|//[^\n]*',
+        re.S,
+    )
+    return pattern.sub(repl, source)
+
+insert_with_cols = re.compile(
+    r'INSERT\s+INTO\s+(?:[a-zA-Z0-9_]+\.)?([a-zA-Z0-9_]+)\s*\(([^)]*)\)',
+    re.I | re.S,
+)
+insert_without_cols = re.compile(
+    r'INSERT\s+INTO\s+(?:[a-zA-Z0-9_]+\.)?([a-zA-Z0-9_]+)\s+VALUES\b',
+    re.I,
+)
+tenant_col = re.compile(r'\btenant_id\b', re.I)
+
 violations = []
 for java_file in sorted(src_root.rglob("*.java")):
-    txt = java_file.read_text(encoding="utf-8")
-    for m in re.finditer(r'INSERT\s+INTO\s+([a-zA-Z0-9_]+)\s*\(([^)]*)\)', txt, re.I | re.S):
+    cleaned = strip_java_comments(java_file.read_text(encoding="utf-8"))
+    for m in insert_with_cols.finditer(cleaned):
         tbl = m.group(1).lower()
-        cols = m.group(2).lower()
-        if tbl in priv and 'tenant_id' not in cols:
-            line = txt[:m.start()].count('\n') + 1
-            violations.append(f"{java_file}:{line} -> {tbl}")
+        cols = m.group(2)
+        if tbl in priv and not tenant_col.search(cols):
+            line = cleaned[:m.start()].count('\n') + 1
+            violations.append(f"{java_file}:{line} -> {tbl} (missing tenant_id)")
+    for m in insert_without_cols.finditer(cleaned):
+        tbl = m.group(1).lower()
+        if tbl in priv:
+            line = cleaned[:m.start()].count('\n') + 1
+            violations.append(f"{java_file}:{line} -> {tbl} (columnless INSERT VALUES)")
 
 if violations:
     print("发现遗漏 tenant_id 的 TENANT_PRIVATE INSERT：", file=sys.stderr)
