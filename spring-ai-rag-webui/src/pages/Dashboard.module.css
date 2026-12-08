@@ -1,11 +1,13 @@
 .statusBanner {
-  padding: 12px 16px;
-  border-radius: 8px;
-  margin-bottom: 24px;
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-4);
+  margin-bottom: var(--space-16);
   display: flex;
   align-items: center;
-  gap: 16px;
-  font-weight: 600;
+  gap: var(--space-12);
+  font-size: var(--typography-size-12);
+  font-weight: 500;
 }
 
 .statusBanner[data-healthy="true"] {

@@ -8,7 +8,7 @@
   background: linear-gradient(90deg, var(--color-surface) 25%, var(--color-surface-hover) 50%, var(--color-surface) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;
-  border-radius: 8px;
+  border-radius: var(--radius-4);
 }
 
 @keyframes shimmer {
@@ -21,12 +21,12 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 12px 16px;
+  padding: 10px 14px;
   background: var(--color-warning-bg);
   border: 1px solid var(--color-warning-border);
-  border-radius: 8px;
+  border-radius: var(--radius-4);
   cursor: pointer;
-  font-size: 14px;
+  font-size: var(--typography-size-12);
   color: var(--color-warning-text);
   transition: background-color var(--motion-normal) var(--motion-easing);
 }
@@ -55,15 +55,15 @@
 
 .panel {
   margin-top: 8px;
-  padding: 16px;
+  padding: 14px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-4);
 }
 
 .message {
   margin: 0 0 12px 0;
-  font-size: 13px;
+  font-size: var(--typography-size-12);
   color: var(--color-text-muted);
   line-height: 1.5;
 }
@@ -75,13 +75,14 @@
 
 .reembedBtn {
   flex: 1;
-  padding: 8px 16px;
+  min-height: var(--control-height-32);
+  padding: 6px 12px;
   background: var(--color-primary);
   color: var(--color-on-primary);
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-4);
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--typography-size-12);
   font-weight: 500;
   transition: background 0.2s;
 }
@@ -96,13 +97,14 @@
 }
 
 .forceBtn {
-  padding: 8px 16px;
+  min-height: var(--control-height-32);
+  padding: 6px 12px;
   background: var(--color-warning);
   color: var(--color-on-warning);
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-4);
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--typography-size-12);
   font-weight: 500;
   transition: background 0.2s;
 }
@@ -116,9 +118,6 @@
   cursor: not-allowed;
 }
 
-/* Batch 910: an infinite shimmer is continuous motion, not a one-shot
-   transition, so it has to be stopped rather than shortened. Same shape as the
-   guard Tooltip and Dialog already carry. */
 @media (prefers-reduced-motion: reduce) {
   .skeleton {
     animation: none;

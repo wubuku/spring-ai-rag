@@ -2,7 +2,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-16);
-  margin-bottom: var(--space-24);
+  margin-bottom: var(--space-16);
 }
 
 .leading {
@@ -20,9 +20,9 @@
 }
 
 .title {
-  font-size: var(--typography-size-24);
-  font-weight: 700;
-  line-height: var(--typography-line-height-tight);
+  font-size: var(--typography-size-20);
+  font-weight: 600;
+  line-height: 28px;
   color: var(--color-text);
   margin: 0;
 }

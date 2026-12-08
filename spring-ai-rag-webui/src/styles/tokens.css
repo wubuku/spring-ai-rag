@@ -63,8 +63,8 @@
   --shadow-focus: 0 0 0 3px rgba(37, 99, 235, 0.35);
   --typography-font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', sans-serif;
   --typography-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
-  --typography-root-size: 18px;
-  --typography-root-size-compact: 16px;
+  --typography-root-size: 16px;
+  --typography-root-size-compact: 15px;
   --typography-size-12: 12px;
   --typography-size-14: 14px;
   --typography-size-16: 16px;

@@ -30,19 +30,19 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-8);
-  padding: var(--space-12) var(--space-12) var(--space-12) var(--space-16);
+  padding: var(--space-8) var(--space-12) var(--space-8) var(--space-16);
   border-bottom: 1px solid var(--color-border);
-  min-height: 56px;
+  min-height: 48px;
 }
 
 .sidebarCollapsed .sidebarHeader {
   justify-content: center;
-  padding: var(--space-12) var(--space-8);
+  padding: var(--space-8);
 }
 
 .logo {
-  font-weight: 700;
-  font-size: 1rem;
+  font-weight: 600;
+  font-size: var(--typography-size-14);
   color: var(--color-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -62,17 +62,21 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--space-4) 0;
+  padding: var(--space-8) 0;
 }
 
 .navItem {
   display: flex;
   align-items: center;
   gap: var(--space-8);
-  padding: 10px var(--space-16);
+  padding: var(--space-8) 10px;
+  margin: 2px var(--space-8);
+  border-radius: var(--radius-4);
   color: var(--color-text-muted);
   text-decoration: none;
-  font-size: 0.9rem;
+  font-size: var(--typography-size-12);
+  font-weight: 500;
+  line-height: 16px;
   white-space: nowrap;
   overflow: hidden;
   transition:
@@ -82,7 +86,8 @@
 
 .sidebarCollapsed .navItem {
   justify-content: center;
-  padding: 10px 0;
+  padding: var(--space-8) 0;
+  margin: 2px var(--space-8);
 }
 
 .navLabel {
@@ -92,14 +97,15 @@
 }
 
 .navItem:hover {
-  background: var(--color-bg);
+  background: var(--color-surface-hover);
   color: var(--color-text);
+  text-decoration: none;
 }
 
 .navItem.active {
   background: var(--color-primary-bg);
-  color: var(--color-primary);
-  font-weight: 600;
+  color: var(--color-primary-soft-foreground);
+  font-weight: 500;
 }
 
 /* Lucide icons must not shrink or stretch inside the flex nav row. */
@@ -135,13 +141,14 @@
   justify-content: center;
   gap: var(--space-8);
   width: 100%;
-  min-height: var(--control-height-36);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-6);
-  background: var(--color-bg);
-  color: var(--color-text-muted);
+  min-height: var(--control-height-32);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-4);
+  background: var(--color-surface);
+  color: var(--color-text);
   cursor: pointer;
-  font-size: 0.875rem;
+  font-size: var(--typography-size-12);
+  font-weight: 500;
 }
 
 .sidebarCollapsed .logoutBtn {

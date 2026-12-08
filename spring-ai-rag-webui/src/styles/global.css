@@ -43,9 +43,10 @@ body,
 
 body {
   font-family: var(--typography-font-family);
+  font-size: var(--typography-size-14);
   background: var(--color-bg);
   color: var(--color-text);
-  line-height: var(--typography-line-height-relaxed);
+  line-height: var(--typography-line-height-normal);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
