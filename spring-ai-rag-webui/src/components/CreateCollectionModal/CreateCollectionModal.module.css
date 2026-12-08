@@ -11,7 +11,7 @@
 }
 
 .label {
-  font-size: 0.9rem;
+  font-size: var(--typography-size-14);
   font-weight: 500;
   color: var(--color-text);
 }
@@ -24,8 +24,8 @@
 .textarea {
   padding: 0.625rem 0.875rem;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
-  font-size: 0.95rem;
+  border-radius: var(--radius-4);
+  font-size: var(--typography-size-16);
   font-family: inherit;
   background: var(--color-bg);
   color: var(--color-text);
@@ -53,13 +53,13 @@
 }
 
 .charCount {
-  font-size: 0.75rem;
+  font-size: var(--typography-size-12);
   color: var(--color-text-muted);
   text-align: end;
 }
 
 .error {
-  font-size: 0.8rem;
+  font-size: var(--typography-size-12);
   color: var(--color-error);
 }
 
@@ -67,9 +67,9 @@
   padding: 0.625rem 1.25rem;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-4);
   cursor: pointer;
-  font-size: 0.9rem;
+  font-size: var(--typography-size-14);
   color: var(--color-text);
   transition: background-color var(--motion-fast) var(--motion-easing);
 }
@@ -83,9 +83,9 @@
   background: var(--color-primary);
   color: var(--color-on-primary);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-4);
   cursor: pointer;
-  font-size: 0.9rem;
+  font-size: var(--typography-size-14);
   font-weight: 500;
   transition: background 0.15s ease;
 }

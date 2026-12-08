@@ -26,7 +26,8 @@
   border: 1px solid var(--color-warning-border);
   border-radius: var(--radius-4);
   cursor: pointer;
-  font-size: var(--typography-size-12);
+  font-size: var(--typography-size-14);
+  line-height: 20px;
   color: var(--color-warning-text);
   transition: background-color var(--motion-normal) var(--motion-easing);
 }
@@ -63,7 +64,8 @@
 
 .message {
   margin: 0 0 12px 0;
-  font-size: var(--typography-size-12);
+  font-size: var(--typography-size-14);
+  line-height: 20px;
   color: var(--color-text-muted);
   line-height: 1.5;
 }
@@ -82,7 +84,8 @@
   border: none;
   border-radius: var(--radius-4);
   cursor: pointer;
-  font-size: var(--typography-size-12);
+  font-size: var(--typography-size-14);
+  line-height: 20px;
   font-weight: 500;
   transition: background 0.2s;
 }
@@ -104,7 +107,8 @@
   border: none;
   border-radius: var(--radius-4);
   cursor: pointer;
-  font-size: var(--typography-size-12);
+  font-size: var(--typography-size-14);
+  line-height: 20px;
   font-weight: 500;
   transition: background 0.2s;
 }

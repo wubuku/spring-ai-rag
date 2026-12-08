@@ -74,9 +74,9 @@
   border-radius: var(--radius-4);
   color: var(--color-text-muted);
   text-decoration: none;
-  font-size: var(--typography-size-12);
+  font-size: var(--typography-size-14);
   font-weight: 500;
-  line-height: 16px;
+  line-height: 20px;
   white-space: nowrap;
   overflow: hidden;
   transition:
@@ -147,8 +147,9 @@
   background: var(--color-surface);
   color: var(--color-text);
   cursor: pointer;
-  font-size: var(--typography-size-12);
+  font-size: var(--typography-size-14);
   font-weight: 500;
+  line-height: 20px;
 }
 
 .sidebarCollapsed .logoutBtn {
@@ -236,7 +237,6 @@
     transform: translateX(-100%); /* Hidden by default on mobile */
     visibility: hidden;
     pointer-events: none;
-    box-shadow: 4px 0 12px var(--shadow-color);
   }
 
   .sidebarOpen {
@@ -259,7 +259,7 @@
     background: none;
     border: none;
     cursor: pointer;
-    font-size: 1.25rem;
+    font-size: var(--typography-size-20);
     color: var(--color-text-muted);
     padding: 20px 16px;
     margin-right: 4px;

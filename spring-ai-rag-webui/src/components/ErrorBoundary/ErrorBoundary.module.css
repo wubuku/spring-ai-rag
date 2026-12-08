@@ -11,7 +11,7 @@
   text-align: center;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: var(--radius-4);
   padding: 2rem;
   max-width: 400px;
 }
@@ -23,14 +23,14 @@
 }
 
 .title {
-  font-size: 1.25rem;
+  font-size: var(--typography-size-20);
   font-weight: 600;
   margin: 0 0 0.5rem;
   color: var(--color-text);
 }
 
 .message {
-  font-size: 0.9rem;
+  font-size: var(--typography-size-14);
   color: var(--color-text-muted);
   margin: 0 0 1.5rem;
   line-height: 1.5;
@@ -41,9 +41,9 @@
   background: var(--color-primary);
   color: var(--color-on-primary);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-4);
   cursor: pointer;
-  font-size: 0.9rem;
+  font-size: var(--typography-size-14);
   font-weight: 500;
   transition: background 0.15s ease;
 }

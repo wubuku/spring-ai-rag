@@ -12,7 +12,7 @@
   border: none;
   color: var(--color-text-muted);
   cursor: pointer;
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
   margin-bottom: 1rem;
   padding: 0;
 }
@@ -21,9 +21,9 @@
 
 .table {
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-4);
   overflow: hidden;
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
 }
 
 .tableHead {
@@ -60,7 +60,7 @@
 .tableFoot {
   margin: 0.75rem 0 0;
   color: var(--color-text-muted);
-  font-size: 0.9rem;
+  font-size: var(--typography-size-14);
 }
 
 .name {
@@ -78,14 +78,14 @@
 }
 
 .header h2 {
-  font-size: 1.25rem;
+  font-size: var(--typography-size-20);
   font-weight: 700;
   margin: 0 0 0.25rem;
 }
 
 .desc {
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
   margin: 0;
 }
 
@@ -105,18 +105,18 @@
 .statCard {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-4);
   padding: 1rem;
 }
 
 .statLabel {
-  font-size: 0.75rem;
+  font-size: var(--typography-size-12);
   color: var(--color-text-muted);
   margin-bottom: 0.25rem;
 }
 
 .statValue {
-  font-size: 1.25rem;
+  font-size: var(--typography-size-20);
   font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -127,7 +127,7 @@
 }
 
 .section h3 {
-  font-size: 1.125rem;
+  font-size: var(--typography-size-18);
   font-weight: 700;
   margin-bottom: 1rem;
 }
@@ -136,26 +136,26 @@
   background: var(--color-success-bg);
   color: var(--color-success-text);
   border: 1px solid var(--color-success-border);
-  border-radius: 8px;
+  border-radius: var(--radius-4);
   padding: 0.75rem 1rem;
   margin-bottom: 1rem;
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
 }
 
 .notSignificant {
   background: var(--color-warning-bg);
   color: var(--color-warning-text);
   border: 1px solid var(--color-warning-border);
-  border-radius: 8px;
+  border-radius: var(--radius-4);
   padding: 0.75rem 1rem;
   margin-bottom: 1rem;
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
 }
 
 .chartContainer {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-4);
   padding: 1rem;
   margin-bottom: 1rem;
 }
@@ -166,7 +166,7 @@
 
 .formGroup label {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
   font-weight: 500;
   margin-bottom: 0.375rem;
   color: var(--color-text-muted);
@@ -178,8 +178,8 @@
   width: 100%;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
-  font-size: 0.875rem;
+  border-radius: var(--radius-4);
+  font-size: var(--typography-size-14);
   background: var(--color-bg);
   color: var(--color-text);
   box-sizing: border-box;

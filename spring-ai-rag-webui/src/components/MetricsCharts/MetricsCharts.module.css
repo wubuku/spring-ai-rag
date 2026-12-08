@@ -14,11 +14,11 @@
 .toggle button {
   padding: 0.375rem 0.75rem;
   border: 1px solid var(--color-border);
-  border-radius: 6px;
+  border-radius: var(--radius-4);
   background: var(--color-surface);
   color: var(--color-text-muted);
   cursor: pointer;
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
   transition:
     background-color var(--motion-fast) var(--motion-easing),
     color var(--motion-fast) var(--motion-easing);
@@ -38,12 +38,12 @@
 .chartSection {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: var(--radius-4);
   padding: 1.25rem;
 }
 
 .chartTitle {
-  font-size: 0.95rem;
+  font-size: var(--typography-size-16);
   font-weight: 600;
   margin: 0 0 1rem;
   color: var(--color-text);
@@ -60,5 +60,5 @@
 .unreported {
   margin: 0 0 1rem;
   color: var(--color-text-muted);
-  font-size: 0.9rem;
+  font-size: var(--typography-size-14);
 }

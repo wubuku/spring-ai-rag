@@ -21,9 +21,9 @@
   padding: 0.5rem 1rem;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 6px;
+  border-radius: var(--radius-4);
   cursor: pointer;
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
 }
 
 .newChatBtn:hover {
@@ -42,9 +42,9 @@
   padding: 0.5rem 1rem;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 6px;
+  border-radius: var(--radius-4);
   cursor: pointer;
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
   margin-right: 0.5rem;
 }
 
@@ -58,8 +58,7 @@
   right: 0;
   background: var(--color-bg);
   border: 1px solid var(--color-border);
-  border-radius: 8px;
-  box-shadow: 0 4px 12px var(--shadow-color);
+  border-radius: var(--radius-4);
   z-index: var(--z-popover);
   overflow: hidden;
   min-width: 100px;
@@ -73,7 +72,7 @@
   border: none;
   text-align: start;
   cursor: pointer;
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
   color: var(--color-text);
 }
 
@@ -96,14 +95,14 @@
    --space-32, centered) and carries its own recorded exemption. */
 
 .hint {
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
   margin-top: 0.5rem;
 }
 
 .msg {
   max-width: 80%;
   padding: 0.75rem 1rem;
-  border-radius: 12px;
+  border-radius: var(--radius-4);
   line-height: 1.5;
 }
 
@@ -120,7 +119,7 @@
 }
 
 .role {
-  font-size: 0.75rem;
+  font-size: var(--typography-size-12);
   font-weight: 600;
   margin-bottom: 0.25rem;
   opacity: 0.7;
@@ -152,15 +151,15 @@
   margin-top: 0.5rem;
   padding: 0.1rem 0.45rem;
   border: 1px solid var(--color-warning-border);
-  border-radius: 6px;
+  border-radius: var(--radius-4);
   background: var(--color-warning-bg);
   color: var(--color-warning-text);
-  font-size: 0.75rem;
+  font-size: var(--typography-size-12);
 }
 
 .sources {
   margin-top: 0.5rem;
-  font-size: 0.8rem;
+  font-size: var(--typography-size-12);
   padding-top: 0.5rem;
   border-top: 1px solid var(--color-border);
 }
@@ -192,7 +191,7 @@
   margin-top: 0.5rem;
   padding-top: 0.5rem;
   border-top: 1px solid var(--color-border);
-  font-size: 0.8rem;
+  font-size: var(--typography-size-12);
   color: var(--color-text-muted);
 }
 
@@ -222,10 +221,10 @@
   flex: 1;
   padding: 0.75rem 1rem;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-4);
   resize: none;
   font-family: inherit;
-  font-size: 1rem;
+  font-size: var(--typography-size-16);
   min-height: 44px;
   max-height: 120px;
 }
@@ -240,7 +239,7 @@
   background: var(--color-primary);
   color: var(--color-on-primary);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-4);
   cursor: pointer;
   font-weight: 500;
   min-width: 80px;
@@ -288,7 +287,7 @@
 }
 
 .contextLabel {
-  font-size: 0.85rem;
+  font-size: var(--typography-size-14);
   color: var(--color-text-muted);
   white-space: nowrap;
 }
@@ -296,11 +295,11 @@
 .contextSelect {
   width: min(280px, 55vw);
   padding: 0.35rem 0.5rem;
-  border-radius: 6px;
+  border-radius: var(--radius-4);
   border: 1px solid var(--color-border);
   background: var(--color-bg);
   color: var(--color-text);
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
 }
 
 @media (max-width: 640px) {
@@ -321,7 +320,7 @@
 }
 
 .feedbackRow { display:flex; gap:0.35rem; margin-top:0.35rem; }
-.feedbackBtn { border:1px solid var(--color-border); background:transparent; border-radius:6px; cursor:pointer; padding:0.15rem 0.4rem; }
+.feedbackBtn { border:1px solid var(--color-border); background:transparent; border-radius: var(--radius-4); cursor:pointer; padding:0.15rem 0.4rem; }
 
 /* Batch 910: `animation: none` leaves the cursor at the 0% keyframe, which is
    `opacity: 1` — so the streaming indicator stays visible, it just stops

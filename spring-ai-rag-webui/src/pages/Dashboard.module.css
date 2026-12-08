@@ -22,7 +22,7 @@
 
 .components {
   font-weight: 400;
-  font-size: 0.85rem;
+  font-size: var(--typography-size-14);
 }
 
 .grid {
@@ -64,13 +64,13 @@
   background: none;
   border: 0;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--typography-size-12);
   color: var(--color-primary, var(--color-text-muted));
   text-decoration: underline;
   cursor: pointer;
 }
 
 .label {
-  font-size: 0.85rem;
+  font-size: var(--typography-size-14);
   color: var(--color-text-muted);
 }

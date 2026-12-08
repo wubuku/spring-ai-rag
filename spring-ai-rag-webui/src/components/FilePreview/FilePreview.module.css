@@ -46,7 +46,7 @@
 
 .htmlContent pre {
   background: var(--color-surface);
-  border-radius: 6px;
+  border-radius: var(--radius-4);
   padding: 1em;
   overflow-x: auto;
   margin: 1em 0;
@@ -54,7 +54,7 @@
 
 .htmlContent code {
   background: var(--color-surface-hover);
-  border-radius: 3px;
+  border-radius: var(--radius-4);
   padding: 0.1em 0.3em;
   font-size: 0.9em;
   font-family: 'SF Mono', Monaco, 'Cascadia Code', monospace;
@@ -75,7 +75,7 @@
 .htmlContent img {
   max-width: 100%;
   height: auto;
-  border-radius: 4px;
+  border-radius: var(--radius-4);
   margin: 1em 0;
 }
 
@@ -137,8 +137,7 @@
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
-  border-radius: 4px;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-text) 10%, transparent);
+  border-radius: var(--radius-4);
 }
 
 /* PDF preview */
@@ -179,7 +178,7 @@
   text-decoration: none;
   padding: 0.5rem 1rem;
   border: 1px solid var(--color-primary);
-  border-radius: 4px;
+  border-radius: var(--radius-4);
   transition: background 0.2s;
 }
 
@@ -203,7 +202,7 @@
   margin: 1rem;
   background: var(--color-error-bg);
   border: 1px solid var(--color-error-border);
-  border-radius: 6px;
+  border-radius: var(--radius-4);
   color: var(--color-error-text);
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
 }

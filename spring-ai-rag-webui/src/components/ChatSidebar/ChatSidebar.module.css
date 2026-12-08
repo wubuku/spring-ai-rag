@@ -19,9 +19,9 @@
   background: var(--color-primary);
   color: var(--color-on-primary);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-4);
   cursor: pointer;
-  font-size: 0.9rem;
+  font-size: var(--typography-size-14);
   font-weight: 500;
   transition: background 0.15s ease;
 }
@@ -40,7 +40,7 @@
   display: flex;
   align-items: center;
   margin-bottom: 4px;
-  border-radius: 8px;
+  border-radius: var(--radius-4);
   transition: background 0.15s ease;
 }
 
@@ -67,7 +67,7 @@
 }
 
 .sessionTitle {
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
   color: var(--color-text);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -76,7 +76,7 @@
 }
 
 .sessionTime {
-  font-size: 0.75rem;
+  font-size: var(--typography-size-12);
   color: var(--color-text-muted);
 }
 

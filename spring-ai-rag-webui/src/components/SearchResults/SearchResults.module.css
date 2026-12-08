@@ -5,7 +5,7 @@
 }
 
 .count {
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
   color: var(--color-text-muted);
   margin-bottom: 0.5rem;
 }
@@ -13,13 +13,12 @@
 .result {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-4);
   padding: 1rem;
   transition: box-shadow 0.15s ease;
 }
 
 .result:hover {
-  box-shadow: 0 2px 8px var(--shadow-color);
 }
 
 .header {
@@ -32,19 +31,19 @@
 
 .title {
   font-weight: 600;
-  font-size: 1rem;
+  font-size: var(--typography-size-16);
   color: var(--color-text);
 }
 
 .indicator {
-  font-size: 0.85rem;
+  font-size: var(--typography-size-14);
   color: var(--color-primary);
   font-weight: 600;
   white-space: nowrap;
 }
 
 .snippet {
-  font-size: 0.9rem;
+  font-size: var(--typography-size-14);
   color: var(--color-text-muted);
   line-height: 1.5;
   overflow: hidden;
@@ -67,7 +66,7 @@
 .sourceFilename {
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: 0.8rem;
+  font-size: var(--typography-size-12);
   color: var(--color-text-muted);
 }
 
@@ -84,7 +83,7 @@
   background: transparent;
   color: var(--color-primary);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--typography-size-12);
   cursor: pointer;
 }
 
@@ -104,6 +103,6 @@
 }
 
 .emptyHint {
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
   margin-top: 0.5rem;
 }

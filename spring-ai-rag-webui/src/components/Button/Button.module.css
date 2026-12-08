@@ -10,9 +10,9 @@
   border: 1px solid transparent;
   border-radius: var(--radius-4);
   cursor: pointer;
-  font-size: var(--typography-size-12);
+  font-size: var(--typography-size-14);
   font-weight: 500;
-  line-height: var(--typography-line-height-tight);
+  line-height: 20px;
   transition:
     background-color var(--motion-fast) var(--motion-easing),
     border-color var(--motion-fast) var(--motion-easing),

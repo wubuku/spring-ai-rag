@@ -3,9 +3,9 @@
   background: var(--color-primary);
   color: var(--color-on-primary);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-4);
   cursor: pointer;
-  font-size: 0.9rem;
+  font-size: var(--typography-size-14);
   font-weight: 500;
   transition: background 0.15s ease;
 }
@@ -24,12 +24,12 @@
 
 .name {
   font-weight: 600;
-  font-size: 1rem;
+  font-size: var(--typography-size-16);
   margin-bottom: 8px;
 }
 
 .meta {
-  font-size: 0.85rem;
+  font-size: var(--typography-size-14);
   color: var(--color-text-muted);
   margin-bottom: 4px;
 }
@@ -46,9 +46,9 @@
   background: var(--color-error);
   color: var(--color-on-error);
   padding: 4px 12px;
-  font-size: 0.8rem;
+  font-size: var(--typography-size-12);
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-4);
   cursor: pointer;
 }
 
@@ -69,7 +69,7 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  font-size: 0.8rem;
+  font-size: var(--typography-size-12);
   color: var(--color-text-muted);
 }
 
@@ -77,9 +77,9 @@
   background: var(--color-primary);
   color: var(--color-on-primary);
   padding: 4px 12px;
-  font-size: 0.8rem;
+  font-size: var(--typography-size-12);
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-4);
   cursor: pointer;
 }
 
@@ -97,7 +97,7 @@
   padding: 0.875rem;
   border: 1px solid;
   border-radius: var(--radius-4);
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
 }
 
 .warningPanel {
@@ -145,7 +145,7 @@
 .purgeMetric dt {
   min-width: 0;
   color: var(--color-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--typography-size-12);
 }
 
 .purgeMetric dd {
@@ -158,14 +158,14 @@
 .expiry {
   margin-bottom: 1rem;
   color: var(--color-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--typography-size-12);
 }
 
 .confirmLabel {
   display: block;
   margin-bottom: 0.5rem;
   color: var(--color-text);
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -179,7 +179,7 @@
   background: var(--color-bg);
   color: var(--color-text);
   font-family: monospace;
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
 }
 
 .confirmInput:focus {
@@ -194,7 +194,7 @@
   padding: 0.5rem 0.875rem;
   border-radius: var(--radius-4);
   cursor: pointer;
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
   font-weight: 600;
 }
 

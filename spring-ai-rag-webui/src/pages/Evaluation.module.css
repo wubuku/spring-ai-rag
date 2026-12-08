@@ -25,11 +25,11 @@
   min-height: 2.25rem;
   padding: 0.45rem 0.9rem;
   border: 1px solid var(--color-border);
-  border-radius: 6px;
+  border-radius: var(--radius-4);
 }
 
 .subSection h2 {
-  font-size: 1.05rem;
+  font-size: var(--typography-size-16);
   margin: 0 0 0.5rem;
 }
 
@@ -40,12 +40,12 @@
 }
 
 .cardLabel {
-  font-size: 0.8rem;
+  font-size: var(--typography-size-12);
   color: var(--color-text-muted);
 }
 
 .cardValue {
-  font-size: 1.4rem;
+  font-size: var(--typography-size-24);
   font-weight: 600;
   margin-top: 0.25rem;
 }
@@ -57,7 +57,7 @@
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.9rem;
+  font-size: var(--typography-size-14);
 }
 
 .table th,
@@ -85,14 +85,14 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  font-size: 0.85rem;
+  font-size: var(--typography-size-14);
 }
 
 .form input,
 .form textarea {
   padding: 0.5rem 0.65rem;
   border: 1px solid var(--color-border);
-  border-radius: 6px;
+  border-radius: var(--radius-4);
   font: inherit;
 }
 
@@ -102,7 +102,7 @@
   background: var(--color-primary);
   color: var(--color-on-primary);
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-4);
   cursor: pointer;
 }
 
@@ -114,9 +114,9 @@
 .pre {
   background: var(--color-surface-2);
   padding: 0.75rem;
-  border-radius: 6px;
+  border-radius: var(--radius-4);
   overflow: auto;
-  font-size: 0.8rem;
+  font-size: var(--typography-size-12);
 }
 
 .qaSummary {
@@ -143,7 +143,7 @@
 
 .qaMetrics dt {
   color: var(--color-text-muted);
-  font-size: 0.8rem;
+  font-size: var(--typography-size-12);
 }
 
 .qaMetrics dd {

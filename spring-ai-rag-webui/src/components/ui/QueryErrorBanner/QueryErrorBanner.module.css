@@ -21,7 +21,7 @@
 
 .detail {
   flex-basis: 100%;
-  font-size: 0.75rem;
+  font-size: var(--typography-size-12);
   color: var(--color-error-text);
   opacity: 0.85;
   overflow-wrap: anywhere;

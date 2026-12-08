@@ -9,7 +9,7 @@
   border: none;
   background: none;
   cursor: pointer;
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
   font-weight: 500;
   color: var(--color-text-muted);
   border-bottom: 2px solid transparent;
@@ -46,7 +46,7 @@
   gap: 0.75rem;
   padding: 0.75rem;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-4);
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
   background: var(--color-bg);
@@ -95,12 +95,12 @@
 
 .versionNumber {
   font-weight: 600;
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
   color: var(--color-text);
 }
 
 .changeType {
-  font-size: 0.75rem;
+  font-size: var(--typography-size-12);
   padding: 0.125rem 0.5rem;
   border-radius: 9999px;
   font-weight: 500;
@@ -127,20 +127,20 @@
 }
 
 .changeDesc {
-  font-size: 0.8125rem;
+  font-size: var(--typography-size-12);
   color: var(--color-text-muted);
   margin-top: 0.25rem;
 }
 
 .versionDate {
-  font-size: 0.75rem;
+  font-size: var(--typography-size-12);
   color: var(--color-text-muted);
   margin-top: 0.25rem;
 }
 
 .versionHash {
   font-family: monospace;
-  font-size: 0.6875rem;
+  font-size: var(--typography-size-12);
   color: var(--color-text-muted);
   margin-left: auto;
   flex-shrink: 0;
@@ -151,11 +151,11 @@
   align-self: center;
   padding: 0.3rem 0.55rem;
   border: 1px solid var(--color-border);
-  border-radius: 6px;
+  border-radius: var(--radius-4);
   background: var(--color-surface);
   color: var(--color-text);
   cursor: pointer;
-  font-size: 0.75rem;
+  font-size: var(--typography-size-12);
 }
 
 .restoreBtn:hover:not(:disabled) {
@@ -175,9 +175,9 @@
   justify-content: space-between;
   padding: 0.75rem;
   background: var(--color-bg);
-  border-radius: 8px;
+  border-radius: var(--radius-4);
   margin-bottom: 1rem;
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
   color: var(--color-text-muted);
 }
 
@@ -187,11 +187,11 @@
 
 .compareBtn {
   padding: 0.375rem 0.875rem;
-  border-radius: 6px;
+  border-radius: var(--radius-4);
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   cursor: pointer;
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
   font-weight: 500;
   transition: background 0.15s, border-color 0.15s;
   color: var(--color-text);
@@ -211,12 +211,12 @@
 /* Diff view */
 .diffView {
   font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
-  font-size: 0.8125rem;
+  font-size: var(--typography-size-12);
   line-height: 1.5;
   overflow-x: auto;
   background: var(--color-bg);
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-4);
 }
 
 .diffLine {
@@ -232,7 +232,7 @@
   background: var(--color-border);
   user-select: none;
   flex-shrink: 0;
-  font-size: 0.75rem;
+  font-size: var(--typography-size-12);
 }
 
 .diffLinePrefix {
@@ -241,7 +241,7 @@
   text-align: center;
   flex-shrink: 0;
   font-weight: 700;
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
 }
 
 .diffLineContent {
@@ -285,7 +285,7 @@
   padding: 0.5rem 0.75rem;
   background: var(--color-border);
   border-bottom: 1px solid var(--color-border);
-  font-size: 0.75rem;
+  font-size: var(--typography-size-12);
   color: var(--color-text-muted);
   font-weight: 600;
   letter-spacing: 0;
@@ -295,7 +295,7 @@
 .diffStats {
   display: flex;
   gap: 1rem;
-  font-size: 0.8125rem;
+  font-size: var(--typography-size-12);
   color: var(--color-text-muted);
   margin-bottom: 0.5rem;
 }
@@ -313,7 +313,7 @@
   /* alignment-policy: allow-center -- bounded diff empty state */
   text-align: center;
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
 }
 
 .pagination {
@@ -328,11 +328,11 @@
 
 .pageBtn {
   padding: 0.375rem 0.875rem;
-  border-radius: 6px;
+  border-radius: var(--radius-4);
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   cursor: pointer;
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
   color: var(--color-text);
   transition: background 0.15s;
 }
@@ -347,6 +347,6 @@
 }
 
 .pageInfo {
-  font-size: 0.875rem;
+  font-size: var(--typography-size-14);
   color: var(--color-text-muted);
 }
