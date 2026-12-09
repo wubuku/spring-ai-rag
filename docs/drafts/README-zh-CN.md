@@ -32,6 +32,9 @@
 
 ## 当前活跃规划
 
+- [DDDML 领域模型存储、JSONB 投射与纯 PostgreSQL 知识图谱改进规划](DDDML_STORAGE_AND_PG_KG_PLAN.md)：
+  围绕“两层 DDDML 存储（完整原始 YAML 原件 + 拆解后的 `json-record`/`jsonb_payload` 检索投影，零新表）+ V93 纯 PostgreSQL 8 张核心邻接表知识图谱（全量 `TENANT_PRIVATE` + 强制 RLS，否决 Apache AGE 首发，保留 `GraphStore` SPI，前瞻兼容 PG 20 SQL/PGQ）+ 零 LLM 成本确定性图谱投射与三通道 RRF 联动”的完整分阶段改进规划（WP0–WP5，含一次性验收矩阵与 `3/3` 规划检查）；仅中文，待获准后进入 WP0 探针。
+
 - [一键构建数字分身与多 Agent 智囊平台演进 RFC](DIGITAL_TWIN_ONE_CLICK_EVOLUTION_RFC.md) 与
   [全阶段实施规划（WP0–WP9）](DIGITAL_TWIN_ONE_CLICK_EVOLUTION_IMPLEMENTATION_PLAN.md)：
   产品与架构演进提案及已通过 `3/3` 系统检查的冻结实施规划，收敛 D1–D5 决策，围绕“零破坏性变更、
