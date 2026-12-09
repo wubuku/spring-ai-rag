@@ -188,12 +188,13 @@ public class JsonRecordService {
                     collectionIds, null, RagDocument.JSON_RECORD);
         }
         request.setCollectionIds(retrievalScope.collectionIds());
-        return searchAuthorized(
+        return searchAuthorizedDetailed(
                 request.getQuery(),
                 filters,
                 null,
                 retrievalScope,
-                request.getConfig());
+                request.getConfig(),
+                request.getIncludeGraphExpansion()).response();
     }
 
     /**
@@ -223,7 +224,8 @@ public class JsonRecordService {
                 callerFilters,
                 extraPayloadContains,
                 authorizedScope,
-                requestedConfig).response();
+                requestedConfig,
+                null).response();
     }
 
     public DetailedSearchResult searchAuthorizedDetailed(
@@ -232,6 +234,22 @@ public class JsonRecordService {
             JsonNode extraPayloadContains,
             RetrievalScope authorizedScope,
             RetrievalConfig requestedConfig) {
+        return searchAuthorizedDetailed(
+                query,
+                callerFilters,
+                extraPayloadContains,
+                authorizedScope,
+                requestedConfig,
+                null);
+    }
+
+    public DetailedSearchResult searchAuthorizedDetailed(
+            String query,
+            RetrievalFilters callerFilters,
+            JsonNode extraPayloadContains,
+            RetrievalScope authorizedScope,
+            RetrievalConfig requestedConfig,
+            Boolean includeGraphExpansion) {
         if (query == null || query.isBlank()) {
             throw new IllegalArgumentException("query must not be blank");
         }
@@ -261,7 +279,7 @@ public class JsonRecordService {
                 .build();
         RetrievalOutcome outcome = hybridRetrieverService.searchInScopeDetailed(
                 query, retrievalScope, null,
-                limit, effectiveConfig, filters);
+                limit, effectiveConfig, filters, includeGraphExpansion);
         List<RetrievalResult> ranked = outcome.results();
         if (config.isUseRerank() && !ranked.isEmpty()) {
             long rerankStartedAt = System.nanoTime();

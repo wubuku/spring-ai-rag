@@ -188,7 +188,33 @@ public final class TenantTableCatalog {
                     "app 只读精确查找；管理端同步写入"),
             entry("rag_embed_widget_quota_window", TableOwnership.PLATFORM_GLOBAL,
                     "V92 公开 Widget 每日 Token 子配额窗口账本，与 V84 rag_tenant_quota_window 同类，CAS 原子结算",
-                    "app 读写：预留/结算 CAS")
+                    "app 读写：预留/结算 CAS"),
+
+            // ---- PostgreSQL Knowledge Graph 新增（V93）：8 张租户私有表，自带 ENABLE+FORCE RLS ----
+            entry("rag_kg_predicate", TableOwnership.TENANT_PRIVATE,
+                    "V93 KG 受控谓词词表，按租户强制 RLS 隔离",
+                    POOL_NONE),
+            entry("rag_kg_entity", TableOwnership.TENANT_PRIVATE,
+                    "V93 KG 实体表，按租户与 Collection 双重隔离并强制 RLS",
+                    POOL_NONE),
+            entry("rag_kg_entity_alias", TableOwnership.TENANT_PRIVATE,
+                    "V93 KG 实体别名索引表，按租户强制 RLS 隔离",
+                    POOL_NONE),
+            entry("rag_kg_fact", TableOwnership.TENANT_PRIVATE,
+                    "V93 KG 有向事实边表，按租户与 Collection 隔离并强制 RLS",
+                    POOL_NONE),
+            entry("rag_kg_fact_evidence", TableOwnership.TENANT_PRIVATE,
+                    "V93 KG 事实证据锚点表（锚定文档与 revision），按租户强制 RLS 隔离",
+                    POOL_NONE),
+            entry("rag_kg_entity_mention", TableOwnership.TENANT_PRIVATE,
+                    "V93 KG 实体文档提及表，按租户强制 RLS 隔离",
+                    POOL_NONE),
+            entry("rag_kg_extraction_state", TableOwnership.TENANT_PRIVATE,
+                    "V93 KG 文档级单行投射状态表（原子切换），按租户强制 RLS 隔离",
+                    POOL_NONE),
+            entry("rag_kg_extraction_job", TableOwnership.TENANT_PRIVATE,
+                    "V93 KG 异步投射任务队列（CAS + lease，无悲观锁），按租户强制 RLS 隔离",
+                    POOL_NONE)
     );
 
     private static TableEntry entry(String tableName, TableOwnership ownership,

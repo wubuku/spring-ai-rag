@@ -78,7 +78,10 @@ public class CollectionPurgeService {
             "EMBEDDINGS", "PROCESSING_STAGES", "OPERATION_RUN_REFS",
             "PROCESSING_RUNS", "EMBEDDING_JOBS", "DOCUMENT_VERSIONS",
             "DOCUMENT_CHUNKS", "LOCAL_INDEX_STATE", "EMBEDDING_STATE",
-            "RELOCATED_ADDRESSES", "DOCUMENTS", "RETIRE");
+            "RELOCATED_ADDRESSES",
+            "KG_FACT_EVIDENCE", "KG_ENTITY_MENTION", "KG_EXTRACTION_STATE",
+            "KG_EXTRACTION_JOB", "KG_FACT", "KG_ENTITY_ALIAS", "KG_ENTITY",
+            "DOCUMENTS", "RETIRE");
     private static final String ASYNC_TARGET_CTES = """
             WITH docs AS (
                 SELECT id, external_id FROM rag_documents WHERE collection_id = ?
@@ -1254,12 +1257,14 @@ public class CollectionPurgeService {
             }
             return;
         }
-        int deleted = deleteAsyncPhaseRows(operation.id(), phase, rowLimit);
+        int deleted = deleteAsyncPhaseRows(
+                operation.id(), operation.collectionId(), phase, rowLimit);
         String nextPhase = deleted < rowLimit ? nextDeletePhase(phase) : phase;
         releaseAsyncWorkerSlice(claim, "DELETE_" + nextPhase, "");
     }
 
-    private int deleteAsyncPhaseRows(UUID operationId, String phase, int limit) {
+    private int deleteAsyncPhaseRows(
+            UUID operationId, long collectionId, String phase, int limit) {
         return switch (phase) {
             case "CHAT_REFERENCES" -> deleteAsyncChatReferences(operationId, limit);
             case "CHAT_HISTORY" -> deleteAsyncSessionRows(
@@ -1308,12 +1313,39 @@ public class CollectionPurgeService {
             case "RELOCATED_ADDRESSES" -> deleteAsyncManifestRows(
                     operationId, "rag_document_relocated_addresses", "document_id",
                     "D", "bigint", limit);
+            case "KG_FACT_EVIDENCE" -> deleteAsyncCollectionRows(
+                    collectionId, "rag_kg_fact_evidence", limit);
+            case "KG_ENTITY_MENTION" -> deleteAsyncCollectionRows(
+                    collectionId, "rag_kg_entity_mention", limit);
+            case "KG_EXTRACTION_STATE" -> deleteAsyncCollectionRows(
+                    collectionId, "rag_kg_extraction_state", limit);
+            case "KG_EXTRACTION_JOB" -> deleteAsyncCollectionRows(
+                    collectionId, "rag_kg_extraction_job", limit);
+            case "KG_FACT" -> deleteAsyncCollectionRows(
+                    collectionId, "rag_kg_fact", limit);
+            case "KG_ENTITY_ALIAS" -> deleteAsyncCollectionRows(
+                    collectionId, "rag_kg_entity_alias", limit);
+            case "KG_ENTITY" -> deleteAsyncCollectionRows(
+                    collectionId, "rag_kg_entity", limit);
             case "DOCUMENTS" -> deleteAsyncManifestRows(
                     operationId, "rag_documents", "id", "D", "bigint",
                     Math.min(limit, properties.getAsyncBatchMaxDocuments()));
             default -> throw new IllegalStateException(
                     "Unknown Collection Purge delete phase: " + phase);
         };
+    }
+
+    private int deleteAsyncCollectionRows(long collectionId, String table, int limit) {
+        String sql = """
+                WITH candidates AS (
+                    SELECT child.ctid FROM %s child
+                    WHERE child.collection_id = ?
+                    LIMIT ?
+                )
+                DELETE FROM %s child USING candidates
+                WHERE child.ctid = candidates.ctid
+                """.formatted(table, table);
+        return jdbcTemplate.update(sql, collectionId, limit);
     }
 
     private int deleteAsyncManifestRows(
@@ -1689,6 +1721,14 @@ public class CollectionPurgeService {
                     + placeholders(current.documentIds().size()) + ")",
                     current.documentIds().toArray());
         }
+        long purgeCollectionId = preview.collectionId();
+        jdbcTemplate.update("DELETE FROM rag_kg_fact_evidence WHERE collection_id = ?", purgeCollectionId);
+        jdbcTemplate.update("DELETE FROM rag_kg_entity_mention WHERE collection_id = ?", purgeCollectionId);
+        jdbcTemplate.update("DELETE FROM rag_kg_extraction_state WHERE collection_id = ?", purgeCollectionId);
+        jdbcTemplate.update("DELETE FROM rag_kg_extraction_job WHERE collection_id = ?", purgeCollectionId);
+        jdbcTemplate.update("DELETE FROM rag_kg_fact WHERE collection_id = ?", purgeCollectionId);
+        jdbcTemplate.update("DELETE FROM rag_kg_entity_alias WHERE collection_id = ?", purgeCollectionId);
+        jdbcTemplate.update("DELETE FROM rag_kg_entity WHERE collection_id = ?", purgeCollectionId);
         int deletedDocuments = jdbcTemplate.update(
                 "DELETE FROM rag_documents WHERE collection_id = ?",
                 preview.collectionId());

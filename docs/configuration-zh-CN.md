@@ -1946,3 +1946,36 @@ rag:
 
 `spring.ai.mcp.server.protocol=STREAMABLE`、`type=SYNC`、
 `tool-callback-converter=false`，端点固定 `/mcp`，不提供旧版 `/sse`。
+
+---
+
+## DDDML 领域模型与 PostgreSQL 知识图谱
+
+两组能力默认均为关闭（`false`），未显式开启时不会改变既有路由、检索行为或 OpenAPI 基线。
+
+### DDDML 两层存储（`rag.domain-model.*`）
+
+| 配置项 | 环境变量 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `rag.domain-model.enabled` | `RAG_DOMAIN_MODEL_ENABLED` | `false` | 注册 `POST /api/v1/rag/domain-models/dddml/sync` 与 `POST /api/v1/rag/domain-models/dddml/delete-by-file` |
+| `rag.domain-model.max-yaml-bytes` | `RAG_DOMAIN_MODEL_MAX_YAML_BYTES` | `524288` | 单次请求 DDDML YAML 原文大小上限（512 KiB） |
+| `rag.domain-model.max-nesting-depth` | `RAG_DOMAIN_MODEL_MAX_NESTING_DEPTH` | `32` | YAML 最大嵌套深度（仅接受 JSON 兼容基础子集，拒绝锚点、别名、merge key 与自定义标签） |
+| `rag.domain-model.max-units-per-file` | `RAG_DOMAIN_MODEL_MAX_UNITS_PER_FILE` | `500` | 单个 DDDML 文件最多拆解的 Layer-2 单元数 |
+
+### PostgreSQL 知识图谱（`rag.kg.*`）
+
+| 配置项 | 环境变量 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `rag.kg.enabled` | `RAG_KG_ENABLED` | `false` | 启用纯 PostgreSQL 邻接表图谱投影与第三通道图谱检索 |
+| `rag.kg.retrieval.weight` | `RAG_KG_RETRIEVAL_WEIGHT` | `0.0` | 三通道 RRF（向量 + 全文 + 图谱）中图谱通道权重 |
+| `rag.kg.retrieval.max-hops` | `RAG_KG_RETRIEVAL_MAX_HOPS` | `2` | 递归 CTE 遍历最大跳数（`1` 或 `2`） |
+| `rag.kg.retrieval.seed-limit` | `RAG_KG_RETRIEVAL_SEED_LIMIT` | `8` | 单次查询匹配实体名/别名的最大种子词数 |
+| `rag.kg.retrieval.degree-cap` | `RAG_KG_RETRIEVAL_DEGREE_CAP` | `12` | 遍历时单节点每跳扇出边数上限 |
+| `rag.kg.retrieval.max-nodes` | `RAG_KG_RETRIEVAL_MAX_NODES` | `64` | 单次扩展查询最多访问的实体节点数 |
+| `rag.kg.retrieval.max-evidence` | `RAG_KG_RETRIEVAL_MAX_EVIDENCE` | `20` | 单次扩展查询最多返回的证据引用数 |
+| `rag.kg.retrieval.deadline-ms` | `RAG_KG_RETRIEVAL_DEADLINE_MS` | `150` | 图谱扩展查询语句超时护栏（毫秒） |
+| `rag.kg.worker.enabled` | `RAG_KG_WORKER_ENABLED` | `false` | 启用基于租约的 `rag_kg_extraction_job` 后台 worker（无悲观锁 CAS 认领） |
+| `rag.kg.worker.poll-interval-ms` | `RAG_KG_WORKER_POLL_INTERVAL_MS` | `5000` | `KgProjectionJobWorker` 轮询间隔（毫秒） |
+| `rag.kg.worker.batch-size` | `RAG_KG_WORKER_BATCH_SIZE` | `10` | 单轮最多认领的任务数 |
+| `rag.kg.worker.lease-seconds` | `RAG_KG_WORKER_LEASE_SECONDS` | `120` | 认领任务的租约时长（秒） |
+| `rag.kg.worker.max-attempts` | `RAG_KG_WORKER_MAX_ATTEMPTS` | `5` | 标记 `FAILED` 前的最大重试次数 |

@@ -45,6 +45,9 @@ public class JsonRecordSearchRequest {
     @Schema(description = "Optional grouped filters. Cannot be combined with top-level metadataContains or payloadContains")
     private RetrievalFilterRequest filters;
 
+    @Schema(description = "Optional flag to enable knowledge-graph expansion channel for this search (default false)")
+    private Boolean includeGraphExpansion;
+
     public JsonRecordSearchRequest() {
     }
 
@@ -102,5 +105,13 @@ public class JsonRecordSearchRequest {
 
     public void setFilters(RetrievalFilterRequest filters) {
         this.filters = filters;
+    }
+
+    public Boolean getIncludeGraphExpansion() {
+        return includeGraphExpansion;
+    }
+
+    public void setIncludeGraphExpansion(Boolean includeGraphExpansion) {
+        this.includeGraphExpansion = includeGraphExpansion;
     }
 }

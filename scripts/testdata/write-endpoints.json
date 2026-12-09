@@ -1905,6 +1905,46 @@
       ]
     },
     {
+      "controller": "RagDomainModelController",
+      "method": "deleteByFile",
+      "http": "POST",
+      "path": "/api/v1/rag/domain-models/dddml/delete-by-file",
+      "classification": "cas",
+      "conflict": "按 filePath 归属的原件与所有拆解单元在单事务内按 sourceRevision 执行 tombstone，已删除单元幂等跳过，revision 冲突返回 409。",
+      "duplicateRecordRisk": "prevented",
+      "duplicateProviderCalls": "none",
+      "evidence": [
+        {
+          "file": "spring-ai-rag-core/src/main/java/com/springairag/core/domainmodel/DddmlSyncService.java",
+          "token": "tombstoneExternalInCurrentTransaction"
+        },
+        {
+          "file": "spring-ai-rag-core/src/main/java/com/springairag/core/service/DocumentMutationService.java",
+          "token": "expectedSourceRevision"
+        }
+      ]
+    },
+    {
+      "controller": "RagDomainModelController",
+      "method": "sync",
+      "http": "POST",
+      "path": "/api/v1/rag/domain-models/dddml/sync",
+      "classification": "unique-key",
+      "conflict": "同一 collection+namespace+externalId 在单事务内按外部标识幂等 upsert 原件与拆解单元并清理已移除单元，重复提交收敛到同一修订，revision 落后返回 409。",
+      "duplicateRecordRisk": "prevented",
+      "duplicateProviderCalls": "none",
+      "evidence": [
+        {
+          "file": "spring-ai-rag-core/src/main/resources/db/migration/V40__document_lifecycle_expand.sql",
+          "token": "uk_rag_doc_external_identity_v2"
+        },
+        {
+          "file": "spring-ai-rag-core/src/main/java/com/springairag/core/domainmodel/DddmlSyncService.java",
+          "token": "upsertExternalInCurrentTransaction"
+        }
+      ]
+    },
+    {
       "controller": "RagJsonRecordController",
       "method": "batchUpsert",
       "http": "POST",

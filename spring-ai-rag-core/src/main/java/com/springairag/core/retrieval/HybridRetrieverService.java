@@ -11,6 +11,12 @@ import com.springairag.core.config.EmbeddingProfileModelResolver;
 import com.springairag.core.config.EmbeddingProfileProvider;
 import com.springairag.core.config.EmbeddingVectorColumns;
 import com.springairag.core.config.RagProperties;
+import com.springairag.api.kg.GraphEvidenceRef;
+import com.springairag.api.kg.GraphExpansionRequest;
+import com.springairag.api.kg.GraphExpansionResult;
+import com.springairag.api.kg.GraphRetrievalScope;
+import com.springairag.api.kg.GraphStore;
+import com.springairag.core.properties.RagKgProperties;
 import com.springairag.core.properties.RagRetrievalProperties;
 import com.springairag.core.properties.RagRerankProperties;
 import com.springairag.core.metrics.RagMetricsService;
@@ -25,6 +31,7 @@ import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.SqlArrayValue;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -83,10 +90,12 @@ public class HybridRetrieverService {
             new Semaphore(MAX_COVERAGE_IN_FLIGHT_BRANCHES);
     private final RagRetrievalProperties retrieval;
     private final RagRerankProperties rerank;
+    private final RagKgProperties kgProperties;
     private final FulltextSearchProviderFactory fulltextProviderFactory; // optional-claim: FulltextSearchProviderFactory 是无条件 @Component，null 臂只在不走 Spring 装配的构造路径可达；守卫真正的职责是全文检索的降级形态——拿不到 provider 时退回 NoOpFulltextSearchProvider 而不是让检索失败
     private final RetrievalEmptyReasonProbe emptyReasonProbe; // optional-claim: RetrievalEmptyReasonProbe 是无条件 @Component，null 臂只在不走 Spring 装配的构造路径可达；守卫真正的职责是"融合结果非空就不必探针"——探针只为归因而存在，是额外开销
     private final DocumentDerivationDescriptorProvider descriptorProvider;
     private final int retrievalTimeoutSeconds;
+    private volatile GraphStore graphStore;
 
     /**
      * HNSW 迭代扫描能力探测（可选：纯手工构造的测试实例未注入时不启用）。
@@ -101,6 +110,15 @@ public class HybridRetrieverService {
     @Autowired(required = false)
     public void setMetricsService(RagMetricsService metricsService) {
         this.metricsService = metricsService;
+    }
+
+    @Autowired(required = false)
+    void setGraphStoreProvider(ObjectProvider<GraphStore> graphStoreProvider) {
+        this.graphStore = graphStoreProvider == null ? null : graphStoreProvider.getIfAvailable();
+    }
+
+    public void setGraphStore(GraphStore graphStore) {
+        this.graphStore = graphStore;
     }
 
     @Autowired
@@ -152,6 +170,7 @@ public class HybridRetrieverService {
         this.jdbcTemplate = jdbcTemplate;
         this.retrieval = ragProperties.getRetrieval();
         this.rerank = ragProperties.getRerank();
+        this.kgProperties = ragProperties.getKg();
         this.descriptorProvider =
                 new DocumentDerivationDescriptorProvider(ragProperties);
         this.retrievalTimeoutSeconds = ragProperties.getAsync().getRetrievalTimeoutSeconds();
@@ -307,12 +326,27 @@ public class HybridRetrieverService {
             int limit,
             RetrievalConfig config,
             RetrievalFilters filters) {
+        return searchInScopeDetailed(
+                query, requestedScope, excludeIds, limit, config, filters, null);
+    }
+
+    /**
+     * 内部详细检索入口，支持调用方显式开启或旁路知识图谱扩展通道。
+     */
+    public RetrievalOutcome searchInScopeDetailed(
+            String query,
+            RetrievalScope requestedScope,
+            List<Long> excludeIds,
+            int limit,
+            RetrievalConfig config,
+            RetrievalFilters filters,
+            Boolean graphExpansionOverride) {
         RetrievalScope scope = requestedScope != null
                 ? requestedScope : RetrievalScope.unscoped();
         if (profileModelResolver == null || scope.matchNone()) {
             return searchInScopeDetailedForProfile(
                     query, scope, excludeIds, limit, config, filters,
-                    profileProvider.getActiveProfile());
+                    profileProvider.getActiveProfile(), graphExpansionOverride);
         }
         Map<Long, List<Long>> collectionIdsByProfile =
                 resolveEmbeddingProfiles(scope);
@@ -329,7 +363,8 @@ public class HybridRetrieverService {
             EmbeddingProfile profile = profileProvider.findRequiredById(
                     collectionIdsByProfile.keySet().iterator().next());
             return searchInScopeDetailedForProfile(
-                    query, scope, excludeIds, limit, config, filters, profile);
+                    query, scope, excludeIds, limit, config, filters, profile,
+                    graphExpansionOverride);
         }
 
         List<RetrievalOutcome> outcomes = new ArrayList<>();
@@ -342,7 +377,8 @@ public class HybridRetrieverService {
                         CollectionCoverageMode.EACH_COLLECTION);
             }
             RetrievalOutcome outcome = searchInScopeDetailedForProfile(
-                    query, profileScope, excludeIds, limit, config, filters, profile);
+                    query, profileScope, excludeIds, limit, config, filters, profile,
+                    graphExpansionOverride);
             if (hasIncompleteVectorBranch(outcome)) {
                 throw new EmbeddingException(
                         "A required embedding profile could not complete retrieval: "
@@ -354,6 +390,21 @@ public class HybridRetrieverService {
                 outcomes, collectionIdsByProfile.keySet(), scope, limit);
     }
 
+    private float resolveGraphWeight(Boolean graphExpansionOverride) {
+        if (graphStore == null || Boolean.FALSE.equals(graphExpansionOverride)) {
+            return 0.0f;
+        }
+        float configured = kgProperties != null && kgProperties.getRetrieval() != null
+                ? kgProperties.getRetrieval().getWeight()
+                : 0.0f;
+        if (Boolean.TRUE.equals(graphExpansionOverride)) {
+            return configured > 0.0f ? configured : 0.25f;
+        }
+        return kgProperties != null && kgProperties.isEnabled() && configured > 0.0f
+                ? configured
+                : 0.0f;
+    }
+
     private RetrievalOutcome searchInScopeDetailedForProfile(
             String query,
             RetrievalScope requestedScope,
@@ -361,7 +412,8 @@ public class HybridRetrieverService {
             int limit,
             RetrievalConfig config,
             RetrievalFilters filters,
-            EmbeddingProfile profile) {
+            EmbeddingProfile profile,
+            Boolean graphExpansionOverride) {
         long startedAt = System.nanoTime();
         RetrievalScope scope = requestedScope != null
                 ? requestedScope
@@ -397,6 +449,8 @@ public class HybridRetrieverService {
         int retrievalLimit = candidateRetrievalLimit(config, effectiveLimit);
         float vWeight = (config != null) ? (float) config.getVectorWeight() : retrieval.getVectorWeight();
         float fWeight = (config != null) ? (float) config.getFulltextWeight() : retrieval.getFulltextWeight();
+        float gWeight = resolveGraphWeight(graphExpansionOverride);
+        boolean graphActive = gWeight > 0.0f && graphStore != null;
         double minScore = config != null ? config.getMinScore() : retrieval.getMinScore();
         if (scope.coverageMode() == CollectionCoverageMode.EACH_COLLECTION) {
             validateCoverageBounds(scope, effectiveLimit);
@@ -408,8 +462,22 @@ public class HybridRetrieverService {
         }
         RetrievalBranchStage vectorStage;
         RetrievalBranchStage fulltextStage;
+        RetrievalBranchStage graphStage = null;
         List<RetrievalResult> fused;
         RetrievalBranchStage fusionStage = null;
+        CompletableFuture<BranchExecution> graphFuture = graphActive
+                ? CompletableFuture
+                        .supplyAsync(dependencyTask(() -> runGraph(
+                                query, scope, excludeIds, retrievalLimit * 2, effectiveFilters)), taskExecutor)
+                        .orTimeout(retrievalTimeoutSeconds, TimeUnit.SECONDS)
+                        .handle((value, error) -> error == null
+                                ? value
+                                : timeoutOrError(
+                                        RetrievalBranchStage.GRAPH,
+                                        graphStore.providerName(),
+                                        error,
+                                        "Graph search [" + graphStore.providerName() + "]"))
+                : null;
         if (!isFulltextAvailable(config, fulltextProvider)) {
             BranchExecution vector = CompletableFuture
                     .supplyAsync(dependencyTask(() -> runVector(
@@ -435,7 +503,24 @@ public class HybridRetrieverService {
                     fulltextProvider.getName(),
                     RetrievalBranchStage.DISABLED,
                     0L, 0, 0, null);
-            fused = vector.results();
+            if (graphFuture != null) {
+                BranchExecution graph = graphFuture.join();
+                graphStage = graph.stage();
+                long fusionStarted = System.nanoTime();
+                fused = RetrievalUtils.fuseResults(
+                        vector.results(), List.of(), graph.results(),
+                        retrievalLimit, vWeight, 0.0f, gWeight);
+                fusionStage = new RetrievalBranchStage(
+                        RetrievalBranchStage.FUSION,
+                        "weighted-rrf",
+                        RetrievalBranchStage.SUCCESS,
+                        elapsedMs(fusionStarted),
+                        vector.results().size() + graph.results().size(),
+                        fused.size(),
+                        null);
+            } else {
+                fused = vector.results();
+            }
         } else {
             CompletableFuture<BranchExecution> vectorFuture = CompletableFuture
                     .supplyAsync(dependencyTask(() -> runVector(
@@ -468,24 +553,36 @@ public class HybridRetrieverService {
                                     "Fulltext search [" + fulltextProvider.getName() + "]"));
             BranchExecution vector = vectorFuture.join();
             BranchExecution fulltext = fulltextFuture.join();
+            BranchExecution graph = graphFuture != null ? graphFuture.join() : null;
             vectorStage = vector.stage();
             fulltextStage = fulltext.stage();
+            if (graph != null) {
+                graphStage = graph.stage();
+            }
             long fusionStarted = System.nanoTime();
-            fused = RetrievalUtils.fuseResults(
-                    vector.results(), fulltext.results(), retrievalLimit, vWeight, fWeight);
+            List<RetrievalResult> graphResults = graph != null ? graph.results() : List.of();
+            fused = graph != null
+                    ? RetrievalUtils.fuseResults(
+                            vector.results(), fulltext.results(), graphResults,
+                            retrievalLimit, vWeight, fWeight, gWeight)
+                    : RetrievalUtils.fuseResults(
+                            vector.results(), fulltext.results(), retrievalLimit, vWeight, fWeight);
             fusionStage = new RetrievalBranchStage(
                     RetrievalBranchStage.FUSION,
                     "weighted-rrf",
                     RetrievalBranchStage.SUCCESS,
                     elapsedMs(fusionStarted),
-                    vector.results().size() + fulltext.results().size(),
+                    vector.results().size() + fulltext.results().size() + graphResults.size(),
                     fused.size(),
                     null);
-            log.debug("Vector search returned: {}, Fulltext({}) search returned: {}",
-                    vector.results().size(), fulltextProvider.getName(), fulltext.results().size());
+            log.debug("Vector search returned: {}, Fulltext({}) search returned: {}, Graph returned: {}",
+                    vector.results().size(), fulltextProvider.getName(), fulltext.results().size(),
+                    graphResults.size());
         }
 
-        int rawCandidates = vectorStage.candidateCount() + fulltextStage.candidateCount();
+        int rawCandidates = vectorStage.candidateCount()
+                + fulltextStage.candidateCount()
+                + (graphStage != null ? graphStage.candidateCount() : 0);
         RetrievalEmptyReasonProbe.Eligibility eligibility =
                 RetrievalEmptyReasonProbe.Eligibility.unavailable();
         if (fused.isEmpty() && emptyReasonProbe != null) {
@@ -503,6 +600,9 @@ public class HybridRetrieverService {
                 eligibility.freshDocuments(),
                 eligibility.failed(),
                 rawCandidates);
+        List<RetrievalBranchStage> stages = graphStage != null
+                ? List.of(vectorStage, fulltextStage, graphStage)
+                : List.of(vectorStage, fulltextStage);
         return new RetrievalOutcome(
                 UUID.randomUUID(),
                 fused,
@@ -510,13 +610,182 @@ public class HybridRetrieverService {
                 queryStats,
                 scopeSummary,
                 RetrievalScopeSummary.filterSummary(effectiveFilters),
-                List.of(vectorStage, fulltextStage),
+                stages,
                 fusionStage,
                 null,
                 resolved.outcomeCode(),
                 resolved.emptyReasonCode(),
                 elapsedMs(startedAt),
                 rawCandidates);
+    }
+
+    private BranchExecution runGraph(
+            String query,
+            RetrievalScope scope,
+            List<Long> excludeIds,
+            int limit,
+            RetrievalFilters filters) {
+        long startedAt = System.nanoTime();
+        GraphStore store = this.graphStore;
+        if (store == null) {
+            return disabledBranch(RetrievalBranchStage.GRAPH, "none");
+        }
+        try {
+            RagKgProperties.Retrieval cfg = kgProperties != null && kgProperties.getRetrieval() != null
+                    ? kgProperties.getRetrieval()
+                    : new RagKgProperties.Retrieval();
+            GraphExpansionRequest req = new GraphExpansionRequest(
+                    query,
+                    List.of(),
+                    toGraphScope(scope),
+                    cfg.getMaxHops(),
+                    cfg.getSeedLimit(),
+                    cfg.getDegreeCap(),
+                    cfg.getMaxNodes(),
+                    Math.min(Math.max(1, limit), cfg.getMaxEvidence()),
+                    cfg.getDeadlineMs());
+            GraphExpansionResult expansion = store.expand(req);
+            List<RetrievalResult> hydrated = hydrateGraphEvidence(
+                    expansion.evidence(), scope, excludeIds, filters, limit);
+            return new BranchExecution(
+                    new RetrievalBranchStage(
+                            RetrievalBranchStage.GRAPH,
+                            store.providerName(),
+                            RetrievalBranchStage.SUCCESS,
+                            elapsedMs(startedAt),
+                            expansion.evidence().size(),
+                            hydrated.size(),
+                            null),
+                    hydrated);
+        } catch (Exception e) {
+            log.warn("Graph search [{}] failed, falling back cleanly: {}",
+                    store.providerName(), e.getMessage());
+            return new BranchExecution(
+                    new RetrievalBranchStage(
+                            RetrievalBranchStage.GRAPH,
+                            store.providerName(),
+                            RetrievalBranchStage.ERROR,
+                            elapsedMs(startedAt),
+                            0,
+                            0,
+                            normalizeErrorCode(e)),
+                    List.of());
+        }
+    }
+
+    private static GraphRetrievalScope toGraphScope(RetrievalScope scope) {
+        if (scope == null || scope.matchNone()) {
+            return GraphRetrievalScope.matchNoneScope();
+        }
+        GraphRetrievalScope.CollectionFilter filter = switch (scope.collectionFilter()) {
+            case NONE -> GraphRetrievalScope.CollectionFilter.NONE;
+            case ANY_ASSIGNED -> GraphRetrievalScope.CollectionFilter.ANY_ASSIGNED;
+            case SELECTED -> GraphRetrievalScope.CollectionFilter.SELECTED;
+        };
+        return new GraphRetrievalScope(
+                filter,
+                scope.collectionIds(),
+                scope.documentIds(),
+                scope.documentType(),
+                false);
+    }
+
+    private List<RetrievalResult> hydrateGraphEvidence(
+            List<GraphEvidenceRef> refs,
+            RetrievalScope scope,
+            List<Long> excludeIds,
+            RetrievalFilters filters,
+            int limit) {
+        if (refs == null || refs.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> excludeSet = excludeIds == null || excludeIds.isEmpty()
+                ? Set.of() : new HashSet<>(excludeIds);
+        List<Long> docIds = refs.stream()
+                .map(GraphEvidenceRef::documentId)
+                .filter(id -> !excludeSet.contains(id))
+                .distinct()
+                .toList();
+        if (docIds.isEmpty()) {
+            return List.of();
+        }
+        RetrievalScopeSql.Fragment scopeFrag =
+                RetrievalScopeSql.buildDocumentOnly(scope, filters);
+        String sql = "SELECT c.document_id, c.chunk_index, c.chunk_text, "
+                + "d.document_revision AS evidence_revision, "
+                + "d.content_hash AS evidence_content_hash, "
+                + "'KEYWORD' AS evidence_index_kind, "
+                + "NULL::bigint AS evidence_profile_id, "
+                + "s.local_index_generation AS evidence_generation, "
+                + "s.chunker_version AS evidence_chunker, "
+                + "(COALESCE(d.metadata, '{}'::jsonb) || jsonb_build_object('title', d.title, 'documentType', d.document_type)) AS metadata, "
+                + "d.collection_id AS collection_id, "
+                + "col.collection_key AS collection_key, "
+                + "d.title AS document_title, d.source AS document_source, "
+                + "d.original_filename AS original_filename "
+                + "FROM rag_document_chunks c "
+                + "JOIN rag_document_local_index_state s ON s.document_id = c.document_id "
+                + "JOIN rag_documents d ON d.id = c.document_id "
+                + "LEFT JOIN rag_collection col ON col.id = d.collection_id "
+                + "WHERE c.document_id = ANY (?) "
+                + "AND s.local_index_status = 'READY' "
+                + "AND s.content_hash = d.content_hash "
+                + "AND d.enabled = TRUE "
+                + "AND d.source_deleted_at IS NULL "
+                + "AND (d.collection_id IS NULL OR (col.deleted = FALSE AND col.enabled = TRUE AND col.purged_at IS NULL)) "
+                + scopeFrag.sql();
+        List<Object> args = new ArrayList<>();
+        args.add(new SqlArrayValue("bigint", docIds.toArray(new Long[0])));
+        args.addAll(scopeFrag.args());
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, args.toArray());
+        Map<String, Map<String, Object>> rowByKey = new LinkedHashMap<>();
+        for (Map<String, Object> row : rows) {
+            long docId = ((Number) row.get("document_id")).longValue();
+            int chunkIdx = ((Number) row.get("chunk_index")).intValue();
+            rowByKey.putIfAbsent(docId + ":" + chunkIdx, row);
+            rowByKey.putIfAbsent(docId + ":*", row);
+        }
+        List<RetrievalResult> out = new ArrayList<>();
+        for (GraphEvidenceRef ref : refs) {
+            if (excludeSet.contains(ref.documentId())) {
+                continue;
+            }
+            Map<String, Object> row = rowByKey.get(ref.documentId() + ":" + ref.chunkIndex());
+            if (row == null) {
+                row = rowByKey.get(ref.documentId() + ":*");
+            }
+            if (row == null) {
+                continue;
+            }
+            RetrievalResult r = new RetrievalResult();
+            r.setDocumentId(String.valueOf(row.get("document_id")));
+            r.setChunkText((String) row.get("chunk_text"));
+            r.setScore(ref.score());
+            r.setVectorScore(0.0);
+            r.setFulltextScore(0.0);
+            r.setChunkIndex(((Number) row.get("chunk_index")).intValue());
+            Map<String, Object> meta = new LinkedHashMap<>();
+            Object rawMeta = row.get("metadata");
+            if (rawMeta instanceof Map<?, ?> m) {
+                for (Map.Entry<?, ?> entry : m.entrySet()) {
+                    meta.put(String.valueOf(entry.getKey()), entry.getValue());
+                }
+            }
+            meta.put("graphMinHop", ref.minHop());
+            if (!ref.matchedEntities().isEmpty()) {
+                meta.put("graphEntities", ref.matchedEntities());
+            }
+            if (!ref.matchedPredicates().isEmpty()) {
+                meta.put("graphPredicates", ref.matchedPredicates());
+            }
+            r.setMetadata(meta);
+            RetrievalResultProvenance.applyDocumentFields(r, row);
+            out.add(r);
+            if (out.size() >= limit) {
+                break;
+            }
+        }
+        return out;
     }
 
     private RetrievalOutcome searchEachCollection(

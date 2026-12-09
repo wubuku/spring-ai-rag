@@ -660,6 +660,9 @@ Real LLM 10/10
   令牌 TTL 可配置。见 [MCP Server](mcp-server-zh-CN.md) 与
   [验证基线 §10](verification-baseline-zh-CN.md)。
 - 并发控制不使用应用显式悲观锁；`scripts/verify-no-pessimistic-locks.sh` 是回归门禁。
+- DDDML 两层存储（`rag.domain-model.enabled=false`）与纯 PostgreSQL 邻接表知识图谱
+  （`rag.kg.enabled=false`）均默认关闭；V93 新增 8 张 `TENANT_PRIVATE` RLS 强制隔离表，
+  MCP 只读工具默认绕过图谱扩展。
 - OpenClaw 的 `TOOLS.md`、`MEMORY.md`、`memory/`、`HEARTBEAT.md` 等是本地状态，不属于项目文档体系。
 - 项目级 Skills 位于 `.agents/skills/`，工作流可以引用本文，但不复制项目事实。
 

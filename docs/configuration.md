@@ -2164,3 +2164,37 @@ rag:
 
 The endpoint is fixed at `/mcp` with `spring.ai.mcp.server.protocol=STREAMABLE`,
 `type=SYNC`, and `tool-callback-converter=false`; the legacy `/sse` transport is not provided.
+
+---
+
+## DDDML Domain Model & PostgreSQL Knowledge Graph
+
+Both subsystems are **disabled by default** (`false`) so existing deployments observe
+zero schema, endpoint, or retrieval behavior changes until explicitly enabled.
+
+### DDDML Two-Layer Storage (`rag.domain-model.*`)
+
+| Property | Env Var | Default | Description |
+| --- | --- | --- | --- |
+| `rag.domain-model.enabled` | `RAG_DOMAIN_MODEL_ENABLED` | `false` | Registers `POST /api/v1/rag/domain-models/dddml/sync` and `POST /api/v1/rag/domain-models/dddml/delete-by-file` |
+| `rag.domain-model.max-yaml-bytes` | `RAG_DOMAIN_MODEL_MAX_YAML_BYTES` | `524288` | Maximum raw DDDML YAML payload size per request (512 KiB) |
+| `rag.domain-model.max-nesting-depth` | `RAG_DOMAIN_MODEL_MAX_NESTING_DEPTH` | `32` | Maximum YAML nesting depth (JSON-compatible subset only; anchors/aliases/merge keys/custom tags are rejected fail-closed) |
+| `rag.domain-model.max-units-per-file` | `RAG_DOMAIN_MODEL_MAX_UNITS_PER_FILE` | `500` | Upper bound on decomposed Layer-2 units per DDDML file |
+
+### PostgreSQL Knowledge Graph (`rag.kg.*`)
+
+| Property | Env Var | Default | Description |
+| --- | --- | --- | --- |
+| `rag.kg.enabled` | `RAG_KG_ENABLED` | `false` | Enables PostgreSQL adjacency-list graph projection and third-channel graph retrieval |
+| `rag.kg.retrieval.weight` | `RAG_KG_RETRIEVAL_WEIGHT` | `0.0` | Graph channel weight in 3-channel Reciprocal Rank Fusion (vector + fulltext + graph) |
+| `rag.kg.retrieval.max-hops` | `RAG_KG_RETRIEVAL_MAX_HOPS` | `2` | Maximum recursive CTE traversal depth (`1` or `2`) |
+| `rag.kg.retrieval.seed-limit` | `RAG_KG_RETRIEVAL_SEED_LIMIT` | `8` | Maximum seed terms matched against entity names/aliases per query |
+| `rag.kg.retrieval.degree-cap` | `RAG_KG_RETRIEVAL_DEGREE_CAP` | `12` | Per-frontier-node edge fan-out cap during traversal |
+| `rag.kg.retrieval.max-nodes` | `RAG_KG_RETRIEVAL_MAX_NODES` | `64` | Maximum visited entity nodes per expansion query |
+| `rag.kg.retrieval.max-evidence` | `RAG_KG_RETRIEVAL_MAX_EVIDENCE` | `20` | Maximum evidence document/chunk references returned per expansion |
+| `rag.kg.retrieval.deadline-ms` | `RAG_KG_RETRIEVAL_DEADLINE_MS` | `150` | Statement timeout guardrail for graph expansion queries (ms) |
+| `rag.kg.worker.enabled` | `RAG_KG_WORKER_ENABLED` | `false` | Enables background lease-based `rag_kg_extraction_job` worker (CAS claim, no `FOR UPDATE`) |
+| `rag.kg.worker.poll-interval-ms` | `RAG_KG_WORKER_POLL_INTERVAL_MS` | `5000` | Polling interval for `KgProjectionJobWorker` (ms) |
+| `rag.kg.worker.batch-size` | `RAG_KG_WORKER_BATCH_SIZE` | `10` | Maximum jobs claimed per worker tick |
+| `rag.kg.worker.lease-seconds` | `RAG_KG_WORKER_LEASE_SECONDS` | `120` | Lease duration for claimed KG projection jobs (seconds) |
+| `rag.kg.worker.max-attempts` | `RAG_KG_WORKER_MAX_ATTEMPTS` | `5` | Maximum retry attempts before marking a job `FAILED` |

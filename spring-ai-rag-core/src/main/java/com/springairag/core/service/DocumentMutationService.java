@@ -79,6 +79,7 @@ public class DocumentMutationService {
     private final ObjectMapper objectMapper;
     private KeywordIndexPersistenceService keywordIndexPersistenceService; // optional-claim: KeywordIndexPersistenceService 是无条件 @Service，null 臂只在不走 Spring 装配的构造路径可达；守卫真正的职责是"本次改动不涉及本地索引"（文档禁用或策略为 SKIP）时不做协调
     private ExternalAddressRetirementService addressRetirementService; // optional-claim: ExternalAddressRetirementService 是无条件 @Service，null 臂只在不走 Spring 装配的构造路径可达；守卫真正的职责是退役校验缺席时放行——它防的是"已退役的外部地址被重新写活"，属于可跳过的旁路而非写入前置条件
+    private com.springairag.core.kg.KgInvalidationHook kgInvalidationHook; // optional-claim: 仅在 rag.kg.enabled=true 装配，默认关闭时 null 臂不执行 KG 失效
 
     public DocumentMutationService(
             RagDocumentRepository documentRepository,
@@ -115,6 +116,12 @@ public class DocumentMutationService {
     void setAddressRetirementService(
             ExternalAddressRetirementService addressRetirementService) {
         this.addressRetirementService = addressRetirementService;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setKgInvalidationHook(
+            com.springairag.core.kg.KgInvalidationHook kgInvalidationHook) {
+        this.kgInvalidationHook = kgInvalidationHook;
     }
 
     public CreatedLocal createLocal(
@@ -657,6 +664,9 @@ public class DocumentMutationService {
                 "DELETE FROM rag_user_feedback_document "
                         + "WHERE document_id = ?",
                 documentId);
+        if (kgInvalidationHook != null) {
+            kgInvalidationHook.invalidateDocumentInCurrentTransaction(documentId);
+        }
     }
 
     public ExternalDocumentUpsertResponse upsertExternal(
@@ -941,6 +951,127 @@ public class DocumentMutationService {
             long collectionId,
             String namespace) {
         return allocateSourceSequence(collectionId, namespace);
+    }
+
+    /**
+     * Normalize and validate a caller-supplied sourceNamespace using the same rules as external APIs.
+     */
+    public String normalizeSourceNamespace(String value) {
+        return normalizeNamespace(value);
+    }
+
+    /**
+     * Upsert an external document (raw or json-record) inside the caller's active database transaction.
+     * Callers MUST invoke {@link #completeAfterCommit(List)} after the transaction commits.
+     */
+    public InTransactionMutationResult upsertExternalInCurrentTransaction(
+            Long collectionId,
+            String collectionKey,
+            String namespace,
+            String externalId,
+            String sourceRevision,
+            String expectedSourceRevision,
+            String title,
+            String content,
+            String source,
+            String documentType,
+            Map<String, Object> metadata,
+            JsonNode payload,
+            boolean jsonRecord,
+            EmbeddingPolicy policy,
+            String origin) {
+        ExternalPrepared prepared = upsertExternalInTransaction(
+                collectionId,
+                collectionKey,
+                normalizeNamespace(namespace),
+                requireText(externalId, "externalId", 255),
+                normalizeOptional(sourceRevision),
+                normalizeOptional(expectedSourceRevision),
+                requireText(title, "title", 255),
+                requireContent(content, "content", 1_000_000),
+                normalizeOptional(source),
+                jsonRecord ? RagDocument.JSON_RECORD : normalizeDocumentType(documentType),
+                normalizeMetadata(metadata),
+                payload == null ? null : payload.deepCopy(),
+                jsonRecord,
+                policy == null ? EmbeddingPolicy.SKIP : policy,
+                origin);
+        return new InTransactionMutationResult(
+                prepared.documentId(),
+                prepared.action(),
+                prepared.documentRevision(),
+                prepared.versionNumber(),
+                prepared.contentChanged(),
+                prepared.payloadChanged(),
+                prepared.dispatch(),
+                prepared.policy());
+    }
+
+    /**
+     * Tombstone an external document inside the caller's active database transaction.
+     * Returns null if the document does not exist.
+     */
+    public InTransactionTombstoneResult tombstoneExternalInCurrentTransaction(
+            Long collectionId,
+            String namespace,
+            String externalId,
+            String sourceRevision,
+            String expectedSourceRevision,
+            boolean jsonRecord) {
+        String normalizedNamespace = normalizeNamespace(namespace);
+        String normalizedExternalId = requireText(externalId, "externalId", 255);
+        RagDocument document = documentRepository
+                .findByCollectionIdAndSourceNamespaceAndExternalId(
+                        collectionId, normalizedNamespace, normalizedExternalId)
+                .orElse(null);
+        if (document == null) {
+            return null;
+        }
+        requireKind(document, jsonRecord);
+        String currentRevision = normalizeOptional(document.getSourceRevision());
+        validateExplicitExpectedSourceRevision(
+                jsonRecord, currentRevision, normalizeOptional(expectedSourceRevision));
+        boolean alreadyTombstoned = !Boolean.TRUE.equals(document.getEnabled())
+                && document.getSourceDeletedAt() != null;
+        if (alreadyTombstoned) {
+            return new InTransactionTombstoneResult(document.getId(), "UNCHANGED");
+        }
+        reserveCollections(collectionId);
+        long mutationSequence = allocateSourceSequence(collectionId, normalizedNamespace);
+        requireAddressNotRetired(collectionId, normalizedNamespace, normalizedExternalId);
+        String effectiveRevision = normalizeOptional(sourceRevision);
+        if (effectiveRevision == null || Objects.equals(effectiveRevision, currentRevision)) {
+            effectiveRevision = "tombstone-" + mutationSequence;
+        }
+        document.setEnabled(false);
+        document.setDisabledAt(null);
+        document.setSourceDeletedAt(LocalDateTime.now());
+        document.setSourceRevision(effectiveRevision);
+        document.setSourceMutationSequence(mutationSequence);
+        document.setDeletionOrigin("SOURCE");
+        document.setReconciliationTombstoneRunId(null);
+        incrementRevision(document);
+        document = documentRepository.saveAndFlush(document);
+        versionService.forceRecordVersion(
+                document, "TOMBSTONE", "External source tombstoned the document");
+        dispatchService.markNotRequestedInCurrentTransaction(document);
+        dispatchService.cancelActiveInCurrentTransaction(document.getId());
+        purgeDerivedIndexes(document);
+        return new InTransactionTombstoneResult(document.getId(), "DELETED");
+    }
+
+    /**
+     * Execute post-commit embedding completion for any SYNC mutations prepared in a batch transaction.
+     */
+    public void completeAfterCommit(List<InTransactionMutationResult> results) {
+        if (results == null || results.isEmpty()) {
+            return;
+        }
+        for (InTransactionMutationResult item : results) {
+            if (item != null && item.dispatch() != null && item.policy() == EmbeddingPolicy.SYNC) {
+                dispatchService.completeAfterCommit(item.dispatch());
+            }
+        }
     }
 
     public ExternalDocumentDeleteResponse tombstoneExternal(
@@ -1758,6 +1889,9 @@ public class DocumentMutationService {
         if (keywordIndexPersistenceService != null) {
             keywordIndexPersistenceService.markNotRequested(document);
         }
+        if (kgInvalidationHook != null) {
+            kgInvalidationHook.invalidateDocumentInCurrentTransaction(document.getId());
+        }
     }
 
     private DocumentMutationResponse finish(Prepared prepared) {
@@ -1957,6 +2091,22 @@ public class DocumentMutationService {
             String error,
             UUID embeddingJobId,
             String errorCode) {
+    }
+
+    public record InTransactionMutationResult(
+            long documentId,
+            String action,
+            long documentRevision,
+            int versionNumber,
+            boolean contentChanged,
+            boolean payloadChanged,
+            EmbeddingDispatchService.Result dispatch,
+            EmbeddingPolicy policy) {
+    }
+
+    public record InTransactionTombstoneResult(
+            long documentId,
+            String action) {
     }
 
     private record Prepared(

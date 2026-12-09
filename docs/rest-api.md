@@ -98,7 +98,7 @@ fails on an unregistered endpoint or missing evidence.
 Every **POST / PUT / PATCH / DELETE** endpoint—including read-only search POSTs—is
 registered in [`scripts/testdata/write-endpoints.json`](../scripts/testdata/write-endpoints.json)
 with its duplicate-submission semantics. This is executable, not documentation-only:
-`scripts/verify-write-endpoint-idempotency.mjs` extracts 116 write endpoints (including
+`scripts/verify-write-endpoint-idempotency.mjs` extracts 118 write endpoints (including
 the demo chat endpoints under `demos/`) from controller sources and checks each entry's
 classification, conflict semantics, duplicate outcome, and source evidence. A new
 unregistered write endpoint, a stale entry, a vanished evidence token, or a source that
@@ -107,8 +107,8 @@ declares `Idempotency-Key` but is registered as read-only fails the gate.
 | Classification | Count | Duplicate-submission semantics |
 |---|---|---|
 | `header-key` | 13 | Supports `Idempotency-Key`; same key + same request replays, same key + different request `409 IDEMPOTENCY_KEY_REUSED`; a concurrent duplicate may get `409` (Collection write-slot CAS or same-key in progress) and replays on retry with the same key |
-| `unique-key` | 15 | Business unique constraint or idempotent upsert converges to one row |
-| `cas` | 8 | `expectedDocumentRevision` / `sourceRevision` conditional write; loser gets `409` |
+| `unique-key` | 16 | Business unique constraint or idempotent upsert converges to one row |
+| `cas` | 9 | `expectedDocumentRevision` / `sourceRevision` conditional write; loser gets `409` |
 | `state-guard` | 41 | State machine / terminal guard returns current state or `409`; no repeated side effect |
 | `read-only` | 10 | No business row; at most repeated reads or model billing |
 | `caller-responsibility` | 29 | Non-idempotent; may create a row or bill twice; the contract assigns dedupe to the caller |
@@ -1854,6 +1854,8 @@ Optional `payloadContains` must be a non-empty JSON object. It uses PostgreSQL
 `jsonb @>` exact subtree containment and is pushed into vector, pg_trgm,
 English FTS, and pg_jieba candidate SQL. Defaults limit it to 16 KiB and depth
 8; arrays follow PostgreSQL JSONB containment semantics.
+Optional boolean `includeGraphExpansion` (default `false`) opts the search into
+the PostgreSQL knowledge-graph expansion channel when `rag.kg.enabled=true`.
 
 With `RAG_JSON_AGENT_TOOL_ENABLED=true`, `AGENT` mode also registers
 `searchJsonRecords`. The model may provide only `query`, optional
@@ -1906,6 +1908,24 @@ internal IDs. An embedding-provider failure does not roll back the accepted
 external Record: identity, source revision, payload, enabled state, and
 document revision remain committed while the derived job independently enters
 `FAILED`.
+
+### DDDML domain-model sync (disabled by default)
+
+Setting `RAG_DOMAIN_MODEL_ENABLED=true` (`rag.domain-model.enabled=true`) registers
+two DDDML domain-model write endpoints:
+
+```text
+POST /api/v1/rag/domain-models/dddml/sync
+POST /api/v1/rag/domain-models/dddml/delete-by-file
+```
+
+- `/sync` parses the JSON-compatible YAML subset (fail-closed on anchors, aliases,
+  merge keys, or custom tags), persists the raw YAML as Layer 1 (`documentType=dddml-yaml`,
+  `embeddingPolicy=SKIP`), decomposes domain units into Layer-2 `json-record` documents,
+  tombstones removed units, and runs deterministic KG projection (when `rag.kg.enabled=true`)
+  in a single PostgreSQL transaction.
+- `/delete-by-file` tombstones both the Layer-1 file document and all associated
+  Layer-2 unit records with CAS revision checks and cleans up projected graph evidence.
 
 <a id="external-documents-idempotent-synchronization"></a>
 

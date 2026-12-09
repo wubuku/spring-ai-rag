@@ -283,6 +283,10 @@
         ],
         [
           "com.springairag.core.controller",
+          "com.springairag.core.domainmodel"
+        ],
+        [
+          "com.springairag.core.controller",
           "com.springairag.core.embeddingjob"
         ],
         [
@@ -438,6 +442,30 @@
           "com.springairag.core.tenant"
         ],
         [
+          "com.springairag.core.domainmodel",
+          "com.springairag.core.config"
+        ],
+        [
+          "com.springairag.core.domainmodel",
+          "com.springairag.core.entity"
+        ],
+        [
+          "com.springairag.core.domainmodel",
+          "com.springairag.core.kg"
+        ],
+        [
+          "com.springairag.core.domainmodel",
+          "com.springairag.core.security"
+        ],
+        [
+          "com.springairag.core.domainmodel",
+          "com.springairag.core.service"
+        ],
+        [
+          "com.springairag.core.domainmodel",
+          "com.springairag.core.util"
+        ],
+        [
           "com.springairag.core.embeddingjob",
           "com.springairag.core.chat"
         ],
@@ -572,6 +600,18 @@
         [
           "com.springairag.core.http",
           "com.springairag.core.skill"
+        ],
+        [
+          "com.springairag.core.kg",
+          "com.springairag.core.config"
+        ],
+        [
+          "com.springairag.core.kg",
+          "com.springairag.core.retrieval"
+        ],
+        [
+          "com.springairag.core.kg",
+          "com.springairag.core.tenant"
         ],
         [
           "com.springairag.core.metrics",

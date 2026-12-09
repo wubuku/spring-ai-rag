@@ -17,6 +17,7 @@ public record RetrievalBranchStage(
 
     public static final String VECTOR = "VECTOR";
     public static final String FULLTEXT = "FULLTEXT";
+    public static final String GRAPH = "GRAPH";
     public static final String FUSION = "FUSION";
     public static final String RERANK = "RERANK";
 

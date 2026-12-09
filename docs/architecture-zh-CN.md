@@ -1136,6 +1136,33 @@ hash，操作按 owner 隔离、可恢复且有界。审计日志不由普通擦
 配置与运行语义见[多租户配置](configuration-zh-CN.md#多租户配置-wp5)；
 安全边界与残余风险见[安全边界](security-boundary-zh-CN.md)。
 
+## 10. DDDML 两层存储与 PostgreSQL 知识图谱
+
+当显式开启 `rag.domain-model.enabled=true` 和/或 `rag.kg.enabled=true` 时，系统在既有
+PostgreSQL 底座之上增加两层扩展能力，不引入外部图数据库：
+
+1. **DDDML 两层存储（`DddmlSyncService`）**：
+   - **安全 JSON 子集 YAML 解析（`DddmlYamlParser`）**：仅解析 JSON 兼容的 YAML 基础数据子集
+     （映射、序列、标量），对锚点（`&`）、别名（`*`）、merge key（`<<`）和自定义标签 fail-closed 拒绝。
+   - **Layer 1（原文存档）**：经 `DocumentMutationService` 写入单条 `documentType=dddml-yaml` 文档
+     （`externalId=dddml:file:<normalizedPath>`，固定 `embeddingPolicy=SKIP`，不产生分块与向量成本），
+     保存原始 YAML 与 `fileSha256`。
+   - **Layer 2（拆解语义单元）**：由 `DddmlUnitDecomposer` 拆解为 `json-record` 文档
+     （`aggregate`、`entity`、`valueObject`、`service`、`enumObject`、`configuration`），具备确定性
+     `externalId=dddml:unit:<path>:<kind>:<name>`、结构化 JSONB payload 与自然语言 `retrievalText`。
+     单文件内 Layer-1、Layer-2 写入、已移除单元 tombstone 及确定性图谱投影在同一 PostgreSQL 事务中原子提交。
+2. **纯 PostgreSQL 邻接表知识图谱（`V93` 与 `GraphStore` SPI）**：
+   - **表结构与多租户**：`V93__add_pg_knowledge_graph.sql` 新增 8 张 `TENANT_PRIVATE` 表
+     （`rag_kg_entity`、`rag_kg_entity_alias`、`rag_kg_entity_mention`、`rag_kg_fact`、
+     `rag_kg_fact_evidence`、`rag_kg_extraction_state`、`rag_kg_extraction_job`、`rag_kg_schema_type`），
+     全部纳入 `TenantTableCatalog` 并开启 `ENABLE`/`FORCE` RLS（`tenant_isolation`）、按
+     `(tenant_id, collection_id, ...)` 复合隔离，同时接入 `CollectionPurgeService` 同步与异步逆向清理。
+   - **遍历与检索融合**：`PostgresAdjacencyGraphStore` 通过有界 1–2 跳 `WITH RECURSIVE` CTE 实现
+     `GraphStore` SPI，每跳下推 Collection/文档 ACL，并施加 `degreeCap`、`maxNodes` 与 `statement_timeout`
+     护栏。开启后 `HybridRetrieverService` 通过三通道 RRF（向量 + 全文 + 图谱，`RetrievalBranchStage.GRAPH`）
+     融合召回，所有图谱证据经 `EvidenceSnapshotGuard` 实时回表校验，MCP 只读工具默认绕过图谱扩展
+     （`RagMcpTools` 固定传 `includeGraphExpansion=false`）。
+
 ## 附录：技术栈
 
 | 组件 | 技术 | 版本 |

@@ -83,6 +83,7 @@ ALL_SUITES=(
   "external-cas:DocumentMutationExternalCasPostgresIntegrationTest"
   "derived-cleanup:TombstoneDerivedIndexCleanupPostgresIntegrationTest"
   "prefilter-routing:PrefilterRoutingPostgresIntegrationTest"
+  "dddml-kg:DddmlSyncAndKgPostgresIntegrationTest"
 )
 
 SELECTED="${1:-}"

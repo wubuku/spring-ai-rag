@@ -1765,6 +1765,9 @@ mvn -o -pl spring-ai-rag-core -am test \
 mvn -o -pl spring-ai-rag-core -am test \
   -Dprefilter-routing.it.enabled=true \
   -Dtest=PrefilterRoutingPostgresIntegrationTest
+mvn -o -pl spring-ai-rag-core -am test \
+  -Ddddml-kg.it.enabled=true \
+  -Dtest=DddmlSyncAndKgPostgresIntegrationTest
 ```
 
 ### 跑完整个门控清单

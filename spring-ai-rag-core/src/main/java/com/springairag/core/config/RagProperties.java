@@ -35,8 +35,10 @@ import com.springairag.core.properties.RagApiKeyProvisioningProperties;
 import com.springairag.core.properties.RagApiKeyExpiryAlertProperties;
 import com.springairag.core.properties.RagAdmissionProperties;
 import com.springairag.core.properties.RagAssistantProfileProperties;
+import com.springairag.core.properties.RagDomainModelProperties;
 import com.springairag.core.properties.RagEmbedWidgetProperties;
 import com.springairag.core.properties.RagImportJobProperties;
+import com.springairag.core.properties.RagKgProperties;
 import com.springairag.core.properties.EmbeddingCircuitBreakerProperties;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -137,6 +139,10 @@ public class RagProperties {
             new RagImportJobProperties();
     private final RagEmbedWidgetProperties embedWidget =
             new RagEmbedWidgetProperties();
+    private final RagDomainModelProperties domainModel =
+            new RagDomainModelProperties();
+    private final RagKgProperties kg =
+            new RagKgProperties();
 
     public RagEmbeddingProperties getEmbedding() {
         return embedding;
@@ -292,5 +298,13 @@ public class RagProperties {
 
     public RagEmbedWidgetProperties getEmbedWidget() {
         return embedWidget;
+    }
+
+    public RagDomainModelProperties getDomainModel() {
+        return domainModel;
+    }
+
+    public RagKgProperties getKg() {
+        return kg;
     }
 }

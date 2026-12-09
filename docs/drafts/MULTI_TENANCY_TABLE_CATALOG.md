@@ -113,6 +113,14 @@
 | 85 | `rag_embed_widgets` | 租户私有 | 是（V92 自带） | 是 | `V92__add_embed_widgets.sql` | 1 | 17 | 1 | 0 | V92 公开嵌入式对话组件配置，含 Origin 白名单与公开层过滤，按租户强制 RLS 隔离 | POOL_NONE |
 | 86 | `rag_embed_widget_directory` | 平台全局 | 否 | 否 | `V92__add_embed_widgets.sql` | 1 | 4 | 0 | 0 | V92 公开 Widget 按 widget_key 精确路由到 tenant_id 的目录索引，路由早于租户解析，无 RLS | "app 只读精确查找；管理端同步写入" |
 | 87 | `rag_embed_widget_quota_window` | 平台全局 | 否 | 否 | `V92__add_embed_widgets.sql` | 1 | 7 | 0 | 0 | V92 公开 Widget 每日 Token 子配额窗口账本，与 V84 rag_tenant_quota_window 同类，CAS 原子结算 | "app 读写：预留/结算 CAS" |
+| 88 | `rag_kg_predicate` | 租户私有 | 是（V93 自带） | 是 | `V93__add_pg_knowledge_graph.sql` | 1 | 7 | 1 | 0 | V93 KG 受控谓词词表，按租户强制 RLS 隔离 | POOL_NONE |
+| 89 | `rag_kg_entity` | 租户私有 | 是（V93 自带） | 是 | `V93__add_pg_knowledge_graph.sql` | 1 | 10 | 2 | 1 | V93 KG 实体表，按租户与 Collection 双重隔离并强制 RLS | POOL_NONE |
+| 90 | `rag_kg_entity_alias` | 租户私有 | 是（V93 自带） | 是 | `V93__add_pg_knowledge_graph.sql` | 1 | 8 | 1 | 1 | V93 KG 实体别名索引表，按租户强制 RLS 隔离 | POOL_NONE |
+| 91 | `rag_kg_fact` | 租户私有 | 是（V93 自带） | 是 | `V93__add_pg_knowledge_graph.sql` | 1 | 12 | 2 | 2 | V93 KG 有向事实边表，按租户与 Collection 隔离并强制 RLS | POOL_NONE |
+| 92 | `rag_kg_fact_evidence` | 租户私有 | 是（V93 自带） | 是 | `V93__add_pg_knowledge_graph.sql` | 1 | 11 | 1 | 2 | V93 KG 事实证据锚点表（锚定文档与 revision），按租户强制 RLS 隔离 | POOL_NONE |
+| 93 | `rag_kg_entity_mention` | 租户私有 | 是（V93 自带） | 是 | `V93__add_pg_knowledge_graph.sql` | 1 | 9 | 1 | 2 | V93 KG 实体文档提及表，按租户强制 RLS 隔离 | POOL_NONE |
+| 94 | `rag_kg_extraction_state` | 租户私有 | 是（V93 自带） | 是 | `V93__add_pg_knowledge_graph.sql` | 1 | 12 | 1 | 1 | V93 KG 文档级单行投射状态表（原子切换），按租户强制 RLS 隔离 | POOL_NONE |
+| 95 | `rag_kg_extraction_job` | 租户私有 | 是（V93 自带） | 是 | `V93__add_pg_knowledge_graph.sql` | 1 | 17 | 1 | 1 | V93 KG 异步投射任务队列（CAS + lease，无悲观锁），按租户强制 RLS 隔离 | POOL_NONE |
 
 ## 3. 已知例外与 WP2 落地要求
 

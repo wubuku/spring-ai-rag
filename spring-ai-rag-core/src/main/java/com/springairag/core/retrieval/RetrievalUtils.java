@@ -165,22 +165,51 @@ public final class RetrievalUtils {
             List<RetrievalResult> vectorResults,
             List<RetrievalResult> fulltextResults,
             int limit, float vectorWeight, float fulltextWeight) {
+        return fuseResults(
+                vectorResults,
+                fulltextResults,
+                List.of(),
+                limit,
+                vectorWeight,
+                fulltextWeight,
+                0.0f);
+    }
+
+    /**
+     * Fuses vector, fulltext, and optional knowledge-graph retrieval results using scaled weighted RRF.
+     *
+     * <p>When {@code graphWeight == 0.0f} (or {@code graphResults} is empty), the output is
+     * identical to the 2-channel {@link #fuseResults(List, List, int, float, float)} overload.
+     */
+    public static List<RetrievalResult> fuseResults(
+            List<RetrievalResult> vectorResults,
+            List<RetrievalResult> fulltextResults,
+            List<RetrievalResult> graphResults,
+            int limit,
+            float vectorWeight,
+            float fulltextWeight,
+            float graphWeight) {
 
         validateWeight("vectorWeight", vectorWeight);
         validateWeight("fulltextWeight", fulltextWeight);
+        validateWeight("graphWeight", graphWeight);
         if (limit <= 0) {
             return List.of();
         }
         if (vectorResults == null) vectorResults = List.of();
         if (fulltextResults == null) fulltextResults = List.of();
+        if (graphResults == null) graphResults = List.of();
 
         Map<String, MergedEntry> merged = new LinkedHashMap<>();
         // 权重为 0 表示该通道不参与融合：不能把它的候选以 0 分带入结果集。
         if (vectorWeight > 0.0f) {
-            mergeChannel(merged, vectorResults, vectorWeight, true);
+            mergeChannel(merged, vectorResults, vectorWeight, FusionChannel.VECTOR);
         }
         if (fulltextWeight > 0.0f) {
-            mergeChannel(merged, fulltextResults, fulltextWeight, false);
+            mergeChannel(merged, fulltextResults, fulltextWeight, FusionChannel.FULLTEXT);
+        }
+        if (graphWeight > 0.0f && !graphResults.isEmpty()) {
+            mergeChannel(merged, graphResults, graphWeight, FusionChannel.GRAPH);
         }
 
         return merged.values().stream()
@@ -190,11 +219,23 @@ public final class RetrievalUtils {
                 .toList();
     }
 
+    private enum FusionChannel {
+        VECTOR("vector"),
+        FULLTEXT("fulltext"),
+        GRAPH("graph");
+
+        final String label;
+
+        FusionChannel(String label) {
+            this.label = label;
+        }
+    }
+
     private static void mergeChannel(
             Map<String, MergedEntry> merged,
             List<RetrievalResult> results,
             float weight,
-            boolean vectorChannel) {
+            FusionChannel channel) {
         List<RetrievalResult> ranked = results.stream()
                 .filter(result -> result != null)
                 .sorted(CHANNEL_ORDER)
@@ -203,8 +244,7 @@ public final class RetrievalUtils {
             RetrievalResult result = ranked.get(index);
             String key = identityKey(result);
             if (key == null) {
-                key = "unidentified:" + (vectorChannel ? "vector:" : "fulltext:")
-                        + index;
+                key = "unidentified:" + channel.label + ":" + index;
             }
             MergedEntry entry = merged.computeIfAbsent(
                     key, ignored -> new MergedEntry(result));
@@ -213,18 +253,23 @@ public final class RetrievalUtils {
             if (previous != null && current != null && !previous.compatibleEvidence(current)) {
                 throw com.springairag.core.chat.EvidenceSnapshotGuard.conflict();
             }
-            if (vectorChannel) {
+            if (channel == FusionChannel.VECTOR) {
                 if (entry.vectorSeen) {
                     continue;
                 }
                 entry.vectorSeen = true;
                 entry.vectorScore = result.getScore();
-            } else {
+            } else if (channel == FusionChannel.FULLTEXT) {
                 if (entry.fulltextSeen) {
                     continue;
                 }
                 entry.fulltextSeen = true;
                 entry.fulltextScore = result.getScore();
+            } else {
+                if (entry.graphSeen) {
+                    continue;
+                }
+                entry.graphSeen = true;
             }
             int rank = index + 1;
             entry.fusedScore += RRF_SCALE * weight / (RRF_K + rank);
@@ -312,6 +357,7 @@ public final class RetrievalUtils {
         double fulltextScore;
         boolean vectorSeen;
         boolean fulltextSeen;
+        boolean graphSeen;
 
         MergedEntry(RetrievalResult r) {
             this.original = r;

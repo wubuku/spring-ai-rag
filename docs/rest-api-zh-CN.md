@@ -85,15 +85,15 @@ X-API-Key: your-api-key
 所有 **POST / PUT / PATCH / DELETE** 端点——包括只读检索型 POST——都在
 [`scripts/testdata/write-endpoints.json`](../scripts/testdata/write-endpoints.json)
 登记重复提交语义。这不是文档附件：`scripts/verify-write-endpoint-idempotency.mjs`
-从 controller 源码提取 116 个写端点（含 `demos/` 下的演示聊天端点），逐项核对分类、冲突语义、重复提交后果与源码证据；
+从 controller 源码提取 118 个写端点（含 `demos/` 下的演示聊天端点），逐项核对分类、冲突语义、重复提交后果与源码证据；
 新增写端点未登记、登记条目已过期、证据 token 消失、或源码声明了 `Idempotency-Key`
 却登记为只读，都会直接失败。
 
 | 分类 | 数量 | 重复提交的语义 |
 |---|---|---|
 | `header-key` | 13 | 支持 `Idempotency-Key`；同 key 同请求重放，同 key 不同请求 `409 IDEMPOTENCY_KEY_REUSED`；并发重复提交可能返回 409（Collection 写入位 CAS 或同 key 处理中），用同一 key 重试即重放 |
-| `unique-key` | 15 | 业务唯一约束或幂等 upsert，重复提交收敛到一行 |
-| `cas` | 8 | `expectedDocumentRevision` / `sourceRevision` 条件写入，落后者 `409` |
+| `unique-key` | 16 | 业务唯一约束或幂等 upsert，重复提交收敛到一行 |
+| `cas` | 9 | `expectedDocumentRevision` / `sourceRevision` 条件写入，落后者 `409` |
 | `state-guard` | 41 | 状态机/终态守卫，重复提交返回当前状态或 `409`，不重复副作用 |
 | `read-only` | 10 | 不写业务记录，最多重复读取或模型计费 |
 | `caller-responsibility` | 29 | 非幂等；可能多建一行或重复计费，契约明确由调用方去重 |
@@ -1588,6 +1588,8 @@ deprecated 的 `collectionIds` 继续兼容。响应保持排序，并为每条�
 可选 `payloadContains` 必须是非空 JSON object，使用 PostgreSQL `jsonb @>` 精确子树
 包含语义，并在向量、pg_trgm、English FTS、pg_jieba 的候选 SQL 中下推。默认限制为
 16 KiB、最大 8 层；数组遵循 PostgreSQL JSONB containment 语义。
+可选布尔字段 `includeGraphExpansion`（默认 `false`）在 `rag.kg.enabled=true` 时允许将本次检索接入
+PostgreSQL 知识图谱扩展通道。
 
 设置 `RAG_JSON_AGENT_TOOL_ENABLED=true` 后，`AGENT` 模式额外注册
 `searchJsonRecords`。模型只能提供 `query`、可选 `payloadContains` 和 `maxResults`；
@@ -1632,6 +1634,23 @@ lookup 与 tombstone query parameter 使用与 upsert 相同的外部身份边�
 查询记录存在性前返回相同的通用 `403`，响应不泄漏 Collection、record 或内部 ID。
 embedding provider 失败不会回滚已经提交的外部 Record：identity、source revision、
 payload、enabled 状态和 document revision 保持已接受值，派生 job 独立进入 `FAILED`。
+
+### DDDML 领域模型同步（默认关闭）
+
+设置 `RAG_DOMAIN_MODEL_ENABLED=true`（`rag.domain-model.enabled=true`）后注册
+以下两个 DDDML 领域模型写端点：
+
+```text
+POST /api/v1/rag/domain-models/dddml/sync
+POST /api/v1/rag/domain-models/dddml/delete-by-file
+```
+
+- `/sync` 仅解析 JSON 兼容的 YAML 基础子集（遇到锚点、别名、merge key 或自定义标签时
+  fail-closed 拒绝），在同一 PostgreSQL 事务内将原文作为 Layer 1（`documentType=dddml-yaml`、
+  固定 `embeddingPolicy=SKIP`）持久化，将拆解后的领域单元写入 Layer 2 `json-record`、
+  对已移除单元执行 tombstone，并在 `rag.kg.enabled=true` 时同步完成确定性图谱投影。
+- `/delete-by-file` 基于 CAS revision 校验同时对 Layer-1 原件与全部关联 Layer-2 单元执行
+  tombstone，并清理对应的图谱投影证据。
 
 <a id="external-documents-idempotent-synchronization"></a>
 

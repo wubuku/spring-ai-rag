@@ -854,6 +854,10 @@ Historical counts remain available only as archived evidence.
   [MCP Server](mcp-server.md) and [verification baseline §10](verification-baseline.md).
 - Concurrency control does not use application-requested pessimistic locks;
   `scripts/verify-no-pessimistic-locks.sh` is the regression gate.
+- DDDML two-layer storage (`rag.domain-model.enabled=false`) and pure PostgreSQL
+  adjacency-list knowledge graph (`rag.kg.enabled=false`) are disabled by default;
+  V93 adds 8 `TENANT_PRIVATE` RLS-enforced tables and MCP read-only tools bypass
+  graph expansion.
 - OpenClaw `TOOLS.md`, `MEMORY.md`, `memory/`, `HEARTBEAT.md`, and related files are local state outside the project documentation system.
 - Project Skills live under `.agents/skills/`; workflows may link here but must not duplicate project facts.
 

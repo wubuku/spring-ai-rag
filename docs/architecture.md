@@ -1330,6 +1330,39 @@ Configuration and runtime semantics are in
 [configuration](configuration.md#multi-tenancy-configuration-wp5); security boundaries and residual
 risks are in [security boundary](security-boundary.md).
 
+## 10. DDDML Two-Layer Storage & PostgreSQL Knowledge Graph
+
+When `rag.domain-model.enabled=true` and/or `rag.kg.enabled=true` are opted in, the
+service adds two tightly scoped layers on top of existing PostgreSQL storage without
+introducing an external graph database:
+
+1. **Two-Layer DDDML Storage (`DddmlSyncService`)**:
+   - **Safe JSON-subset YAML parsing (`DddmlYamlParser`)**: parses only the JSON-compatible
+     YAML data subset (mappings, sequences, scalars) and rejects anchors (`&`), aliases (`*`),
+     merge keys (`<<`), and custom tags fail-closed.
+   - **Layer 1 (raw source)**: persisted via `DocumentMutationService` as a single document
+     (`documentType=dddml-yaml`, `externalId=dddml:file:<normalizedPath>`, `embeddingPolicy=SKIP`,
+     no vector/chunk cost) holding the exact YAML source and `fileSha256`.
+   - **Layer 2 (decomposed semantic units)**: decomposed by `DddmlUnitDecomposer` into
+     `json-record` documents (`aggregate`, `entity`, `valueObject`, `service`, `enumObject`,
+     `configuration`) with deterministic `externalId=dddml:unit:<path>:<kind>:<name>`,
+     JSONB payload, and natural-language `retrievalText`. All Layer-1 + Layer-2 upserts,
+     removed-unit tombstones, and deterministic graph projection run inside a single
+     PostgreSQL transaction.
+2. **Pure PostgreSQL Adjacency-List Knowledge Graph (`V93`, `GraphStore` SPI)**:
+   - **Schema & Multi-Tenancy**: `V93__add_pg_knowledge_graph.sql` adds 8 `TENANT_PRIVATE`
+     tables (`rag_kg_entity`, `rag_kg_entity_alias`, `rag_kg_entity_mention`, `rag_kg_fact`,
+     `rag_kg_fact_evidence`, `rag_kg_extraction_state`, `rag_kg_extraction_job`,
+     `rag_kg_schema_type`), all registered in `TenantTableCatalog` with `ENABLE`/`FORCE`
+     RLS (`tenant_isolation`), composite `(tenant_id, collection_id, ...)` keys, and
+     reverse-FK cleanup in `CollectionPurgeService` (sync & async).
+   - **Traversal & Retrieval**: `PostgresAdjacencyGraphStore` implements `GraphStore`
+     using bounded 1–2 hop `WITH RECURSIVE` CTEs with per-hop Collection/document ACL
+     pushdown, `degreeCap`, `maxNodes`, and `statement_timeout` guardrails. When enabled,
+     `HybridRetrieverService` fuses Vector + Fulltext + Graph via 3-channel RRF (`RetrievalBranchStage.GRAPH`),
+     hydrates graph evidence through `EvidenceSnapshotGuard`, and keeps MCP read-only tools
+     bypassed (`includeGraphExpansion=false` in `RagMcpTools`).
+
 ## Appendix: Tech Stack
 
 | Component | Technology | Version |

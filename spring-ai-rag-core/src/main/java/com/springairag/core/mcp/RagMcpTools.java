@@ -381,7 +381,8 @@ public class RagMcpTools {
                             null,
                             excludedProbeLimit,
                             probeOptions.toConfig(),
-                            RetrievalFilters.none())
+                            RetrievalFilters.none(),
+                            Boolean.FALSE)
                     .results();
             return (int) probe.stream()
                     .filter(result -> !allowed.contains(result.getCollectionId()))
