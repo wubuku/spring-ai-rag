@@ -1,0 +1,179 @@
+boundedContext: CommerceFulfillment
+schemaVersion: dddml-model-v1
+aggregates:
+  Order:
+    description: 客户主订单聚合，负责下单、取消与履约状态机流转。
+    aliases:
+      - 销售订单
+      - 主单
+    doNotConfuseWith:
+      - RefundOrder
+    referencesAggregates:
+      - InventoryReservation
+      - PaymentLedger
+      - CouponVoucher
+    stateMachine:
+      states:
+        - CREATED
+        - PAID
+        - CANCELLED
+        - SHIPPED
+      transitions:
+        - from: CREATED
+          to: PAID
+          method: ConfirmPayment
+          guardSummary: 支付流水已清算且未超时
+        - from: PAID
+          to: SHIPPED
+          method: DispatchOrder
+          guardSummary: 库存已锁定且运单已生成
+        - from: PAID
+          to: CANCELLED
+          method: CancelOrder
+          guardSummary: 尚未完成签收且满足取消窗口
+    methods:
+      CancelOrder:
+        description: 买家或风控触发主订单取消，终止后续发货并广播取消事件。
+        emitsEvents:
+          - OrderCancelled
+      DispatchOrder:
+        description: 触发主订单出库流转并发布待发货事件。
+        emitsEvents:
+          - OrderReadyToShip
+      ConfirmPayment:
+        description: 确认订单收款完成并推动订单进入已支付状态。
+        emitsEvents:
+          - OrderPaid
+
+  InventoryReservation:
+    description: 仓配库存预占聚合，管理 SKU 冻结批次、释放与超卖保护。
+    aliases:
+      - 库存锁
+      - 预占单
+    doNotConfuseWith:
+      - ShipmentTicket
+    methods:
+      ReleaseStock:
+        description: 释放已冻结的仓配 SKU 批次配额并恢复可售库存。
+        consumedEvents:
+          - OrderCancelled
+        emitsEvents:
+          - StockReleased
+      DeductStock:
+        description: 正式扣减预占批次并写入库位流水。
+        consumedEvents:
+          - OrderReadyToShip
+
+  PaymentLedger:
+    description: 资金清结算台账聚合，登记渠道收单、清分分账与原路退回触发。
+    aliases:
+      - 资金台账
+      - 收单账本
+    methods:
+      InitiateSettlement:
+        description: 登记通道收款分账并锁定清算周期。
+        consumedEvents:
+          - OrderPaid
+      TriggerRefundDisbursement:
+        description: 根据取消或逆向指令发起退款单生成与通道划扣。
+        consumedEvents:
+          - OrderCancelled
+        emitsEvents:
+          - RefundRequested
+
+  RefundOrder:
+    description: 逆向退款单聚合，负责原路资金退回审批、通道回调与财务对账。
+    aliases:
+      - 退款单
+      - 逆向赔付单
+    doNotConfuseWith:
+      - Order
+    referencesAggregates:
+      - PaymentLedger
+    methods:
+      ExecuteRefund:
+        description: 执行渠道原路退款并记录银联或第三方回执号。
+        consumedEvents:
+          - RefundRequested
+        emitsEvents:
+          - RefundCompleted
+
+  LoyaltyAccount:
+    description: 会员积分账户聚合，维护成长值、可用积分余额与过期回滚。
+    aliases:
+      - 积分账户
+      - 会员里程
+    methods:
+      GrantPoints:
+        description: 按实付金额发放成长积分并写入有效期批次。
+        consumedEvents:
+          - OrderPaid
+      ClawbackPoints:
+        description: 逆向冲正已发放积分，防止套利与负余额漂移。
+        consumedEvents:
+          - RefundCompleted
+          - StockReleased
+
+  ShipmentTicket:
+    description: 物流运单聚合，负责承运商揽收、拦截召回与签收回传。
+    aliases:
+      - 物流单
+      - 运单
+    doNotConfuseWith:
+      - InventoryReservation
+    referencesAggregates:
+      - Order
+    methods:
+      CreateWaybill:
+        description: 调用承运商接口生成面单并分配揽收波次。
+        consumedEvents:
+          - OrderReadyToShip
+        emitsEvents:
+          - WaybillCreated
+      InterceptParcel:
+        description: 在干线发车前向承运商下发包裹拦截与退仓指令。
+        consumedEvents:
+          - StockReleased
+
+  CouponVoucher:
+    description: 营销优惠券核销聚合，管理满减券锁券、核销与退回有效期重算。
+    aliases:
+      - 满减券
+      - 卡券凭证
+    methods:
+      RestoreVoucher:
+        description: 解锁已核销卡券并在未过期时恢复可用次数。
+        consumedEvents:
+          - RefundCompleted
+
+  RiskAuditCase:
+    description: 交易风控稽核聚合，追踪高频退货、异常拦截与黑产团伙标记。
+    aliases:
+      - 风控工单
+      - 稽核单
+    methods:
+      FlagAbnormalRefund:
+        description: 记录高频退款异常评分并触发人工复核队列。
+        consumedEvents:
+          - RefundCompleted
+      InspectWaybillAnomaly:
+        description: 审计面单地址跳变与高频异常拦截行为。
+        consumedEvents:
+          - WaybillCreated
+
+sagas:
+  OrderCancellationSaga:
+    description: 订单取消分布式补偿编排，协调库存释放、资金退回与会员积分冲正。
+    steps:
+      - name: ReleaseInventoryStep
+        targetMethod: InventoryReservation.ReleaseStock
+        compensatesWith: Order.CancelOrder
+      - name: TriggerRefundStep
+        targetMethod: PaymentLedger.TriggerRefundDisbursement
+        compensatesWith: Order.CancelOrder
+      - name: ExecuteRefundStep
+        targetMethod: RefundOrder.ExecuteRefund
+        compensatesWith: PaymentLedger.TriggerRefundDisbursement
+      - name: ClawbackLoyaltyStep
+        targetMethod: LoyaltyAccount.ClawbackPoints
+        compensatesWith: RefundOrder.ExecuteRefund

@@ -1,0 +1,172 @@
+{
+  "version": 1,
+  "name": "dddml-kg-wp0-probe-v1",
+  "description": "18 条真实跨聚合影响分析、两跳事件传播、Saga 补偿链与同义词消歧评测问句（不向问句提前泄露下游目标聚合的业务专词），用于客观验证 1–2 跳纯 PG 邻接表图展开相对纯向量+全文基线的 Recall@K 与 MRR 收益。",
+  "recallK": 5,
+  "minRecallLift": 0.25,
+  "queries": [
+    {
+      "id": "q01-cancel-1hop-impact",
+      "query": "主订单执行 CancelOrder 后，一跳内会直接触发哪些下游聚合的业务动作？",
+      "hops": 1,
+      "expectedUnitIds": [
+        "dddml:CommerceFulfillment:Method:InventoryReservation.ReleaseStock",
+        "dddml:CommerceFulfillment:Method:PaymentLedger.TriggerRefundDisbursement"
+      ]
+    },
+    {
+      "id": "q02-cancel-2hop-downstream",
+      "query": "销售订单触发 CancelOrder 后，两跳事件链路最终会波及哪些下游履约与会员动作？",
+      "hops": 2,
+      "expectedUnitIds": [
+        "dddml:CommerceFulfillment:Method:RefundOrder.ExecuteRefund",
+        "dddml:CommerceFulfillment:Method:ShipmentTicket.InterceptParcel",
+        "dddml:CommerceFulfillment:Method:LoyaltyAccount.ClawbackPoints"
+      ]
+    },
+    {
+      "id": "q03-order-cancelled-consumers",
+      "query": "修改 OrderCancelled 事件字段时，需要同步检查哪些消费者动作？",
+      "hops": 1,
+      "expectedUnitIds": [
+        "dddml:CommerceFulfillment:Method:InventoryReservation.ReleaseStock",
+        "dddml:CommerceFulfillment:Method:PaymentLedger.TriggerRefundDisbursement"
+      ]
+    },
+    {
+      "id": "q04-stock-released-consumers",
+      "query": "广播 StockReleased 事件后，下游有哪些聚合动作会被联动唤醒？",
+      "hops": 1,
+      "expectedUnitIds": [
+        "dddml:CommerceFulfillment:Method:ShipmentTicket.InterceptParcel",
+        "dddml:CommerceFulfillment:Method:LoyaltyAccount.ClawbackPoints"
+      ]
+    },
+    {
+      "id": "q05-refund-disbursement-2hop",
+      "query": "资金台账执行 TriggerRefundDisbursement 后，两跳内会连锁触发哪些下游动作？",
+      "hops": 2,
+      "expectedUnitIds": [
+        "dddml:CommerceFulfillment:Method:RefundOrder.ExecuteRefund",
+        "dddml:CommerceFulfillment:Method:CouponVoucher.RestoreVoucher",
+        "dddml:CommerceFulfillment:Method:RiskAuditCase.FlagAbnormalRefund"
+      ]
+    },
+    {
+      "id": "q06-refund-completed-consumers",
+      "query": "RefundCompleted 事件发布后，会影响哪些外部聚合的后续处理动作？",
+      "hops": 1,
+      "expectedUnitIds": [
+        "dddml:CommerceFulfillment:Method:LoyaltyAccount.ClawbackPoints",
+        "dddml:CommerceFulfillment:Method:CouponVoucher.RestoreVoucher",
+        "dddml:CommerceFulfillment:Method:RiskAuditCase.FlagAbnormalRefund"
+      ]
+    },
+    {
+      "id": "q07-execute-refund-downstream",
+      "query": "逆向赔付单执行 ExecuteRefund 后，一跳下游会驱动哪些聚合动作？",
+      "hops": 1,
+      "expectedUnitIds": [
+        "dddml:CommerceFulfillment:Method:LoyaltyAccount.ClawbackPoints",
+        "dddml:CommerceFulfillment:Method:CouponVoucher.RestoreVoucher",
+        "dddml:CommerceFulfillment:Method:RiskAuditCase.FlagAbnormalRefund"
+      ]
+    },
+    {
+      "id": "q08-dispatch-1hop-impact",
+      "query": "主单执行 DispatchOrder 后，一跳下游会同时联动哪两个动作？",
+      "hops": 1,
+      "expectedUnitIds": [
+        "dddml:CommerceFulfillment:Method:InventoryReservation.DeductStock",
+        "dddml:CommerceFulfillment:Method:ShipmentTicket.CreateWaybill"
+      ]
+    },
+    {
+      "id": "q09-dispatch-2hop-risk",
+      "query": "主单执行 DispatchOrder 后，两跳事件传播会波及哪个下游异常检查动作？",
+      "hops": 2,
+      "expectedUnitIds": [
+        "dddml:CommerceFulfillment:Method:RiskAuditCase.InspectWaybillAnomaly"
+      ]
+    },
+    {
+      "id": "q10-waybill-created-consumers",
+      "query": "WaybillCreated 事件上线变更时，下游哪个动作依赖该事件？",
+      "hops": 1,
+      "expectedUnitIds": [
+        "dddml:CommerceFulfillment:Method:RiskAuditCase.InspectWaybillAnomaly"
+      ]
+    },
+    {
+      "id": "q11-order-ready-to-ship-consumers",
+      "query": "OrderReadyToShip 事件被哪些下游聚合的方法消费？",
+      "hops": 1,
+      "expectedUnitIds": [
+        "dddml:CommerceFulfillment:Method:InventoryReservation.DeductStock",
+        "dddml:CommerceFulfillment:Method:ShipmentTicket.CreateWaybill"
+      ]
+    },
+    {
+      "id": "q12-confirm-payment-impact",
+      "query": "主订单执行 ConfirmPayment 后，会触发哪些下游聚合动作？",
+      "hops": 1,
+      "expectedUnitIds": [
+        "dddml:CommerceFulfillment:Method:PaymentLedger.InitiateSettlement",
+        "dddml:CommerceFulfillment:Method:LoyaltyAccount.GrantPoints"
+      ]
+    },
+    {
+      "id": "q13-order-paid-consumers",
+      "query": "OrderPaid 事件一旦延迟，会阻塞哪些下游消费动作？",
+      "hops": 1,
+      "expectedUnitIds": [
+        "dddml:CommerceFulfillment:Method:PaymentLedger.InitiateSettlement",
+        "dddml:CommerceFulfillment:Method:LoyaltyAccount.GrantPoints"
+      ]
+    },
+    {
+      "id": "q14-release-stock-impact",
+      "query": "预占单执行 ReleaseStock 后，一跳下游会触发哪些后续动作？",
+      "hops": 1,
+      "expectedUnitIds": [
+        "dddml:CommerceFulfillment:Method:ShipmentTicket.InterceptParcel",
+        "dddml:CommerceFulfillment:Method:LoyaltyAccount.ClawbackPoints"
+      ]
+    },
+    {
+      "id": "q15-create-waybill-impact",
+      "query": "物流单执行 CreateWaybill 后，下游会唤醒哪个稽核动作？",
+      "hops": 1,
+      "expectedUnitIds": [
+        "dddml:CommerceFulfillment:Method:RiskAuditCase.InspectWaybillAnomaly"
+      ]
+    },
+    {
+      "id": "q16-saga-orchestration-steps",
+      "query": "OrderCancellationSaga 编排包含哪些分布式补偿步骤？",
+      "hops": 1,
+      "expectedUnitIds": [
+        "dddml:CommerceFulfillment:SagaStep:OrderCancellationSaga.ReleaseInventoryStep",
+        "dddml:CommerceFulfillment:SagaStep:OrderCancellationSaga.TriggerRefundStep",
+        "dddml:CommerceFulfillment:SagaStep:OrderCancellationSaga.ExecuteRefundStep",
+        "dddml:CommerceFulfillment:SagaStep:OrderCancellationSaga.ClawbackLoyaltyStep"
+      ]
+    },
+    {
+      "id": "q17-order-do-not-confuse",
+      "query": "主单 Order 在领域建模中明确声明不得与哪个聚合混淆？",
+      "hops": 1,
+      "expectedUnitIds": [
+        "dddml:CommerceFulfillment:Aggregate:RefundOrder"
+      ]
+    },
+    {
+      "id": "q18-inventory-do-not-confuse",
+      "query": "库存锁 InventoryReservation 明确声明不应与哪个聚合混淆？",
+      "hops": 1,
+      "expectedUnitIds": [
+        "dddml:CommerceFulfillment:Aggregate:ShipmentTicket"
+      ]
+    }
+  ]
+}
