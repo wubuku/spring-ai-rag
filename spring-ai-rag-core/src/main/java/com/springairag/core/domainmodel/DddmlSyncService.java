@@ -79,6 +79,13 @@ public class DddmlSyncService {
     public DddmlSyncResponse syncFile(DddmlSyncRequest request) {
         Objects.requireNonNull(request, "request must not be null");
         String collectionKey = requireNonBlank(request.getCollectionKey(), "collectionKey");
+        boolean embedUnits = request.getEmbedUnits() == null || Boolean.TRUE.equals(request.getEmbedUnits());
+        boolean projectGraph = request.getProjectGraph() == null || Boolean.TRUE.equals(request.getProjectGraph());
+        if (projectGraph && !embedUnits) {
+            throw new IllegalArgumentException(
+                    "projectGraph=true requires embedUnits=true because embeddingPolicy=SKIP "
+                            + "does not materialize rag_document_chunks needed for graph evidence hydration");
+        }
         RagCollection collection = ApiKeyCollectionAccess.requireActiveCollectionByKey(
                 collectionKey,
                 ApiKeyCollectionAccess.currentPolicy(),
@@ -93,9 +100,7 @@ public class DddmlSyncService {
         String rawExternalId = DddmlUnitDecomposer.rawExternalId(filePath);
         String sourceRevision = normalizeOptional(request.getSourceRevision());
         String expectedSourceRevision = normalizeOptional(request.getExpectedSourceRevision());
-        boolean embedUnits = request.getEmbedUnits() == null || Boolean.TRUE.equals(request.getEmbedUnits());
         EmbeddingPolicy unitPolicy = embedUnits ? EmbeddingPolicy.ASYNC : EmbeddingPolicy.SKIP;
-        boolean projectGraph = request.getProjectGraph() == null || Boolean.TRUE.equals(request.getProjectGraph());
 
         Map<String, Object> rawMetadata = new LinkedHashMap<>();
         rawMetadata.put(DddmlUnitDecomposer.META_LAYER, DddmlUnitDecomposer.LAYER_RAW);

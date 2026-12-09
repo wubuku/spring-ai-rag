@@ -329,19 +329,26 @@ class DddmlSyncAndKgPostgresIntegrationTest {
         long profileId = insertProfile();
         ProjectedBatch batch = projectSampleDddml(colId, "models/commerce.yaml", SAMPLE_DDDML_YAML);
 
-        // Seed ready local keyword chunks so hydrateGraphEvidence can hydrate full EvidenceSnapshot fields
+        // Seed both a stale generation=1 chunk and the active generation=2 chunk so real PostgreSQL
+        // verifies hydrateGraphEvidence binds c.local_index_generation = s.local_index_generation
         for (DddmlGraphProjectionHook.ProjectedUnitDocument u : batch.projectedUnits()) {
             jdbc.update("""
                     INSERT INTO rag_document_chunks (
                         document_id, local_index_generation, content_hash,
                         chunker_version, chunk_text, chunk_index, chunk_start_pos, chunk_end_pos
                     ) VALUES (?, 1, ?, 'json-record-v1:single', ?, 0, 0, 50)
-                    """, u.documentId(), u.contentHash(), "DDDML unit " + u.unitName());
+                    """, u.documentId(), u.contentHash(), "STALE_GEN_1 " + u.unitName());
+            jdbc.update("""
+                    INSERT INTO rag_document_chunks (
+                        document_id, local_index_generation, content_hash,
+                        chunker_version, chunk_text, chunk_index, chunk_start_pos, chunk_end_pos
+                    ) VALUES (?, 2, ?, 'json-record-v1:single', ?, 0, 0, 50)
+                    """, u.documentId(), u.contentHash(), "ACTIVE_GEN_2 DDDML unit " + u.unitName());
             jdbc.update("""
                     INSERT INTO rag_document_local_index_state (
                         document_id, local_index_status, content_hash,
                         chunker_version, local_index_generation, chunk_count
-                    ) VALUES (?, 'READY', ?, 'json-record-v1:single', 1, 1)
+                    ) VALUES (?, 'READY', ?, 'json-record-v1:single', 2, 1)
                     """, u.documentId(), u.contentHash());
         }
 
@@ -383,8 +390,13 @@ class DddmlSyncAndKgPostgresIntegrationTest {
         RetrievalResult first = withGraph.results().getFirst();
         assertNotNull(first.getTitle());
         assertEquals(colId, first.getCollectionId());
+        assertTrue(first.getChunkText().startsWith("ACTIVE_GEN_2 "),
+                "Graph hydration must select active local_index_generation=2 chunk, got: " + first.getChunkText());
+        assertTrue(withGraph.results().stream().noneMatch(r -> r.getChunkText().startsWith("STALE_GEN_1 ")),
+                "Stale generation chunks must never be hydrated");
         assertNotNull(first.getEvidenceSnapshot(), "Hydrated graph result must carry EvidenceSnapshot");
         assertEquals("KEYWORD", first.getEvidenceSnapshot().indexKind());
+        assertEquals(2L, first.getEvidenceSnapshot().generation());
         assertNotNull(first.getEvidenceSnapshot().contentHash());
     }
 

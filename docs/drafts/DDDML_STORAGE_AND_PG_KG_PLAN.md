@@ -1,7 +1,7 @@
 # DDDML 领域模型存储、JSONB 投射与纯 PostgreSQL 知识图谱改进规划
 
-- **状态**：`draft`（已完成独立评审 R1 修订与 **WP0 可行性探针验证通过**；正式实施 WP1–WP5 待用户开工指令后在隔离 worktree 启动）
-- **代码与迁移基线**：`main @ 83bdd16b`，Flyway `V1–V92`（本规划新增迁移起点为 `V93`）
+- **状态**：`implemented`（WP0–WP5 已于 `main @ 7436e77f` 合并落地，进度账本见 [DDDML_STORAGE_AND_PG_KG_PROGRESS.md](DDDML_STORAGE_AND_PG_KG_PROGRESS.md)；合并后代码复核与 P1 加固记录见文末）
+- **代码与迁移基线**：规划基线 `main @ 83bdd16b`（`V1–V92`）；落地提交 `main @ 7436e77f`（新增迁移 `V93__add_pg_knowledge_graph.sql`）
 - **语言**：仅中文（按 [活跃规划规范](README-zh-CN.md) 与 [知识图谱模块评审](KNOWLEDGE_GRAPH_MODULE_REVIEW.md) 惯例；能力落地后再提炼同步至双语长青文档）
 - **适用范围**：`spring-ai-rag-api`、`spring-ai-rag-core`、`spring-ai-rag-starter`、`docs/`（不改动 WebUI 页面，不引入外部私有项目依赖）
 
@@ -221,3 +221,20 @@
 | **第 2 轮** | 2026-12-08 | 运行时合同、多租户 RLS、并发与检索安全工程师 | V93 8 张 `TENANT_PRIVATE` 表登记要求、无悲观锁 CAS+lease 队列、`EvidenceSnapshotGuard` 仅用 `KEYWORD` 快照、每跳 `RetrievalScopeSql` ACL 下推与 MCP 边界均与源码对齐；无实质问题 | `2/3` |
 | **第 3 轮** | 2026-12-08 | 验收矩阵、性能护栏与发布/回滚工程师 | 验收脚本与量化阈值（5 万 chunk / 20 万边 p95 ≤ 30 ms、YAML 炸弹防线、WP0 止损门槛）、默认关闭零破坏兼容与单开关回滚闭环完整；无实质问题 | `3/3`（历史） |
 | **修订轮（R1）** | 2026-12-09 | 独立架构与工程对抗评审（6 维度全量源码核对） | 修正 4 项 P0 与 5 项 P1 实质缺陷：① `GraphStore` SPI 引入 `api` 侧 `GraphRetrievalScope` 消除 `api→core` 模块循环依赖；② `DddmlSyncService` 改为单事务协调器 + `syncState`/`unitManifestSha256` 校验，消除多记录半失败与 `yamlSha256` 重试黑洞；③ 补齐 V93 外键级联与 `CollectionPurgeService` 同步/异步清理阶段，并以可选 `KgInvalidationHook` 直连 `DocumentMutationService` 替代不存在的事件总线；④ 将 PG 不支持的 `WITH RECURSIVE + LIMIT` 改为 1–2 跳非递归有界 `LATERAL` CTE，补齐 `EvidenceSnapshotGuard` 全字段回查、`RetrievalUtils` 三通道 RRF 与 `RagMcpTools.countExcludedOutsideScope` 跳过逻辑；⑤ 收敛 `rag_kg_extraction_state` 单行语义、`collection_id NOT NULL`、V91/V92 租户约束与 job 状态域、别名种子 ACL 下推、`sourceNamespace` 门控与 `jackson-dataformat-yaml` JSON 子集解析边界 | `0/3`（触发重新计数） |
+
+---
+
+## 十、合并后代码复核与整改记录（`main @ 7436e77f`，2026-12-09）
+
+对 `6d59c177..7436e77f`（59 files changed）逐文件复核，V93 8 张 `TENANT_PRIVATE` 表 + `FORCE RLS` + 复合 FK/索引、`DddmlYamlParser` JSON 子集安全防线、`RagDomainModelController` 路由策略与写端点登记、`DocumentMutationService`/`CollectionPurgeService` 失效与清理挂钩、`KgProjectionJobWorker` 无悲观锁 CAS+lease 均通过检查（0 个 P0）。发现 2 项 P1 实质缺陷并当场修复，另记录 3 项 P2 观察项在案：
+
+### 已修复的 P1 缺陷
+
+1. **图谱证据回填缺少本地索引代际对齐（`HybridRetrieverService.hydrateGraphEvidence`）**：原 SQL 将 `rag_document_chunks c` 与 `rag_document_local_index_state s` 仅按 `s.document_id = c.document_id` 关联，未约束 `c.local_index_generation = s.local_index_generation`，在存在历史代际 chunk 时可能回填旧代际文本。**已修复**：补齐 `AND c.local_index_generation = s.local_index_generation`，并新增单元测试 `HybridRetrieverGraphHydrationGuardTest` 锁定该 SQL 契约。
+2. **`projectGraph=true` 与 `embedUnits=false`（`SKIP`）组合未按规划 §5.5 快速失败（`DddmlSyncService.syncFile`）**：当调用方显式传 `projectGraph=true` 且 `embedUnits=false` 时，领域单元按 `EmbeddingPolicy.SKIP` 落库，不生成 `rag_document_chunks` 与 `READY` 本地索引代际，导致图谱证据静默不可回填。**已修复**：在 `DddmlSyncService.syncFile` 入口校验并抛出 `IllegalArgumentException`（HTTP 400），新增单元测试 `DddmlSyncServiceGuardTest` 覆盖该拒绝分支。
+
+### 记录在案的 P2 观察项（非阻断）
+
+1. **每跳查询超时控制粒度**：`PostgresAdjacencyGraphStore.expand` 当前在 Java 侧跳间检查 `deadlineMs`，未对单条 SQL 设置 `SET LOCAL statement_timeout`（外层仍受 `HybridRetrieverService` 的 `CompletableFuture.orTimeout(retrievalTimeoutSeconds)` 兜底）；后续大规模图压测时可按需补充事务内 `SET LOCAL statement_timeout`。
+2. **确定性投影谓词覆盖范围**：v1 `DddmlGraphProjector` 已覆盖 `HAS_ENTITY`、`HAS_METHOD`、`EMITS_EVENT`、`TRIGGERS_METHOD`、`HANDLES_COMMAND`、`BELONGS_TO_MODULE`、`USES_VALUE_OBJECT`、`USES_ENUM`、`REFERENCES_TYPE`；规划 §5.3 中的 `stateMachine` 迁移边与 `doNotConfuseWith` 负约束边留作后续增量谓词扩展，无破坏性。
+3. **既有测试基线噪音**：`CollectionPurgePostgresIntegrationTest` 第 843 行（`rag_document_sync_runs` 计数断言）为合并前 `main` 既有问题，与本次 KG/DDDML 改动无关（已在 [进度账本](DDDML_STORAGE_AND_PG_KG_PROGRESS.md) 记录）。

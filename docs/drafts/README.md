@@ -39,12 +39,14 @@ Active plans are listed here and in `docs/index*`.
 ## Current Active Plans
 
 - [DDDML domain-model storage, JSONB projection, and pure PostgreSQL knowledge-graph plan](DDDML_STORAGE_AND_PG_KG_PLAN.md)
+  and [implementation progress ledger](DDDML_STORAGE_AND_PG_KG_PROGRESS.md)
   (Chinese only): phased improvement plan (WP0–WP5) for two-layer DDDML storage
   (lossless raw YAML artifact + granular `json-record`/`jsonb_payload` projections with
   zero new tables), V93 pure-PostgreSQL 8-table adjacency-list knowledge graph
   (`TENANT_PRIVATE` with mandatory RLS, rejecting Apache AGE for v1 while keeping a
   `GraphStore` SPI and forward compatibility with PG 20 SQL/PGQ), zero-LLM deterministic
-  graph projection, and 3-channel RRF retrieval fusion; pending approval to start WP0 probe.
+  graph projection, and 3-channel RRF retrieval fusion. **Implemented**: WP0–WP5 landed
+  on `main @ 7436e77f` (2026-12-09) with post-merge hardening and evergreen doc updates.
 
 - [Digital Twin one-click evolution RFC](DIGITAL_TWIN_ONE_CLICK_EVOLUTION_RFC.md) and
   [full-phase implementation plan (WP0–WP9)](DIGITAL_TWIN_ONE_CLICK_EVOLUTION_IMPLEMENTATION_PLAN.md)

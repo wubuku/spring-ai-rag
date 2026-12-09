@@ -725,6 +725,7 @@ public class HybridRetrieverService {
                 + "d.original_filename AS original_filename "
                 + "FROM rag_document_chunks c "
                 + "JOIN rag_document_local_index_state s ON s.document_id = c.document_id "
+                + "AND c.local_index_generation = s.local_index_generation "
                 + "JOIN rag_documents d ON d.id = c.document_id "
                 + "LEFT JOIN rag_collection col ON col.id = d.collection_id "
                 + "WHERE c.document_id = ANY (?) "
