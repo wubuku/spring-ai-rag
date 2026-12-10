@@ -1,6 +1,6 @@
 # spring-ai-rag
 
-[![CI](https://github.com/wubuku/spring-ai-rag/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wubuku/spring-ai-rag/actions/workflows/ci.yml) [![Nightly](https://github.com/wubuku/spring-ai-rag/actions/workflows/nightly.yml/badge.svg?branch=main)](https://github.com/wubuku/spring-ai-rag/actions/workflows/nightly.yml) ![Java 21](https://img.shields.io/badge/Java-21-007396?logo=openjdk&logoColor=white) ![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-6DB33F?logo=springboot&logoColor=white) ![Spring AI 1.1](https://img.shields.io/badge/Spring%20AI-1.1-6DB33F?logo=spring&logoColor=white) ![PostgreSQL pgvector + pg_jieba](https://img.shields.io/badge/PostgreSQL-pgvector%20%2B%20pg_jieba-336791?logo=postgresql&logoColor=white) ![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
+[![CI](https://github.com/wubuku/spring-ai-rag/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wubuku/spring-ai-rag/actions/workflows/ci.yml) [![Nightly](https://github.com/wubuku/spring-ai-rag/actions/workflows/nightly.yml/badge.svg?branch=main)](https://github.com/wubuku/spring-ai-rag/actions/workflows/nightly.yml) ![Java 21](https://img.shields.io/badge/Java-21-007396?logo=openjdk&logoColor=white) ![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-6DB33F?logo=springboot&logoColor=white) ![Spring AI 1.1](https://img.shields.io/badge/Spring%20AI-1.1-6DB33F?logo=spring&logoColor=white) ![PostgreSQL pgvector + pg_jieba](https://img.shields.io/badge/PostgreSQL-pgvector%20%2B%20pg_jieba-336791?logo=postgresql&logoColor=white) [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 
 > 📖 [English](README.md) · [简体中文](README-zh-CN.md) —— 快速跳转：[数字分身](#3-分钟构建你的-ai-数字分身)、[选型理由](#为什么选-spring-ai-rag)、[核心能力](#核心能力)、[快速开始](#快速开始)、[架构模块](#架构与模块概览)、[API 端点](#核心-api-端点)、[集成方式](#集成方式)、[文档导航](#文档导航)
 
@@ -36,7 +36,7 @@ cp .env.digital-twin.example .env.digital-twin
 # 2. 一条命令：生成 root key、启动技术栈并等待健康检查
 ./scripts/start-digital-twin.sh --env-file .env.digital-twin
 
-# 3. 打开四合一数字分身工作台
+# 3. 打开四合一数字分身工作台（macOS；Linux/Windows 请直接在浏览器打开该地址）
 open http://127.0.0.1:8081/webui/digital-twins
 ```
 
@@ -73,7 +73,7 @@ curl -sS http://127.0.0.1:8081/v1/chat/completions \
 |------|-------------------|
 | 数字分身无法直接接入 Codex、Claude Code 或 OpenAI SDK | 每个分身都作为标准 OpenAI 模型别名暴露在 `/v1/chat/completions` 与 `/v1/models`，三个字段即可接入，零自定义头 |
 | 推理模型泄漏 `<think>` 思考链，或输出空 `content` 看似被截断 | 服务端剥离推理链，并对空增量做防截断处理，保持 OpenAI 线路契约干净 |
-| 中文全文检索要额外搜服务与定制镜像 | `pg_jieba` + `pgvector` 经 RRF 融合的混合检索，并提供[自包含 Docker 镜像](docker/postgres-pgvector-jieba-zh-CN.md)与一键构建 |
+| 中文全文检索需要额外搜索引擎与定制镜像 | `pg_jieba` + `pgvector` 经 RRF 融合的混合检索，并提供[自包含 Docker 镜像](docker/postgres-pgvector-jieba-zh-CN.md)与一键构建 |
 | API Key 可以访问所有知识库 | 最小权限 Collection ACL 加 `FORCE RLS` 多租户隔离，OpenAI、MCP、Widget 与异步路径均逐次授权 |
 | 上下文紧张时人格提示词被丢弃 | `GUARDRAIL`、`PERSONA`、`STATE`、`EXAMPLE` 四级置顶；`GUARDRAIL` 永不静默丢弃，归属守卫阻止把引用内容当作分身自述 |
 | 接入被单一模型厂商或大而全的捆绑锁死 | 模型无关的多 Provider 与 `DomainRagExtension`；Advisor 与服务可从 Starter 中按需独立引入 |
@@ -89,7 +89,7 @@ curl -sS http://127.0.0.1:8081/v1/chat/completions \
 
 ### 混合检索与中文分词
 
-- pgvector HNSW 向量检索与 `pg_jieba` / `pg_trgm` 全文检索经倒序排名融合。
+- pgvector HNSW 向量检索与 `pg_jieba` / `pg_trgm` 全文检索经倒数排名融合（RRF）。
 - 全文策略可配置：`auto`、`pg_jieba`、`pg_trgm` 或 `none`。
 - 查询改写、重排序，以及由来源快照支撑的 `[cN]` 引用注册表。
 
@@ -103,7 +103,7 @@ curl -sS http://127.0.0.1:8081/v1/chat/completions \
 
 - 纯 Java 确定性摄取 Markdown、文本、DOCX、EPUB、PPTX、HTML、JSON、CSV 与文本层 PDF；可选 Docling / VLM OCR 转换器及大体积扫描 PDF 异步导入。
 - React WebUI 内置四合一数字分身工作台，另有独立的多租户运营控制台。
-- `rag-sync` 命令行工具（`push` / `export` / `apply`），支持幂等目录同步与可分身配置导出。
+- `rag-sync` 命令行工具（`push` / `export` / `apply`），支持幂等目录同步与可迁移的分身配置导出。
 
 ## 快速开始
 
@@ -119,7 +119,7 @@ curl -sS http://127.0.0.1:8081/v1/chat/completions \
 # 自包含 pgvector + pg_jieba 镜像，并执行临时容器冒烟验证
 ./scripts/build-postgres-pgvector-jieba.sh --verify
 
-# 中国境内：使用镜像源与 Debian APT 源，再执行验证
+# 中国境内：自动使用国内基础镜像源与阿里云 Debian APT 源，并执行冒烟验证
 ./scripts/build-postgres-pgvector-jieba.sh --china --verify
 ```
 

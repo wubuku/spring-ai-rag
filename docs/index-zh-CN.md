@@ -187,17 +187,9 @@ OpenClaw 的 `TOOLS.md`、`MEMORY.md`、`memory/`、`HEARTBEAT.md` 等本地状�
 
 ---
 
-## 5. 外部参考仓库（本机路径）
+## 5. 设计对照
 
-设计对照用，非本仓库内容：
-
-| 路径 | 用途 |
-|------|------|
-| `../spring-ai-skills-demo` | Spring AI ChatClient / Advisor / VectorStore |
-| `../taisan/MaxKB4j` | Pipeline 模式、模型抽象 |
-| `../RuiChuangQi-AI/src/dermai-rag-service` | 混合检索 / 改写 / 重排迁移来源 |
-
-对比结论见 [IMPLEMENTATION_COMPARISON.md](IMPLEMENTATION_COMPARISON.md)。
+与 Spring AI 参考范式、Pipeline 风格 RAG 框架及混合检索基线的架构对比结论见 [IMPLEMENTATION_COMPARISON.md](IMPLEMENTATION_COMPARISON.md)。
 
 ---
 

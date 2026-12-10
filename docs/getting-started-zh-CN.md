@@ -1,6 +1,6 @@
 # 开发者上手指南
 
-> 📖 English | 📖 中文
+> 📖 [English](getting-started.md) · 📖 [中文](getting-started-zh-CN.md)
 
 > 从零开始运行 spring-ai-rag，5 分钟跑通第一个 RAG 问答。
 
@@ -241,7 +241,7 @@ spring:
       base-url: https://open.bigmodel.cn/paas/v4
 ```
 
-更多配置选项见 [配置参考](configuration.md)。
+更多配置选项见 [配置参考](configuration-zh-CN.md)。
 
 ---
 
@@ -290,7 +290,7 @@ SiliconFlow 免费 API 有限流。检查 `rag.embedding.batch-size`（默认 10
 
 **Q: 如何自定义分块策略？**
 
-实现 `TextChunker` 接口或使用 `HierarchicalTextChunker`，配置 `rag.chunking.*` 参数。详见 [架构设计](architecture.md#文档处理)。
+实现 `TextChunker` 接口或使用 `HierarchicalTextChunker`，配置 `rag.chunking.*` 参数。详见 [架构设计](architecture-zh-CN.md#文档处理)。
 
 ---
 

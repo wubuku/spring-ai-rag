@@ -1,6 +1,6 @@
 # Getting Started Guide
 
-> 📖 English | 📖 中文
+> 📖 [English](getting-started.md) · 📖 [中文](getting-started-zh-CN.md)
 
 > Get spring-ai-rag running from scratch — first RAG Q&A in 5 minutes.
 
@@ -300,6 +300,8 @@ Implement `TextChunker` interface or configure `HierarchicalTextChunker` with `r
 
 ## Next Steps
 
+- [Digital Twin Cookbook](digital-twin-cookbook.md) — Launch an AI Digital Twin with three consumption surfaces in 3 minutes
+- [PostgreSQL + pgvector + pg_jieba Guide](../docker/postgres-pgvector-jieba.md) — Build a self-contained image in one command (including Mainland-China mirrors)
 - [Architecture Design](architecture.md) — Understand the RAG Pipeline and extension mechanism
 - [Configuration Reference](configuration.md) — All configuration items explained
 - [Domain Extension Guide](extension-guide.md) — Plug in your business domain

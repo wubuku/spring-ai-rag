@@ -1,6 +1,6 @@
 # spring-ai-rag
 
-[![CI](https://github.com/wubuku/spring-ai-rag/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wubuku/spring-ai-rag/actions/workflows/ci.yml) [![Nightly](https://github.com/wubuku/spring-ai-rag/actions/workflows/nightly.yml/badge.svg?branch=main)](https://github.com/wubuku/spring-ai-rag/actions/workflows/nightly.yml) ![Java 21](https://img.shields.io/badge/Java-21-007396?logo=openjdk&logoColor=white) ![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-6DB33F?logo=springboot&logoColor=white) ![Spring AI 1.1](https://img.shields.io/badge/Spring%20AI-1.1-6DB33F?logo=spring&logoColor=white) ![PostgreSQL pgvector + pg_jieba](https://img.shields.io/badge/PostgreSQL-pgvector%20%2B%20pg_jieba-336791?logo=postgresql&logoColor=white) ![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
+[![CI](https://github.com/wubuku/spring-ai-rag/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wubuku/spring-ai-rag/actions/workflows/ci.yml) [![Nightly](https://github.com/wubuku/spring-ai-rag/actions/workflows/nightly.yml/badge.svg?branch=main)](https://github.com/wubuku/spring-ai-rag/actions/workflows/nightly.yml) ![Java 21](https://img.shields.io/badge/Java-21-007396?logo=openjdk&logoColor=white) ![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-6DB33F?logo=springboot&logoColor=white) ![Spring AI 1.1](https://img.shields.io/badge/Spring%20AI-1.1-6DB33F?logo=spring&logoColor=white) ![PostgreSQL pgvector + pg_jieba](https://img.shields.io/badge/PostgreSQL-pgvector%20%2B%20pg_jieba-336791?logo=postgresql&logoColor=white) [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 
 > 📖 [English](README.md) · [简体中文](README-zh-CN.md) — jump to [Digital Twin](#build-an-ai-digital-twin-in-3-minutes), [Why](#why-spring-ai-rag), [Capabilities](#core-capabilities), [Quick Start](#quick-start), [Architecture](#architecture--modules), [API](#key-api-endpoints), [Integration](#integration-modes), [Docs](#documentation)
 
@@ -36,7 +36,7 @@ cp .env.digital-twin.example .env.digital-twin
 # 2. One command: generates the root key, starts the stack, waits for health
 ./scripts/start-digital-twin.sh --env-file .env.digital-twin
 
-# 3. Open the four-in-one Digital Twin Workbench
+# 3. Open the four-in-one Digital Twin Workbench (macOS; or visit the URL in your browser)
 open http://127.0.0.1:8081/webui/digital-twins
 ```
 
@@ -89,7 +89,7 @@ The answer carries `[cN]` citations backed by `rag.sources` / `rag.citationRegis
 
 ### Hybrid Search & Chinese Tokenization
 
-- pgvector HNSW vector search fused with `pg_jieba` / `pg_trgm` full-text search via reciprocal rank fusion.
+- pgvector HNSW vector search fused with `pg_jieba` / `pg_trgm` full-text search via Reciprocal Rank Fusion (RRF).
 - Configurable full-text strategy: `auto`, `pg_jieba`, `pg_trgm`, or `none`.
 - Query rewriting, reranking, and `[cN]` citation registry with source snapshots.
 
@@ -119,7 +119,7 @@ See the [three-step quickstart](#three-step-quickstart) above and the [Digital T
 # Self-contained pgvector + pg_jieba image, with an ephemeral smoke verification
 ./scripts/build-postgres-pgvector-jieba.sh --verify
 
-# Mainland China: mirrored base image and Debian APT source, then verify
+# Mainland China: Mainland mirror base image and Aliyun Debian APT source, then verify
 ./scripts/build-postgres-pgvector-jieba.sh --china --verify
 ```
 

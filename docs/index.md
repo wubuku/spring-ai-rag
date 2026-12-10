@@ -187,17 +187,9 @@ Details: [troubleshooting.md](troubleshooting.md), [developer-reference.md](deve
 
 ---
 
-## 5. External reference repos (local paths)
+## 5. Design comparisons
 
-For design comparison only — not part of this repository:
-
-| Path | Use |
-|------|-----|
-| `../spring-ai-skills-demo` | Spring AI ChatClient / Advisor / VectorStore |
-| `../taisan/MaxKB4j` | Pipeline pattern, model abstraction |
-| `../RuiChuangQi-AI/src/dermai-rag-service` | Hybrid search / rewrite / rerank origin |
-
-Conclusions: [IMPLEMENTATION_COMPARISON.md](IMPLEMENTATION_COMPARISON.md).
+For architectural comparisons against Spring AI reference patterns, pipeline-style RAG frameworks, and hybrid retrieval baselines, see [IMPLEMENTATION_COMPARISON.md](IMPLEMENTATION_COMPARISON.md).
 
 ---
 
