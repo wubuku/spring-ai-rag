@@ -1,18 +1,10 @@
 # 文档索引
 
-[LLM预算结算安全](budget-settlement-safety-zh-CN.md)：TTL不退款、迟到结算、费用上限、自动迁移与外部Client验收。
-
-[候选隔离、阶段时限、可选回答契约与字段级诊断](candidate-isolation-answer-contract-zh-CN.md)：默认保护、增量API及验收。
-
-本批增量能力：[可信断言、主动诊断与离线质量发布准入](trustworthy-evaluation-admission-zh-CN.md)；既有 API 契约不变，普通 Chat 不增加评测费用。
-
-上游故障与恢复：[错误分类、重试决策和Client结果投影](upstream-client-recovery-zh-CN.md)。
-
 > 📖 [English](index.md) · 📖 [中文](index-zh-CN.md)
 
-> spring-ai-rag 文档导航。先读本页，再按任务下钻，避免一次加载全部细节。
+> `spring-ai-rag` 文档导航中心。先读本页，再按任务下钻，避免一次加载全部细节。
 
-**项目一句话**：基于 Spring AI 的通用 RAG 框架——**模型无关 · 领域解耦 · 组件化**。  
+**项目一句话**：基于 Spring AI 与 PostgreSQL（`pgvector` + `pg_jieba`）的企业级 **AI 数字分身与通用 RAG** 框架——**模型无关 · 领域解耦 · 组件化**。
 **版本**：`1.0.0` · **默认端口**：`8081` · **主 profile**：`postgresql`
 
 ---
@@ -22,8 +14,9 @@
 | 你是谁 / 要做什么 | 先读 | 再读 |
 |------------------|------|------|
 | 第一次了解项目 | [README-zh-CN.md](../README-zh-CN.md) | [getting-started-zh-CN.md](getting-started-zh-CN.md) |
+| **3 分钟构建、配置、调试并上线 AI 数字分身与多 Agent 智囊** | [创建数字分身 Cookbook](digital-twin-cookbook-zh-CN.md) | [OpenAI 兼容就绪度](openai-compatibility-readiness-zh-CN.md)、[MCP Server](mcp-server-zh-CN.md) |
+| **一键构建自包含 `pgvector + pg_jieba` PostgreSQL 16 镜像（含中国境内源方案）** | [PostgreSQL + pgvector + pg_jieba 构建指南](../docker/postgres-pgvector-jieba-zh-CN.md) | [PostgreSQL 扩展说明](postgresql-extensions.md)、[中国境内网络指南](china-network-guide-zh-CN.md) |
 | 本地跑通服务 | [getting-started-zh-CN.md](getting-started-zh-CN.md) | [developer-reference-zh-CN.md](developer-reference-zh-CN.md)、`.env.example` |
-| 从零创建、配置、调试并上线专家数字分身与多 Agent 智囊 | [创建数字分身 Cookbook](digital-twin-cookbook-zh-CN.md) | [OpenAI 兼容就绪度](openai-compatibility-readiness-zh-CN.md)、[MCP Server](mcp-server-zh-CN.md) |
 | 改核心架构 / Pipeline | [architecture-zh-CN.md](architecture-zh-CN.md) | [IMPLEMENTATION_COMPARISON.md](IMPLEMENTATION_COMPARISON.md) |
 | 理解 Chat 记忆、上下文预算、RAG 与工具调用 | [Chat 记忆、RAG 与工具调用](chat-memory-rag-tool-calling-zh-CN.md) | [架构文档](architecture-zh-CN.md)、[配置参考](configuration-zh-CN.md) |
 | 接入外部 Agent / MCP 客户端 | [MCP Server](mcp-server-zh-CN.md) | [配置参考](configuration-zh-CN.md)、[验证基线 §10](verification-baseline-zh-CN.md) |
@@ -114,6 +107,7 @@
 | [SSE-PROTOCOL.md](SSE-PROTOCOL.md) | 流式协议与心跳 |
 | [api-versioning.md](api-versioning.md) | `/api/v1` 版本策略 |
 | [postgresql-extensions.md](postgresql-extensions.md) | pgvector / pg_trgm / pg_jieba |
+| [PostgreSQL + pgvector + pg_jieba 镜像构建指南](../docker/postgres-pgvector-jieba-zh-CN.md) / [English](../docker/postgres-pgvector-jieba.md) | 自包含多阶段 Dockerfile、一键构建脚本与中国境内绕过 Docker Hub 限制方案 |
 | [pgvector-index-comparison.md](pgvector-index-comparison.md) | HNSW vs IVFFlat 等 |
 
 ### 质量、运维、排障
@@ -122,6 +116,10 @@
 |------|------|
 | [testing-guide-zh-CN.md](testing-guide-zh-CN.md) | 单元 / 集成 / E2E / 覆盖率 |
 | [verification-baseline-zh-CN.md](verification-baseline-zh-CN.md) / [English](verification-baseline.md) | 验证基线总览：每层门禁证明的命题、实测耗时、依赖、当前结论、已知缺口与红了先看哪里 |
+| [budget-settlement-safety-zh-CN.md](budget-settlement-safety-zh-CN.md) / [English](budget-settlement-safety.md) | LLM 预算结算安全：无 TTL 退款、迟到结算、费用上限与外部 Client 验收 |
+| [candidate-isolation-answer-contract-zh-CN.md](candidate-isolation-answer-contract-zh-CN.md) / [English](candidate-isolation-answer-contract.md) | 候选隔离、阶段时限、可选回答契约与字段级诊断 |
+| [upstream-client-recovery-zh-CN.md](upstream-client-recovery-zh-CN.md) / [English](upstream-client-recovery.md) | 上游故障与恢复：错误分类、重试决策和 Client 结果投影 |
+| [trustworthy-evaluation-admission-zh-CN.md](trustworthy-evaluation-admission-zh-CN.md) / [English](trustworthy-evaluation-admission.md) | 可信断言、主动诊断与离线质量发布准入 |
 | [capacity-and-scale-zh-CN.md](capacity-and-scale-zh-CN.md) / [English](capacity-and-scale.md) | 数据量放大后的退化曲线、N+1/全表扫描修复与容量边界 |
 | [mutation-testing-zh-CN.md](mutation-testing-zh-CN.md) / [English](mutation-testing.md) | 变异测试记录：关键判定包的存活变异体与“测试假绿”风险 |
 | [supply-chain-security-zh-CN.md](supply-chain-security-zh-CN.md) / [English](supply-chain-security.md) | 依赖漏洞扫描结果、版本覆盖清单与不升大版本的取舍 |
@@ -163,8 +161,12 @@ OpenClaw 的 `TOOLS.md`、`MEMORY.md`、`memory/`、`HEARTBEAT.md` 等本地状�
 | `spring-ai-rag-core/src/main/resources/application.yml` | 主配置（端口 8081） |
 | `spring-ai-rag-core/src/main/resources/db/migration/` | Flyway **V1..最新版本** |
 | `spring-ai-rag-starter/` | 自动配置 `GeneralRagAutoConfiguration` |
-| `spring-ai-rag-documents/` | 分块 / 清洗 |
-| `spring-ai-rag-webui/` | React 管理台（独立 npm 工程） |
+| `spring-ai-rag-documents/` | 分块 / 清洗 / 纯 Java 确定性文档解析 |
+| `spring-ai-rag-converter-docling/` | 可选 Docling OCR 转换插件 |
+| `spring-ai-rag-cli/` | `rag-sync` 命令行工具（`push` / `export` / `apply`） |
+| `spring-ai-rag-webui/` | React 管理台 + 四合一数字分身工作台 + `widget.js` |
+| `spring-ai-rag-operator-console/` | 多租户平台运营控制台 |
+| `docker/` | 数字分身编排、单容器镜像与 `pg_jieba` 镜像构建 |
 | `demos/` | basic / component / domain / multi-model |
 | `scripts/` | 启动、E2E、OpenAI/jobs/JSONB、文档迁移、派生完整性、检索诊断/过滤、embedding 运营、受管质量、goldenset 与质量回归 |
 

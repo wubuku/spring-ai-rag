@@ -1,18 +1,10 @@
 # Documentation Index
 
-[LLM budget settlement safety](budget-settlement-safety.md): no TTL refunds, late usage, cost caps, automatic migration and external Client acceptance.
-
-[Candidate isolation, stage deadlines, optional answer contracts, and field diagnostics](candidate-isolation-answer-contract.md): defaults, additive APIs, and acceptance.
-
-Upstream failures and recovery: [classification, retry decisions and client outcomes](upstream-client-recovery.md).
-
-Additive capabilities: [trustworthy assertions, active diagnostics and offline quality admission](trustworthy-evaluation-admission.md); existing API contracts and ordinary Chat evaluation costs are unchanged.
-
 > 📖 [English](index.md) · 📖 [中文](index-zh-CN.md)
 
-> Navigation hub for spring-ai-rag. Read this page first, then drill down by task — avoid loading every detail at once.
+> Navigation hub for `spring-ai-rag`. Read this page first, then drill down by task — avoid loading every detail at once.
 
-**One-liner**: A Spring AI–based general RAG framework — **model-agnostic · domain-decoupled · componentized**.  
+**One-liner**: A production-grade **AI Digital Twin & Enterprise RAG** framework built on Spring AI and PostgreSQL (`pgvector` + `pg_jieba`) — **model-agnostic · domain-decoupled · componentized**.
 **Version**: `1.0.0` · **Default port**: `8081` · **Primary profile**: `postgresql`
 
 ---
@@ -22,8 +14,9 @@ Additive capabilities: [trustworthy assertions, active diagnostics and offline q
 | Who you are / what you need | Read first | Then |
 |----------------------------|------------|------|
 | New to the project | [README.md](../README.md) | [getting-started.md](getting-started.md) |
+| **Build, deploy, and verify an AI Digital Twin & multi-agent advisor (3-min quickstart)** | [Digital Twin Cookbook](digital-twin-cookbook.md) | [OpenAI compatibility readiness](openai-compatibility-readiness.md), [MCP Server](mcp-server.md) |
+| **Build a self-contained `pgvector + pg_jieba` PostgreSQL 16 Docker image (incl. Mainland-China mirrors)** | [PostgreSQL + pgvector + pg_jieba Guide](../docker/postgres-pgvector-jieba.md) | [PostgreSQL extensions](postgresql-extensions.md), [China network guide](china-network-guide.md) |
 | Run the service locally | [getting-started.md](getting-started.md) | [developer-reference.md](developer-reference.md), `.env.example` |
-| Deploy, configure, debug, and verify an expert Digital Twin & multi-agent advisor | [Digital Twin Cookbook](digital-twin-cookbook.md) | [OpenAI compatibility readiness](openai-compatibility-readiness.md), [MCP Server](mcp-server.md) |
 | Change core architecture / pipeline | [architecture.md](architecture.md) | [IMPLEMENTATION_COMPARISON.md](IMPLEMENTATION_COMPARISON.md) |
 | Understand Chat memory, context budgets, RAG, and tool calling | [Chat Memory, RAG, And Tool Calling](chat-memory-rag-tool-calling.md) | [Architecture](architecture.md), [Configuration](configuration.md) |
 | Connect an external agent / MCP client | [MCP Server](mcp-server.md) | [Configuration](configuration.md), [verification baseline §10](verification-baseline.md) |
@@ -114,6 +107,7 @@ Chinese counterparts use the same basename with a `-zh-CN` suffix where availabl
 | [SSE-PROTOCOL.md](SSE-PROTOCOL.md) | Streaming protocol & heartbeat |
 | [api-versioning.md](api-versioning.md) | `/api/v1` versioning |
 | [postgresql-extensions.md](postgresql-extensions.md) | pgvector / pg_trgm / pg_jieba |
+| [PostgreSQL + pgvector + pg_jieba Docker Guide](../docker/postgres-pgvector-jieba.md) / [中文](../docker/postgres-pgvector-jieba-zh-CN.md) | Self-contained multi-stage Dockerfile, one-click build script, and Mainland-China Docker Hub bypass guide |
 | [pgvector-index-comparison.md](pgvector-index-comparison.md) | HNSW vs IVFFlat, etc. |
 
 ### Quality, ops, troubleshooting
@@ -122,6 +116,10 @@ Chinese counterparts use the same basename with a `-zh-CN` suffix where availabl
 |-----|-------------|
 | [testing-guide.md](testing-guide.md) | Unit / integration / E2E / coverage |
 | [verification-baseline.md](verification-baseline.md) / [Chinese](verification-baseline-zh-CN.md) | Verification baseline: what each layer of gates proves, measured durations, dependencies, current conclusions, known gaps, and where to look first when red |
+| [budget-settlement-safety.md](budget-settlement-safety.md) / [Chinese](budget-settlement-safety-zh-CN.md) | LLM budget settlement safety: no TTL refunds, late usage, cost caps, and client acceptance |
+| [candidate-isolation-answer-contract.md](candidate-isolation-answer-contract.md) / [Chinese](candidate-isolation-answer-contract-zh-CN.md) | Candidate isolation, stage deadlines, optional answer contracts, and field diagnostics |
+| [upstream-client-recovery.md](upstream-client-recovery.md) / [Chinese](upstream-client-recovery-zh-CN.md) | Upstream failures and recovery: classification, retry decisions, and client outcomes |
+| [trustworthy-evaluation-admission.md](trustworthy-evaluation-admission.md) / [Chinese](trustworthy-evaluation-admission-zh-CN.md) | Trustworthy assertions, active diagnostics, and offline quality admission |
 | [capacity-and-scale.md](capacity-and-scale.md) / [Chinese](capacity-and-scale-zh-CN.md) | Degradation curve at scale, N+1/full-scan fixes, and capacity boundaries |
 | [mutation-testing.md](mutation-testing.md) / [Chinese](mutation-testing-zh-CN.md) | Mutation-testing record: surviving mutants and hollow-test risk in critical packages |
 | [supply-chain-security.md](supply-chain-security.md) / [Chinese](supply-chain-security-zh-CN.md) | Dependency scan results, version overrides, and majors deliberately not taken |
@@ -163,8 +161,12 @@ OpenClaw local state such as `TOOLS.md`, `MEMORY.md`, `memory/`, and `HEARTBEAT.
 | `spring-ai-rag-core/src/main/resources/application.yml` | Main config (port 8081) |
 | `spring-ai-rag-core/src/main/resources/db/migration/` | Flyway **V1..latest** |
 | `spring-ai-rag-starter/` | Auto-config `GeneralRagAutoConfiguration` |
-| `spring-ai-rag-documents/` | Chunking / cleaning |
-| `spring-ai-rag-webui/` | React admin UI (standalone npm) |
+| `spring-ai-rag-documents/` | Chunking / cleaning / deterministic parsers |
+| `spring-ai-rag-converter-docling/` | Optional Docling OCR converter plugin |
+| `spring-ai-rag-cli/` | `rag-sync` CLI (`push` / `export` / `apply`) |
+| `spring-ai-rag-webui/` | React admin UI + Digital Twin Workbench + `widget.js` |
+| `spring-ai-rag-operator-console/` | Multi-tenant platform operator console |
+| `docker/` | Digital Twin compose, all-in-one & `pg_jieba` Dockerfiles |
 | `demos/` | basic / component / domain / multi-model |
 | `scripts/` | Startup, E2E, OpenAI/jobs/JSONB, document-relocation, derivation-integrity, retrieval diagnostics/filters, embedding operations, managed quality, goldenset, and quality-regression verification |
 

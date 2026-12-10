@@ -83,9 +83,9 @@ Base installation, PostgreSQL setup, and container/Kubernetes deployment are cov
 
 Before proceeding to Step 2, confirm three prerequisites:
 
-1. **Flyway migrations applied through V92**: Starting the service with `SPRING_PROFILES_ACTIVE=postgresql` automatically runs `V1..V92` (creating `rag_assistant_profiles`, `rag_profile_pinned_documents`, `rag_document_import_jobs`, and `rag_embed_widgets` with `FORCE RLS`).
-2. **Chinese/multilingual embedding model**: For Chinese or bilingual corpora, use `BAAI/bge-m3` (1024 dimensions, paired with `pgvector` HNSW + `pg_jieba`/`pg_trgm` hybrid search) rather than English-only embedding models.
-3. **Upstream chat context window**: Configure an upstream chat model with `>= 32768` context tokens so pinned persona documents and retrieved chunks both fit comfortably.
+1. **Flyway migrations applied to latest**: Starting the service with `SPRING_PROFILES_ACTIVE=postgresql` automatically runs `V1..latest` migrations (creating `rag_assistant_profiles`, `rag_profile_pinned_documents`, `rag_document_import_jobs`, and `rag_embed_widgets` with `FORCE RLS`).
+2. **Chinese/multilingual embedding & `pg_jieba` hybrid search**: For Chinese or bilingual corpora, use `BAAI/bge-m3` (1024 dimensions) paired with a `pgvector + pg_jieba` PostgreSQL image so Chinese full-text search fuses with HNSW vector search via RRF. You can build and verify the self-contained image in one command (`./scripts/build-postgres-pgvector-jieba.sh --china --verify`; see [PostgreSQL + pgvector + pg_jieba Guide](../docker/postgres-pgvector-jieba.md)).
+3. **Upstream chat context window & reasoning-model tuning**: Configure an upstream chat model with `>= 32768` context tokens so pinned persona documents and retrieved chunks both fit comfortably. When pairing with a reasoning model (`DeepSeek-R1`, `GLM`, etc.), raise `rag.timeout.read-timeout-ms` to `180000`, set `rag.retry.retry-on-read-timeout=false`, and optionally set `rag.chat.knowledge.max-retrieval-queries=1` to avoid 60s timeout cascades while keeping `<think>` chains cleanly stripped.
 
 ---
 

@@ -1,59 +1,142 @@
 # spring-ai-rag
 
-[![CI](https://github.com/wubuku/spring-ai-rag/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wubuku/spring-ai-rag/actions/workflows/ci.yml)
-[![Nightly](https://github.com/wubuku/spring-ai-rag/actions/workflows/nightly.yml/badge.svg?branch=main)](https://github.com/wubuku/spring-ai-rag/actions/workflows/nightly.yml)
+[![CI](https://github.com/wubuku/spring-ai-rag/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wubuku/spring-ai-rag/actions/workflows/ci.yml) [![Nightly](https://github.com/wubuku/spring-ai-rag/actions/workflows/nightly.yml/badge.svg?branch=main)](https://github.com/wubuku/spring-ai-rag/actions/workflows/nightly.yml) ![Java 21](https://img.shields.io/badge/Java-21-007396?logo=openjdk&logoColor=white) ![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-6DB33F?logo=springboot&logoColor=white) ![Spring AI 1.1](https://img.shields.io/badge/Spring%20AI-1.1-6DB33F?logo=spring&logoColor=white) ![PostgreSQL pgvector + pg_jieba](https://img.shields.io/badge/PostgreSQL-pgvector%20%2B%20pg_jieba-336791?logo=postgresql&logoColor=white) ![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
 
-📖 [English](README.md) · 📖 [中文](README-zh-CN.md)
+> 📖 [English](README.md) · [简体中文](README-zh-CN.md) — jump to [Digital Twin](#build-an-ai-digital-twin-in-3-minutes), [Why](#why-spring-ai-rag), [Capabilities](#core-capabilities), [Quick Start](#quick-start), [Architecture](#architecture--modules), [API](#key-api-endpoints), [Integration](#integration-modes), [Docs](#documentation)
+
+A production-grade **AI Digital Twin and general-purpose RAG** service framework built on [Spring AI](https://docs.spring.io/spring-ai/reference/) and PostgreSQL (`pgvector` + `pg_jieba`) — one knowledge and persona base exposed through an **OpenAI-compatible model service** (`/v1/chat/completions`), **Streamable HTTP MCP external memory** (`/mcp`), and a **public embeddable widget** (`widget.js`), with `[cN]` citation traceability, four-level pinned persona guardrails, multi-tenant RLS, and clean reasoning-chain stripping. Model-agnostic · domain-decoupled · componentized.
 
 ---
 
-A general-purpose RAG (Retrieval-Augmented Generation) service framework built on [Spring AI](https://docs.spring.io/spring-ai/reference/).
+## Build an AI Digital Twin in 3 Minutes
 
-**Model-Agnostic · Domain-Decoupled · Component-Based**
+### One Base, Three Entry Points
+
+An AI Digital Twin in `spring-ai-rag` is a **Knowledge Collection + Assistant Profile + four pinned persona documents**. Configure it once; the same twin serves three consumption surfaces at the same time:
+
+```text
+                  Knowledge Collection + Assistant Profile
+                    + GUARDRAIL / PERSONA / STATE / EXAMPLE
+                                     │
+              ┌──────────────────────┼──────────────────────┐
+              ▼                      ▼                      ▼
+   OpenAI-compatible model     Streamable HTTP MCP    Public widget.js
+   /v1/chat/completions        /mcp external memory   <script> embed
+   Codex · Claude Code ·       rag_search_knowledge   Origin allowlist
+   OpenAI SDK · multi-agent    rag_get_source_evidence rate limit · quota
+   (zero custom headers)       (per-call ACL)
+```
+
+### Three-Step Quickstart
+
+```bash
+# 1. Fill in LLM_API_KEY and EMBEDDING_API_KEY in the copied template
+cp .env.digital-twin.example .env.digital-twin
+
+# 2. One command: generates the root key, starts the stack, waits for health
+./scripts/start-digital-twin.sh --env-file .env.digital-twin
+
+# 3. Open the four-in-one Digital Twin Workbench
+open http://127.0.0.1:8081/webui/digital-twins
+```
+
+The workbench combines twin creation, material upload, live chat, and integration code in one page — no hand-written `curl`, no document IDs to remember. Full walkthrough: [Digital Twin Cookbook](docs/digital-twin-cookbook.md).
+
+### OpenAI-Compatible Call, Zero Custom Headers
+
+Any OpenAI-compatible client needs only `base_url`, `api_key`, and `model`. No `X-RAG-*` header is required; Collection ACL is enforced from the scoped key and the profile:
+
+```bash
+curl -sS http://127.0.0.1:8081/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer ${RAG_API_KEY}" \
+  -d '{
+    "model": "twin-ludi",
+    "messages": [{"role": "user", "content": "Summarize your view on RAG architecture"}]
+  }'
+```
+
+The answer carries `[cN]` citations backed by `rag.sources` / `rag.citationRegistry`; reasoning-model `<think>` chains are stripped server-side, empty `content` deltas are not mistaken for a truncated final answer, and a key without access to the profile Collection receives `403 collection_not_allowed`.
+
+### Go Deeper
+
+- [Digital Twin Cookbook](docs/digital-twin-cookbook.md) — deploy, configure, debug, verify, and roll back a twin end to end.
+- [OpenAI Compatibility Readiness](docs/openai-compatibility-readiness.md) — protocol matrix, `STRICT` / `LENIENT`, evidence, and known gaps.
+- [MCP Server](docs/mcp-server.md) — Streamable HTTP tools, per-call ACL, and configuration.
+- [PostgreSQL + pgvector + pg_jieba Guide](docker/postgres-pgvector-jieba.md) — self-contained image build, including Mainland-China mirrors.
+
+---
 
 ## Why spring-ai-rag?
 
-| Pain Point | spring-ai-rag Solution |
-|------------|------------------------|
-| Switching models requires code changes? | Configure the LLM in one line — OpenAI / DeepSeek / Anthropic / Zhipu all supported |
-| Poor RAG quality? | Hybrid search (vector + fulltext) + query rewriting + reranking, layer-by-layer optimization |
-| Only works for one domain? | Implement `DomainRagExtension` to support N vertical domains in one service |
-| Too heavy to integrate? | Every Advisor / Service can be used independently — no bundling required |
+| Pain point | spring-ai-rag answer |
+|------------|----------------------|
+| A twin cannot be plugged into Codex, Claude Code, or OpenAI SDKs without glue code | Each twin is exposed as a standard OpenAI model alias on `/v1/chat/completions` and `/v1/models`; three fields are enough, zero custom headers |
+| Reasoning models leak `<think>` chains or emit empty `content` that looks like a truncated answer | Server-side reasoning-chain stripping and null/truncation-safe streaming keep the OpenAI wire contract clean |
+| Chinese full-text search needs an external search service and custom images | `pg_jieba` + `pgvector` hybrid retrieval with RRF fusion, plus a [self-contained Docker image](docker/postgres-pgvector-jieba.md) and one-command build |
+| API keys can read every knowledge base | Least-privilege Collection ACL plus `FORCE RLS` multi-tenancy, with per-call authorization on OpenAI, MCP, Widget, and async paths |
+| Persona prompts get dropped when the context window is tight | Four pinned roles (`GUARDRAIL`, `PERSONA`, `STATE`, `EXAMPLE`); `GUARDRAIL` is never silently discarded, and an attribution guard prevents quoting third-party text as the persona's own words |
+| Integration locks you to one model vendor or one monolithic bundle | Model-agnostic providers and `DomainRagExtension`; Advisors and services can be consumed independently from the Starter |
 
-## Features
+## Core Capabilities
 
-- **Hybrid Search**: Vector search (pgvector HNSW) + fulltext search (pg_jieba tokenizer / pg_trgm trigram)
-- **Fulltext Strategy**: Configurable `auto` (auto-detect) / `pg_jieba` / `pg_trgm` / `none`
-- **Three Chat Modes**: KNOWLEDGE uses Spring AI Modular RAG, AGENT uses Tool Calling, and PLAIN skips retrieval
-- **Runtime Multi-Model Routing**: Select configured OpenAI-compatible or Anthropic models per chat request
-- **OpenAI-Compatible LLM Provider Preview**: Opt-in `/v1/models` and `/v1/chat/completions` exposing RAG as a standard OpenAI-compatible LLM provider (`LENIENT` parameter mode, opt-in `ignore-client-tools`, live token-by-token SSE streaming, and request-scoped Collections); see [REST API](docs/rest-api.md#openai-chat-completions-compatibility-preview) and [Configuration](docs/configuration.md#openai-chat-completions-server-compatibility)
-- **Durable Embedding Jobs**: Opt-in persistent re-embedding queue with leases, retries, cancellation, and coalescing
-- **JSONB Structured Retrieval**: Caller-owned JSONB payload plus natural-language retrieval text and containment filters
-- **Domain Extension**: Implement `DomainRagExtension` to inject domain prompts and retrieval strategies
-- **SSE Streaming**: Server-Sent Events for real-time responses
-- **A/B Experiment Framework**: Parallel multi-model comparison with automatic latency / token / quality metrics
-- **Retrieval Evaluation**: Precision@K / MRR / NDCG evaluation + user feedback loop
-- **Caching**: Embedding result cache + Caffeine L1 cache, externally configurable
-- **Observability**: Micrometer metrics + Actuator health checks + request tracing (traceId)
-- **API Key Auth & Collection ACL**: Restrict each key to selected knowledge-base collections
-- **API Versioning**: `@ApiVersion` annotation for automatic `/api/v1/` path mapping
-- **PDF Import & Preview**: Prefer marker CLI for rich conversion, with a built-in PDFBox text fallback
+### Digital Twins, OpenAI & MCP
+
+- Assistant Profiles with four pinned control documents and a token-budget planner that reserves at least 40% of the input window for retrieved chunks.
+- OpenAI-compatible `/v1/models` and `/v1/chat/completions` with `STRICT` / `LENIENT` parameter modes, live token-by-token SSE, usage chunks, idempotency fingerprints, and `X-RAG-Ignored-Parameters` transparency.
+- Streamable HTTP `/mcp` external memory with read-only tools, per-call ACL reauthorization, and source evidence.
+- Public `widget.js` embedding with exact Origin allowlists, per-minute rate limits, daily token quotas, visibility filters, and AI disclaimers.
+
+### Hybrid Search & Chinese Tokenization
+
+- pgvector HNSW vector search fused with `pg_jieba` / `pg_trgm` full-text search via reciprocal rank fusion.
+- Configurable full-text strategy: `auto`, `pg_jieba`, `pg_trgm`, or `none`.
+- Query rewriting, reranking, and `[cN]` citation registry with source snapshots.
+
+### Multi-Tenant Security & Governance
+
+- `SINGLE` / `STRICT` tenancy with PostgreSQL RLS, GUC propagation, and `FORCE RLS` on tenant tables.
+- Restricted API keys, Collection allow-lists, idempotency keys, credential rotation, and expiry alerts.
+- Durable embedding jobs with leases, bounded retries, cancellation, and coalescing; JSONB structured records with containment filters.
+
+### Heterogeneous Ingestion, WebUI & CLI
+
+- Pure-Java deterministic ingestion for Markdown, text, DOCX, EPUB, PPTX, HTML, JSON, CSV, and text-layer PDF; optional Docling / VLM OCR converters and async import jobs for large scanned PDFs.
+- React WebUI with the four-in-one Digital Twin Workbench and an independent operator console.
+- `rag-sync` CLI (`push` / `export` / `apply`) for idempotent directory sync and portable profile export.
 
 ## Quick Start
 
-### 1. Database
+### Option A: Digital Twin in 3 Minutes
+
+See the [three-step quickstart](#three-step-quickstart) above and the [Digital Twin Cookbook](docs/digital-twin-cookbook.md). Enable the feature flags described there (`rag.assistant-profiles.enabled`, `rag.openai-compatibility.expose-assistant-profiles-as-models`, and optionally `rag.embed-widget.enabled`); all Digital Twin capabilities are additive and disabled by default.
+
+### Option B: PostgreSQL + Spring Boot Starter
+
+#### 1. Build the Database Image
+
+```bash
+# Self-contained pgvector + pg_jieba image, with an ephemeral smoke verification
+./scripts/build-postgres-pgvector-jieba.sh --verify
+
+# Mainland China: mirrored base image and Debian APT source, then verify
+./scripts/build-postgres-pgvector-jieba.sh --china --verify
+```
+
+See the [PostgreSQL + pgvector + pg_jieba guide](docker/postgres-pgvector-jieba.md) and its [Chinese version](docker/postgres-pgvector-jieba-zh-CN.md) for tags, architectures, source builds, and network notes.
+
+#### 2. Create Extensions with psql
 
 ```bash
 createdb spring_ai_rag_dev
 psql spring_ai_rag_dev -c "CREATE EXTENSION IF NOT EXISTS vector;"
 psql spring_ai_rag_dev -c "CREATE EXTENSION IF NOT EXISTS pg_trgm;"
-# Optional (better for Chinese text):
-# psql spring_ai_rag_dev -c "CREATE EXTENSION IF NOT EXISTS pg_jieba;"
+psql spring_ai_rag_dev -c "CREATE EXTENSION IF NOT EXISTS pg_jieba;"
 ```
 
-Flyway runs V1–V93 migrations automatically on startup (tables + embedding profiles + fixed-dimension HNSW indexes + fulltext GIN indexes + JSONB structured records and containment indexes + external-document synchronization + principal-scoped chat history/source snapshots/session leases + durable embedding jobs).
+Flyway then runs migrations automatically from V1 to the latest version on startup — tables, embedding profiles, fixed-dimension HNSW indexes, full-text GIN indexes, JSONB records, external-document synchronization, and tenant-scoped chat history. Check the actual range in `spring-ai-rag-core/src/main/resources/db/migration/` rather than hard-coding a version.
 
-### 2. Add Dependency
+#### 3. Add the Starter Dependency
 
 ```xml
 <dependency>
@@ -63,7 +146,7 @@ Flyway runs V1–V93 migrations automatically on startup (tables + embedding pro
 </dependency>
 ```
 
-### 3. Configure
+#### 4. Configure the Application
 
 ```yaml
 spring:
@@ -71,24 +154,14 @@ spring:
     url: jdbc:postgresql://localhost:5432/spring_ai_rag_dev
     username: postgres
     password: ${DB_PASSWORD}
-
-  # Flyway auto-migration (V1–V93)
-  flyway:
-    enabled: true
-
   ai:
     openai:
       api-key: ${DEEPSEEK_API_KEY}
-      base-url: https://api.deepseek.com
+      base-url: https://api.deepseek.com   # NEVER append /v1; Spring AI adds it
       chat:
         enabled: false
         options:
           model: deepseek-chat
-          temperature: 0.7
-
-app:
-  llm:
-    provider: openai          # openai | anthropic
 
 rag:
   embedding:
@@ -99,159 +172,137 @@ rag:
   retrieval:
     fulltext-enabled: true
     fulltext-strategy: auto   # auto | pg_jieba | pg_trgm | none
-    vector-weight: 0.5
-    default-limit: 10
-    min-score: 0.3
 ```
 
-### 4. Use
+**Do not put `/v1` on any OpenAI / Embedding `base-url`**: Spring AI appends `/v1/chat/completions` or `/v1/embeddings`, so a trailing `/v1` becomes `/v1/v1/...` and fails with 401/404. Use `SPRING_PROFILES_ACTIVE=postgresql` locally.
+
+#### 5. Call the API
 
 ```bash
 # RAG Q&A
 curl -X POST http://localhost:8081/api/v1/rag/chat/ask \
   -H "Content-Type: application/json" \
-  -d '{"message": "What is RAG?", "model": "openrouter/xiaomi/mimo-v2-pro"}'
+  -H "X-API-Key: ${RAG_API_KEY}" \
+  -d '{"message": "What is RAG?"}'
 
-# Streaming Q&A
-curl -N -X POST http://localhost:8081/api/v1/rag/chat/stream \
-  -H "Content-Type: application/json" \
-  -d '{"message": "Explain how RAG works in detail"}'
-
-# Create a collection (documents must belong to one)
-curl -X POST http://localhost:8081/api/v1/rag/collections \
-  -H "Content-Type: application/json" \
-  -d '{"collectionKey":"quickstart","name":"Quick Start","embeddingModel":"BAAI/bge-m3","dimensions":1024}'
-
-# Upload document
-curl -X POST http://localhost:8081/api/v1/rag/documents \
-  -H "Content-Type: application/json" \
-  -d '{"title": "RAG Introduction", "content": "RAG stands for Retrieval-Augmented Generation...", "collectionKey": "quickstart"}'
-
-# Embed document
-curl -X POST http://localhost:8081/api/v1/rag/documents/1/embed
-
-# Search (no LLM)
-curl "http://localhost:8081/api/v1/rag/search?query=RAG&limit=5&collectionKeys=quickstart"
+# Hybrid search without an LLM
+curl "http://localhost:8081/api/v1/rag/search?query=RAG&limit=5"
 ```
 
-After starting, visit `http://localhost:8081/swagger-ui.html` for the full API reference.
+The full API reference is available at `http://localhost:8081/swagger-ui.html`.
 
-## Architecture
+## Architecture & Modules
 
-```
-Request
-  │
-  ▼
-QueryRewriteAdvisor (+10)  — Query rewriting for better recall
-  │
-  ▼
-HybridSearchAdvisor (+20)  — Vector + fulltext hybrid retrieval
-  │   ├─ pgvector HNSW (vector)
-  │   └─ pg_jieba / pg_trgm (fulltext, GIN-indexed)
-  │
-  ▼
-RerankAdvisor (+30)        — Result reranking
-  │
-  ▼
-ChatClient.call()          — LLM response generation
-  │
-  ▼
-MessageChatMemoryAdvisor  — Conversation memory
-  │
-  ▼
-Response
+### Retrieval Pipeline
+
+```text
+Request → QueryRewriteAdvisor (+10) → HybridSearchAdvisor (+20)
+        → pgvector HNSW + pg_jieba / pg_trgm full-text (GIN)
+        → RerankAdvisor (+30) → ChatClient.call() → MessageChatMemoryAdvisor → Response
 ```
 
-```
+### Module Tree
+
+```text
 spring-ai-rag/
-├── spring-ai-rag-api/          # API interfaces, DTOs
-├── spring-ai-rag-core/         # Core implementation
-│   ├── advisor/                # QueryRewrite / HybridSearch / Rerank Advisors
-│   ├── retrieval/              # Retrieval service + fulltext strategies
-│   ├── retrieval/fulltext/     # pg_jieba / pg_trgm / no-op Providers
-│   ├── controller/             # REST controllers
-│   ├── service/                # Business services
-│   ├── config/                 # RagChatService / RagProperties
-│   └── metrics/                # Micrometer metrics
-├── spring-ai-rag-starter/      # Spring Boot auto-configuration
-├── spring-ai-rag-documents/    # Document processing (HierarchicalTextChunker)
-└── demos/                      # Integration demo projects
+├── spring-ai-rag-api/                 # API interfaces and DTOs
+├── spring-ai-rag-core/                # Core implementation (RAG, OpenAI, MCP, tenant, web)
+├── spring-ai-rag-starter/             # Spring Boot auto-configuration
+├── spring-ai-rag-documents/           # Pure-Java document parsing and chunking
+├── spring-ai-rag-converter-docling/   # Optional Docling OCR converter
+├── spring-ai-rag-cli/                 # rag-sync CLI (push / export / apply)
+├── spring-ai-rag-webui/               # React WebUI, Digital Twin Workbench, widget.js
+├── spring-ai-rag-operator-console/    # Multi-tenant operator console
+├── demos/                             # Integration demos
+├── docker/                            # Digital Twin compose, all-in-one and pg_jieba images
+├── docs/                              # Evergreen documentation hub
+└── k8s/                               # Kubernetes manifests
 ```
 
-## REST API Endpoints (40+)
+## Key API Endpoints
 
-| Module | Endpoint | Description |
-|--------|----------|-------------|
-| Chat | `POST /api/v1/rag/chat/ask` | Non-streaming RAG Q&A |
-| Chat | `POST /api/v1/rag/chat/stream` | SSE streaming Q&A |
-| Chat | `GET /api/v1/rag/chat/history/{sessionId}` | Session history |
-| Search | `GET /api/v1/rag/search` | Hybrid search (no LLM) |
-| Document | `POST /api/v1/rag/documents` | Create document |
-| Document | `GET /api/v1/rag/documents/{id}` | Get document |
-| Document | `POST /api/v1/rag/documents/{id}/embed` | Generate embedding |
-| Document | `GET /api/v1/rag/documents/{id}/versions` | Version history |
-| Collection | `/api/v1/rag/collections` | Knowledge base management |
-| Evaluation | `/api/v1/rag/evaluations` | Retrieval quality evaluation |
-| Feedback | `/api/v1/rag/feedbacks` | User feedback |
-| A/B | `/api/v1/rag/ab-tests` | Experiment management |
-| Alert | `/api/v1/rag/alerts` | Monitoring alerts |
-| Cache | `GET /api/v1/rag/cache/stats` | Embedding cache hit rate |
-| **PDF** | `POST /api/v1/rag/files/pdf` | Upload and convert PDF to Markdown |
-| **PDF** | `GET /api/v1/rag/files/preview/{uuid}/default.html` | Preview HTML (uses `<base>` tag) |
-| **PDF** | `GET /api/v1/rag/files/raw/{uuid}/{filename}` | Get raw file (images, PDF) |
-| **PDF** | `GET /api/v1/rag/files/tree` | List file directory tree |
-| Health | `/actuator/health` | Actuator health check |
+| Area | Endpoint | Purpose |
+|------|----------|---------|
+| Digital Twin | `GET /v1/models` | Discover twin model aliases |
+| Digital Twin | `POST /v1/chat/completions` | Standard OpenAI chat over a twin, zero custom headers |
+| External memory | `POST /mcp` | Streamable HTTP MCP tools with per-call ACL |
+| Profiles | `/api/v1/rag/assistant-profiles` | Create and manage twins and pinned persona documents |
+| Widgets | `/api/v1/rag/embed-widgets` | Register public embeddable widgets and Origin allowlists |
+| Chat | `POST /api/v1/rag/chat/ask` / `POST /api/v1/rag/chat/stream` | Native RAG Q&A and SSE streaming |
+| Search | `GET /api/v1/rag/search` | Hybrid vector + full-text retrieval |
+| Documents | `/api/v1/rag/documents` | Upload, embed, and version documents |
+| Collections | `/api/v1/rag/collections` | Knowledge base and ACL management |
+| Files | `POST /api/v1/rag/files/pdf` | PDF upload and Markdown conversion |
+| Health | `GET /actuator/health` | Actuator health check |
 
-## Three Integration Modes
+Full contract: [REST API Reference](docs/rest-api.md) · [SSE Protocol](docs/SSE-PROTOCOL.md).
 
-See `demos/README.md` for in-process integration. Start with the business
-service guide when integrating an independent backend over HTTP:
+## Integration Modes
 
-| Mode | Entry Point | Use Case |
-|------|------|----------|
-| Full Starter | `demo-basic-rag` | Quick integration, one dependency |
-| Component-level | `demo-component-level` | Existing Spring AI project, selective Advisor use |
-| Backend HTTP API | [Business Service Integration Guide](docs/business-client-integration.md) | Independent service using restricted API keys, Collection ACLs, and the JSON Record data plane |
+See `demos/README.md` for in-process integration; start with the business-service guide when an independent backend connects over HTTP.
+
+| Mode | Entry point | Use case |
+|------|-------------|----------|
+| Full Starter | `demo-basic-rag` | Quick integration with one dependency |
+| Component-level | `demo-component-level` | Existing Spring AI project, selective Advisors |
+| Backend HTTP API | [Business Service Integration Guide](docs/business-client-integration.md) | Independent service using restricted keys, Collection ACLs, shared collections, and the JSON Record data plane |
+| AI agent / MCP client | [MCP Server](docs/mcp-server.md) | Tool-driven external memory with evidence |
+| Public website | [Digital Twin Cookbook](docs/digital-twin-cookbook.md) | One `<script>` tag embeds a twin with Origin and quota controls |
 
 ## Build & Test
 
 ```bash
-# Install all modules first (the demos consume
-# com.springairag:spring-ai-rag-starter:1.0.0 from the local repository)
+# Install all modules first (demos consume the starter from the local repository)
 mvn -B -DskipTests install
 
-# Test (real database)
-# `clean` is not optional: without it Maven keeps `target/test-classes` entries
-# for test classes that were deleted from source, and Surefire goes on
-# executing those ghosts, inflating the reported suite size and coverage.
+# Test against a real database; `clean` removes ghost test classes from target/
 set -a; source .env; set +a
 mvn clean test
 
-# Package
+# Package and run a demo
 mvn clean package -DskipTests
-
-# Run demo tests (after the install above)
 cd demos/demo-basic-rag && mvn test
+
+# Documentation gate (24 checks)
+./scripts/verify-project-docs.sh
 ```
+
+See [Testing Guide](docs/testing-guide.md) and [Developer Reference](docs/developer-reference.md) for E2E, real-LLM smoke, and release verification.
 
 ## Documentation
 
-**Start here**: [Documentation Index](docs/index.md) (progressive map of all docs)
+### Start Here
 
-- [Getting Started](docs/getting-started.md)
+- [Documentation Index](docs/index.md) — progressive navigation map
+- [Getting Started](docs/getting-started.md) — first RAG Q&A from zero
+- [Digital Twin Cookbook](docs/digital-twin-cookbook.md) — flagship three-minute path
+
+### Digital Twin & Retrieval
+
+- [OpenAI Compatibility Readiness](docs/openai-compatibility-readiness.md)
+- [MCP Server](docs/mcp-server.md)
 - [Business Service Integration Guide](docs/business-client-integration.md)
-- [Architecture](docs/architecture.md)
-- [Configuration Reference](docs/configuration.md)
-- [REST API Reference](docs/rest-api.md)
-- [PostgreSQL Extensions](docs/postgresql-extensions.md) (pg_jieba / pg_trgm / pgvector)
-- [Domain Extension Guide](docs/extension-guide.md)
-- [Testing Guide](docs/testing-guide.md)
-- [Troubleshooting](docs/troubleshooting.md)
-- [Deployment](docs/DEPLOYMENT.md)
-- [CHANGELOG](CHANGELOG.md)
-- [Contributing](CONTRIBUTING.md)
-- Agent / developer entry: [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md), [Developer Reference](docs/developer-reference.md), [Project Context](docs/project-context.md)
+- [Architecture](docs/architecture.md) · [Domain Extension](docs/extension-guide.md)
+- [PostgreSQL + pgvector + pg_jieba](docker/postgres-pgvector-jieba.md) · [PostgreSQL Extensions](docs/postgresql-extensions.md)
+
+### Configuration, API & Data
+
+- [Configuration Reference](docs/configuration.md) · [REST API Reference](docs/rest-api.md)
+- [SSE Protocol](docs/SSE-PROTOCOL.md) · [China Network Guide](docs/china-network-guide.md)
+- [File Management and PDF-to-RAG](docs/file-management-and-pdf-rag.md)
+
+### Quality, Operations & Troubleshooting
+
+- [Verification Baseline](docs/verification-baseline.md) · [Testing Guide](docs/testing-guide.md)
+- [Quality Defaults](docs/quality-defaults.md) · [Release Checklist](docs/release-checklist.md)
+- [Deployment](docs/DEPLOYMENT.md) · [Troubleshooting](docs/troubleshooting.md)
+
+### Agent & Project Collaboration
+
+- [AGENTS.md](AGENTS.md) · [CLAUDE.md](CLAUDE.md) · [Project Context](docs/project-context.md)
+- [Developer Reference](docs/developer-reference.md) · [Delivery Workflow](docs/delivery-workflow.md)
+- [WebUI Design Language](docs/webui-design-language.md) · [Contributing](CONTRIBUTING.md) · [CHANGELOG](CHANGELOG.md)
 
 ## License
 
-Apache License 2.0
+Apache License 2.0 — see <https://www.apache.org/licenses/LICENSE-2.0>.

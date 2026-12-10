@@ -83,9 +83,9 @@ docker run -p 8081:8081 -v rag_twin_data:/var/lib/postgresql/data \
 
 在进入第 2 步前，只需确认以下 3 项前提已满足：
 
-1. **数据库迁移已执行至 V92**：服务以 `SPRING_PROFILES_ACTIVE=postgresql` 启动后，Flyway 自动完成 `V1..V92` 迁移（包含 `rag_assistant_profiles`、`rag_profile_pinned_documents`、`rag_document_import_jobs`、`rag_embed_widgets` 等新表及 `FORCE RLS` 策略）。
-2. **中文检索嵌入模型**：中文语料强烈推荐使用 `BAAI/bge-m3`（1024 维，配合已有 `pgvector` HNSW + `pg_jieba`/`pg_trgm` 混合检索），避免使用纯英文向量模型导致中文召回失真。
-3. **对话模型上下文窗口**：建议为上游对话模型配置 `>= 32768` token 的上下文窗口，确保置顶人格文档与检索片段均有充足空间。
+1. **数据库迁移已执行至最新版本**：服务以 `SPRING_PROFILES_ACTIVE=postgresql` 启动后，Flyway 自动完成从 V1 到最新版本的迁移（包含 `rag_assistant_profiles`、`rag_profile_pinned_documents`、`rag_document_import_jobs`、`rag_embed_widgets` 等新表及 `FORCE RLS` 策略）。
+2. **中文检索嵌入模型与 `pg_jieba` 混合检索镜像**：中文或双语语料强烈推荐使用 `BAAI/bge-m3`（1024 维），并搭配内置 `pgvector + pg_jieba` 的 PostgreSQL 镜像以释放中文全文 + 向量 RRF 混合检索。仓库内置一键构建与验证脚本（`./scripts/build-postgres-pgvector-jieba.sh --china --verify`，详见 [PostgreSQL + pgvector + pg_jieba 构建指南](../docker/postgres-pgvector-jieba-zh-CN.md)）。
+3. **对话模型上下文窗口与推理模型调优**：建议为上游对话模型配置 `>= 32768` token 的上下文窗口，确保置顶人格文档与检索片段均有充足空间。若上游使用带思考链的推理模型（如 `DeepSeek-R1`、`GLM` 系列），建议设置 `rag.timeout.read-timeout-ms=180000`、`rag.retry.retry-on-read-timeout=false` 与 `rag.chat.knowledge.max-retrieval-queries=1`，避免默认 60s 读超时叠加重试触发 `504`，同时由服务端干净剥离 `<think>` 思考链。
 
 ---
 

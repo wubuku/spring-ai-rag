@@ -296,7 +296,9 @@ SiliconFlow 免费 API 有限流。检查 `rag.embedding.batch-size`（默认 10
 
 ## 下一步
 
-- [架构设计](architecture.md) — 理解 RAG Pipeline 和扩展机制
-- [配置参考](configuration.md) — 全部配置项详解
-- [领域扩展指南](extension-guide.md) — 接入你的业务领域
-- [REST API 参考](rest-api.md) — 完整端点文档
+- [创建数字分身 Cookbook](digital-twin-cookbook-zh-CN.md) — 3 分钟上线 AI 数字分身与三大消费入口
+- [PostgreSQL + pgvector + pg_jieba 构建指南](../docker/postgres-pgvector-jieba-zh-CN.md) — 一键构建自包含镜像（含中国境内源方案）
+- [架构设计](architecture-zh-CN.md) — 理解 RAG Pipeline 和扩展机制
+- [配置参考](configuration-zh-CN.md) — 全部配置项详解
+- [领域扩展指南](extension-guide-zh-CN.md) — 接入你的业务领域
+- [REST API 参考](rest-api-zh-CN.md) — 完整端点文档
