@@ -26,6 +26,8 @@ curl http://localhost:8081/actuator/health
 | spring-ai-rag-app | 8081 | RAG 服务 |
 | spring-ai-rag-db | 5432 | PostgreSQL + pgvector |
 
+> **中文混合检索推荐**：官方 `pgvector/pgvector:pg16` 不含 `pg_jieba`。需要启用真正的中文分词全文检索与 RRF 混合召回时，请使用内置的一键源码构建脚本 `./scripts/build-postgres-pgvector-jieba.sh --verify` 构建 `spring-ai-rag-postgres-pgvector-jieba:pg16`，详见 [PostgreSQL 16 + pgvector + pg_jieba 构建指南](postgres-pgvector-jieba-zh-CN.md)。
+
 ## 常用命令
 
 ```bash

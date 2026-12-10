@@ -191,6 +191,16 @@ class PgJiebaFulltextProviderTest {
         assertTrue(sql.contains("string_agg(quote_literal(lex), ' | ')"));
         // 规划 §5 D6：单次 LATERAL 分词，SELECT/WHERE/coverage 复用 tv.zh_vec。
         assertTrue(sql.contains("CROSS JOIN LATERAL"));
+        int fromIdx = sql.indexOf("FROM rag_document_chunks e");
+        int lateralIdx = sql.indexOf("CROSS JOIN LATERAL");
+        int whereIdx = sql.indexOf("WHERE ", fromIdx);
+        int orderIdx = sql.indexOf("ORDER BY ");
+        assertTrue(fromIdx > 0 && fromIdx < lateralIdx,
+                "CROSS JOIN LATERAL must appear after FROM rag_document_chunks e: " + sql);
+        assertTrue(lateralIdx < whereIdx,
+                "CROSS JOIN LATERAL must appear before main WHERE: " + sql);
+        assertTrue(whereIdx < orderIdx,
+                "main WHERE must appear before ORDER BY: " + sql);
         assertTrue(sql.contains("tv.zh_vec @@ (SELECT"));
         assertTrue(sql.contains("ts_rank_cd(tv.zh_vec"));
         assertTrue(sql.contains("tsvector_to_array(tv.zh_vec)"));

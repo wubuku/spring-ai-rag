@@ -1,0 +1,48 @@
+# ============================================
+# Spring AI RAG - PostgreSQL 16 + pgvector + pg_jieba
+# Builds pg_jieba from source (cloned with submodules on the host)
+# on top of pgvector/pgvector:pg16.
+#
+# One-click build & smoke verification:
+#   ./scripts/build-postgres-pgvector-jieba.sh --verify
+# ============================================
+ARG BASE_IMAGE=pgvector/pgvector:pg16
+ARG PG_MAJOR=16
+
+FROM ${BASE_IMAGE} AS builder
+
+ARG PG_MAJOR=16
+ARG APT_MIRROR=""
+
+RUN if [ -n "${APT_MIRROR}" ]; then \
+      find /etc/apt/sources.list /etc/apt/sources.list.d -type f 2>/dev/null \
+        -exec sed -i "s|http://deb.debian.org|${APT_MIRROR}|g; s|https://deb.debian.org|${APT_MIRROR}|g" {} +; \
+    fi \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends \
+      build-essential \
+      cmake \
+      libpq-dev \
+      postgresql-server-dev-${PG_MAJOR} \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /tmp/pg_jieba
+COPY . /tmp/pg_jieba
+
+RUN rm -rf /tmp/pg_jieba/build \
+ && mkdir -p /tmp/pg_jieba/build \
+ && cd /tmp/pg_jieba/build \
+ && cmake \
+      -DPostgreSQL_TYPE_INCLUDE_DIR="/usr/include/postgresql/${PG_MAJOR}/server" \
+      -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+      .. \
+ && make -j"$(nproc)" \
+ && make install
+
+FROM ${BASE_IMAGE}
+
+ARG PG_MAJOR=16
+
+COPY --from=builder /usr/lib/postgresql/${PG_MAJOR}/lib/pg_jieba.so /usr/lib/postgresql/${PG_MAJOR}/lib/
+COPY --from=builder /usr/share/postgresql/${PG_MAJOR}/extension/pg_jieba* /usr/share/postgresql/${PG_MAJOR}/extension/
+COPY --from=builder /usr/share/postgresql/${PG_MAJOR}/tsearch_data/jieba* /usr/share/postgresql/${PG_MAJOR}/tsearch_data/

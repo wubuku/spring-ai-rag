@@ -51,4 +51,17 @@ class KeywordIndexSqlScopeTest {
         // 单引号被转义为两个单引号，不会破坏 SQL 字面量。
         assertTrue(sql.contains("'it''s-v1'"));
     }
+
+    @Test
+    void placesExtraJoinAfterFromAndBeforeWhere() {
+        String lateral = "CROSS JOIN LATERAL (SELECT to_tsvector('jiebacfg', e.chunk_text) AS zh_vec) tv";
+        String sql = KeywordIndexSqlScope.fromAndFreshnessWithJoin(7L, "v1", "jv1", lateral);
+
+        int fromIdx = sql.indexOf("FROM rag_document_chunks e");
+        int lateralIdx = sql.indexOf(lateral);
+        int whereIdx = sql.indexOf("WHERE ");
+        assertTrue(fromIdx >= 0, "should contain FROM clause");
+        assertTrue(lateralIdx > fromIdx, "extra JOIN must appear after FROM");
+        assertTrue(whereIdx > lateralIdx, "extra JOIN must appear before WHERE");
+    }
 }

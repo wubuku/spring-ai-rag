@@ -188,15 +188,16 @@ public class PgJiebaFulltextProvider implements FulltextSearchProvider {
                 + tsQuery + "))"
                 + FulltextQuerySupport.identifierBoostSql(identifiers)
                 + ") AS rank";
-        String scope = KeywordIndexSqlScope.fromAndFreshness(
+        String lateralJoin = "CROSS JOIN LATERAL (SELECT to_tsvector('" + TS_CONFIG
+                + "', e.chunk_text) AS zh_vec) tv";
+        String scope = KeywordIndexSqlScope.fromAndFreshnessWithJoin(
                 embeddingProfileId,
                 descriptorProvider.textDescriptor().chunkerVersion(),
-                descriptorProvider.jsonRecordDescriptor().chunkerVersion());
+                descriptorProvider.jsonRecordDescriptor().chunkerVersion(),
+                lateralJoin);
         RetrievalScopeSql.Fragment fragment =
                 RetrievalScopeSql.build(retrievalScope, filters);
         String sql = select
-                + " CROSS JOIN LATERAL (SELECT to_tsvector('" + TS_CONFIG
-                + "', e.chunk_text) AS zh_vec) tv "
                 + scope + fragment.sql()
                 + "AND " + chunkVector + " @@ (" + tsQuery + ") "
                 + FulltextQuerySupport.coverageFloorSql(

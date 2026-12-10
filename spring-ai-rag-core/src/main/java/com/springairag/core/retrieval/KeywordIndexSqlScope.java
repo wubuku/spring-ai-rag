@@ -15,10 +15,22 @@ public final class KeywordIndexSqlScope {
             long embeddingProfileId,
             String textChunkerVersion,
             String jsonChunkerVersion) {
+        return fromAndFreshnessWithJoin(
+                embeddingProfileId, textChunkerVersion, jsonChunkerVersion, "");
+    }
+
+    public static String fromAndFreshnessWithJoin(
+            long embeddingProfileId,
+            String textChunkerVersion,
+            String jsonChunkerVersion,
+            String extraJoinSql) {
         if (embeddingProfileId <= 0) {
             throw new IllegalArgumentException(
                     "Embedding profile ID must be positive");
         }
+        String normalizedJoin = (extraJoinSql == null || extraJoinSql.isBlank())
+                ? ""
+                : " " + extraJoinSql.trim() + " ";
         return " FROM rag_document_chunks e "
                 + "JOIN rag_document_local_index_state s "
                 + "ON s.document_id = e.document_id "
@@ -38,6 +50,7 @@ public final class KeywordIndexSqlScope {
                 + "AND v.embedding_profile_id = " + embeddingProfileId + " "
                 + "AND v.chunk_index = e.chunk_index "
                 + "AND vs.document_id IS NOT NULL "
+                + normalizedJoin
                 + "WHERE s.local_index_status = 'READY' "
                 + "AND s.content_hash = d.content_hash "
                 + "AND s.chunker_version = CASE "

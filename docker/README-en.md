@@ -26,6 +26,8 @@ curl http://localhost:8081/actuator/health
 | spring-ai-rag-app | 8081 | RAG service |
 | spring-ai-rag-db | 5432 | PostgreSQL + pgvector |
 
+> **Recommended for Chinese hybrid search**: the official `pgvector/pgvector:pg16` image does not ship `pg_jieba`. To enable Chinese full-text segmentation with RRF hybrid retrieval, build `spring-ai-rag-postgres-pgvector-jieba:pg16` via `./scripts/build-postgres-pgvector-jieba.sh --verify` — see [Building a PostgreSQL 16 + pgvector + pg_jieba Image](postgres-pgvector-jieba.md).
+
 ## Common commands
 
 ```bash
