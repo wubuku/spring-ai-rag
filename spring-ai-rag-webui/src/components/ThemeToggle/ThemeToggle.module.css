@@ -12,7 +12,7 @@
   padding: 0;
   font-size: var(--typography-size-12);
   font-weight: 600;
-  color: var(--color-text-muted);
+  color: var(--nav-subtle);
   letter-spacing: 0;
 }
 
@@ -31,10 +31,10 @@
   justify-content: center;
   width: 100%;
   height: var(--control-height-32);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--nav-border);
   border-radius: var(--radius-4);
-  background: var(--color-surface);
-  color: var(--color-text-muted);
+  background: transparent;
+  color: var(--nav-muted);
   cursor: pointer;
   /* Enumerate the animated properties; a catch-all transition is banned design debt. */
   transition:
@@ -44,15 +44,15 @@
 }
 
 .option:hover {
-  background: var(--color-surface-hover);
-  border-color: var(--color-border-strong);
-  color: var(--color-text);
+  background: var(--nav-hover);
+  border-color: var(--nav-muted);
+  color: var(--nav-text);
 }
 
 .option[data-active] {
-  background: var(--color-primary-bg);
-  border-color: var(--color-primary);
-  color: var(--color-primary);
+  background: var(--nav-active);
+  border-color: var(--nav-muted);
+  color: var(--nav-text);
 }
 
 .option:has(.input:focus-visible) {
@@ -75,6 +75,7 @@
 
 .icon {
   display: block;
+  pointer-events: none;
 }
 
 .compactButton {
@@ -84,10 +85,10 @@
   width: var(--control-icon-32);
   height: var(--control-icon-32);
   margin: 0 auto;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--nav-border);
   border-radius: var(--radius-4);
-  background: var(--color-surface);
-  color: var(--color-text-muted);
+  background: transparent;
+  color: var(--nav-muted);
   cursor: pointer;
   transition:
     background-color var(--motion-fast) var(--motion-easing),
@@ -96,9 +97,9 @@
 }
 
 .compactButton:hover {
-  background: var(--color-surface-hover);
-  border-color: var(--color-border-strong);
-  color: var(--color-text);
+  background: var(--nav-hover);
+  border-color: var(--nav-muted);
+  color: var(--nav-text);
 }
 
 .compactButton:focus-visible {

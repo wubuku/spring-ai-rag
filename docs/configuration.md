@@ -1694,7 +1694,7 @@ rag:
     allowed-origins:
       - "https://example.com"
       - "http://localhost:3000"
-    allowed-methods: "GET,POST,PUT,DELETE,OPTIONS"
+    allowed-methods: "GET,POST,PUT,PATCH,DELETE,OPTIONS"
     allowed-headers: "*"
     max-age: 3600
 ```
@@ -1703,7 +1703,7 @@ rag:
 |----------|---------|-------------|
 | `rag.cors.enabled` | `false` | Enable CORS configuration |
 | `rag.cors.allowed-origins` | `["*"]` | Allowed origins (production should specify concrete domains) |
-| `rag.cors.allowed-methods` | `GET,POST,PUT,DELETE,OPTIONS` | Allowed HTTP methods |
+| `rag.cors.allowed-methods` | `GET,POST,PUT,PATCH,DELETE,OPTIONS` | Allowed HTTP methods (including `PATCH` for CAS document updates) |
 | `rag.cors.allowed-headers` | `*` | Allowed request headers |
 | `rag.cors.max-age` | `3600` | Preflight request cache time (seconds) |
 

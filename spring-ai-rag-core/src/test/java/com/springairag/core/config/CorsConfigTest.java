@@ -23,7 +23,7 @@ class CorsConfigTest {
 
         assertFalse(cors.isEnabled());
         assertEquals(List.of("*"), cors.getAllowedOrigins());
-        assertEquals("GET,POST,PUT,DELETE,OPTIONS", cors.getAllowedMethods());
+        assertEquals("GET,POST,PUT,PATCH,DELETE,OPTIONS", cors.getAllowedMethods());
         assertEquals("*", cors.getAllowedHeaders());
         assertEquals(3600, cors.getMaxAge());
     }
@@ -101,7 +101,7 @@ class CorsConfigTest {
         CorsConfiguration cors = mappings.get("/api/**");
         assertNotNull(cors, "未注册 /api/**：" + mappings.keySet());
         assertEquals(List.of("*"), cors.getAllowedOrigins());
-        assertEquals(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"),
+        assertEquals(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"),
                 cors.getAllowedMethods(),
                 "默认方法表应来自 RagCorsProperties");
     }

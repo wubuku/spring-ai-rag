@@ -135,17 +135,17 @@ describe('Layout', () => {
       expect(labels).toEqual([
         'nav.dashboard',
         'nav.digitalTwins',
-        'nav.documents',
-        'nav.collections',
         'nav.chat',
         'nav.search',
+        'nav.documents',
+        'nav.collections',
+        'nav.files',
+        'nav.embeddings',
         'nav.metrics',
         'nav.evaluation',
-        'nav.embeddings',
-        'nav.alerts',
         'nav.abtest',
+        'nav.alerts',
         'nav.apiKeys',
-        'nav.files',
         'nav.settings',
       ]);
     });
@@ -357,10 +357,10 @@ describe('Layout responsive sidebar and logout', () => {
       .getAllByRole('link')
       .map(link => link.textContent);
     expect(labels).toEqual([
-      'nav.documents',
-      'nav.collections',
       'nav.chat',
       'nav.search',
+      'nav.documents',
+      'nav.collections',
       'nav.files',
     ]);
     expect(screen.getByTestId('tenant-info')).toHaveTextContent('tenant.readOnly');
@@ -410,8 +410,7 @@ describe('WP9 tenant read-only display', () => {
     // 本文件其余用例把 identity 固定为 null；这里用一个局部 spy 覆盖模块 mock，
     // 不改变其它用例的行为。
     const authModule = await import('../../auth/ApiKeyAuthContext');
-    const original = authModule.useApiKeyAuth;
-    vi.spyOn(authModule, 'useApiKeyAuth').mockReturnValue({
+    const authSpy = vi.spyOn(authModule, 'useApiKeyAuth').mockReturnValue({
       identity: identityWithTenant,
       workspaceRole: 'TENANT_USER',
       isUnlocked: true,
@@ -431,7 +430,7 @@ describe('WP9 tenant read-only display', () => {
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(info.textContent).not.toContain('password');
     expect(info.textContent).not.toContain('credential');
-    vi.spyOn(authModule, 'useApiKeyAuth').mockImplementation(original);
+    authSpy.mockRestore();
   });
 });
 

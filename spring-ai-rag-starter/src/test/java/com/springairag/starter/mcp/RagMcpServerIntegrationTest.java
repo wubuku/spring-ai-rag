@@ -150,6 +150,13 @@ class RagMcpServerIntegrationTest {
                 principal("principal-l", "tenant-a", "ACTIVE", "1", 90));
 
         when(hybridRetrieverService.searchInScopeDetailed(
+                any(), any(), nullable(List.class), anyInt(), any(), any(),
+                nullable(Boolean.class)))
+                .thenAnswer(invocation -> outcome(filterByScope(
+                        List.of(hit("1", 1L, 0.90, "tenant-a snippet"),
+                                hit("2", 2L, 0.95, "tenant-b snippet")),
+                        invocation.getArgument(1))));
+        when(hybridRetrieverService.searchInScopeDetailed(
                 any(), any(), nullable(List.class), anyInt(), any(), any()))
                 .thenAnswer(invocation -> outcome(filterByScope(
                         List.of(hit("1", 1L, 0.90, "tenant-a snippet"),
@@ -243,6 +250,21 @@ class RagMcpServerIntegrationTest {
         }
         RetrievalResult visible = hit("visible-1", 1L, 0.10, "low-score visible");
 
+        when(hybridRetrieverService.searchInScopeDetailed(
+                any(), any(), nullable(List.class), anyInt(), any(), any(),
+                nullable(Boolean.class)))
+                .thenAnswer(invocation -> {
+                    RetrievalScope scope = invocation.getArgument(1);
+                    if (scope.matchNone()) {
+                        return outcome(List.of());
+                    }
+                    if (scope.collectionFilter() == RetrievalScope.CollectionFilter.SELECTED) {
+                        return outcome(filterByScope(List.of(visible), scope));
+                    }
+                    List<RetrievalResult> pool = new ArrayList<>(invisible);
+                    pool.add(visible);
+                    return outcome(pool);
+                });
         when(hybridRetrieverService.searchInScopeDetailed(
                 any(), any(), nullable(List.class), anyInt(), any(), any()))
                 .thenAnswer(invocation -> {

@@ -251,6 +251,7 @@ export function Search() {
     <div>
       <PageHeader title={t('search.title')} description={t('search.subtitle')} />
       <ImeSafeForm onSubmit={handleSearch} className={styles.form}>
+        <div className={styles.queryRow}>
         <div className={styles.searchWrapper}>
           <input
             value={query}
@@ -322,6 +323,15 @@ export function Search() {
           />
           {t('search.hybrid')}
         </label>
+        <button
+          type="submit"
+          disabled={!query.trim() || !selectedScopeIsValid}
+          className={styles.searchBtn}
+        >
+          {t('search.searchButton')}
+        </button>
+        </div>
+        <div className={styles.scopeRow}>
         <div className={styles.scopeSelector}>
           <CollectionScopeSelector
             idPrefix="search"
@@ -331,13 +341,7 @@ export function Search() {
             onSelectedKeysChange={setSelectedCollectionKeys}
           />
         </div>
-        <button
-          type="submit"
-          disabled={!query.trim() || !selectedScopeIsValid}
-          className={styles.searchBtn}
-        >
-          {t('search.searchButton')}
-        </button>
+        </div>
       </ImeSafeForm>
 
       {urlState.query && isPending && <div className={styles.loading}>{t('common.loading')}</div>}

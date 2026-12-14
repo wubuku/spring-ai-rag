@@ -15,7 +15,7 @@ class RagCorsPropertiesTest {
         RagCorsProperties props = new RagCorsProperties();
         assertFalse(props.isEnabled(), "CORS should be disabled by default");
         assertEquals(List.of("*"), props.getAllowedOrigins());
-        assertEquals("GET,POST,PUT,DELETE,OPTIONS", props.getAllowedMethods());
+        assertEquals("GET,POST,PUT,PATCH,DELETE,OPTIONS", props.getAllowedMethods());
         assertEquals("*", props.getAllowedHeaders());
         assertEquals(3600L, props.getMaxAge());
     }

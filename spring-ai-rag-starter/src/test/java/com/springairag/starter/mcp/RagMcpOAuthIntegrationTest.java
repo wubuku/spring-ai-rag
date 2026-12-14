@@ -236,6 +236,11 @@ class RagMcpOAuthIntegrationTest {
                 eq("mcp-oauth-tenant"))).thenReturn(true);
 
         when(hybridRetrieverService.searchInScopeDetailed(
+                any(), any(), nullable(List.class), anyInt(), any(), any(),
+                nullable(Boolean.class)))
+                .thenAnswer(invocation -> outcome(
+                        List.of(hit("oauth-doc", 42L, 0.9, "oauth scoped snippet"))));
+        when(hybridRetrieverService.searchInScopeDetailed(
                 any(), any(), nullable(List.class), anyInt(), any(), any()))
                 .thenAnswer(invocation -> outcome(
                         List.of(hit("oauth-doc", 42L, 0.9, "oauth scoped snippet"))));

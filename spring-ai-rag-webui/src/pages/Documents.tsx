@@ -461,6 +461,7 @@ export function Documents() {
         </QueryErrorBanner>
       )}
 
+      <div className={styles.ingestionToolbar}>
       <div
         className={styles.uploadZone}
         onDragOver={handleDragOver}
@@ -489,13 +490,17 @@ export function Documents() {
         </label>
       </div>
 
-      <ReembedAllButton />
-      <p>
-        <Link to={selectedCollection ? `/embeddings?collectionKey=${encodeURIComponent(selectedCollection)}` : '/embeddings'}>
-          {t('embeddings.openOperations')}
-        </Link>
-      </p>
+      <div className={styles.ingestionActions}>
+        <ReembedAllButton />
+        <p>
+          <Link to={selectedCollection ? `/embeddings?collectionKey=${encodeURIComponent(selectedCollection)}` : '/embeddings'}>
+            {t('embeddings.openOperations')}
+          </Link>
+        </p>
+      </div>
+      </div>
 
+      <div className={styles.filtersPanel}>
       <div className={styles.searchRow}>
         <input
           type="text"
@@ -537,6 +542,7 @@ export function Documents() {
           ))}
         </select>
       </div>
+      </div>
 
       {isPending ? (
         <div className={styles.tableWrapper} data-testid="documents-loading">
@@ -577,24 +583,24 @@ export function Documents() {
               <tbody>
                 {data?.data?.documents?.map(doc => (
                   <tr key={doc.id}>
-                    <td className={styles.id}>{doc.id}</td>
-                    <td>
+                    <td className={styles.id} data-label={t('documents.documentId')}>{doc.id}</td>
+                    <td data-label={t('documents.title')}>
                       <button className={styles.previewBtn} onClick={() => handlePreview(doc)}>
                         {doc.title}
                       </button>
                     </td>
-                    <td>{doc.collectionName ?? '—'}</td>
-                    <td className={styles.revision}>
+                    <td data-label={t('documents.collection')}>{doc.collectionName ?? '—'}</td>
+                    <td className={styles.revision} data-label={t('documents.sourceNamespace')}>
                       {doc.sourceNamespace ?? (doc.externalId ? 'default' : '—')}
                     </td>
-                    <td className={styles.externalId} title={doc.externalId ?? undefined}>
+                    <td className={styles.externalId} data-label={t('documents.externalId')} title={doc.externalId ?? undefined}>
                       {doc.externalId ?? '—'}
                     </td>
-                    <td className={styles.revision} title={doc.sourceRevision ?? undefined}>
+                    <td className={styles.revision} data-label={t('documents.sourceRevision')} title={doc.sourceRevision ?? undefined}>
                       {doc.sourceRevision ?? '—'}
                     </td>
-                    <td>{doc.documentType ?? '—'}</td>
-                    <td>
+                    <td data-label={t('documents.documentType')}>{doc.documentType ?? '—'}</td>
+                    <td data-label={t('documents.embeddingStatus')}>
                       <span
                         className={`${styles.lifecycle} ${lifecycleClass(doc)}`}
                         title={lifecycleTitle(doc, t)}
@@ -607,11 +613,11 @@ export function Documents() {
                         </div>
                       )}
                     </td>
-                    <td>{formatDate(doc.createdAt, i18n.language)}</td>
-                    <td className={styles.hash}>
+                    <td data-label={t('documents.createdAt')}>{formatDate(doc.createdAt, i18n.language)}</td>
+                    <td className={styles.hash} data-label={t('documents.contentHash')}>
                       {truncate(doc.contentHash ?? UNREADABLE, SHORT_ID_LENGTH)}
                     </td>
-                    <td className={styles.actionCell}>
+                    <td className={styles.actionCell} data-label={t('documents.actions')}>
                       <DocumentActionsMenu
                         ragDocument={doc}
                         embeddingPending={embedMutation.isPending}

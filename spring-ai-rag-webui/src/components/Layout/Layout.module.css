@@ -10,8 +10,9 @@
 
 .sidebar {
   width: 220px;
-  background: var(--color-surface);
-  border-right: 1px solid var(--color-border);
+  background: var(--nav-bg);
+  border-right: 1px solid var(--nav-border);
+  color: var(--nav-text);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -31,7 +32,7 @@
   justify-content: space-between;
   gap: var(--space-8);
   padding: var(--space-8) var(--space-12) var(--space-8) var(--space-16);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--nav-border);
   min-height: 48px;
 }
 
@@ -43,7 +44,7 @@
 .logo {
   font-weight: 600;
   font-size: var(--typography-size-14);
-  color: var(--color-primary);
+  color: var(--nav-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -51,7 +52,7 @@
 
 .themeToggle {
   padding: var(--space-12) var(--space-16);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--nav-border);
 }
 
 .sidebarCollapsed .themeToggle {
@@ -62,7 +63,23 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--space-8) 0;
+  padding: var(--space-8) 0 var(--space-16);
+  scrollbar-color: var(--nav-border) transparent;
+}
+
+.navGroup + .navGroup {
+  margin-top: var(--space-12);
+}
+
+.navGroupLabel {
+  padding: var(--space-8) var(--space-16) var(--space-4);
+  color: var(--nav-subtle);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .navItem {
@@ -72,7 +89,7 @@
   padding: var(--space-8) 10px;
   margin: 2px var(--space-8);
   border-radius: var(--radius-4);
-  color: var(--color-text-muted);
+  color: var(--nav-muted);
   text-decoration: none;
   font-size: var(--typography-size-14);
   font-weight: 500;
@@ -97,15 +114,16 @@
 }
 
 .navItem:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-text);
+  background: var(--nav-hover);
+  color: var(--nav-text);
   text-decoration: none;
 }
 
 .navItem.active {
-  background: var(--color-primary-bg);
-  color: var(--color-primary-soft-foreground);
+  background: var(--nav-active);
+  color: var(--nav-text);
   font-weight: 500;
+  box-shadow: inset 2px 0 0 var(--nav-accent);
 }
 
 /* Lucide icons must not shrink or stretch inside the flex nav row. */
@@ -120,7 +138,7 @@
   text-align: start;
   font-size: var(--typography-size-12);
   line-height: var(--typography-line-height-tight);
-  color: var(--color-text-subtle);
+  color: var(--nav-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -128,7 +146,7 @@
 
 .consoleActions {
   padding: var(--space-12) var(--space-16);
-  border-top: 1px solid var(--color-border);
+  border-top: 1px solid var(--nav-border);
 }
 
 .sidebarCollapsed .consoleActions {
@@ -142,10 +160,10 @@
   gap: var(--space-8);
   width: 100%;
   min-height: var(--control-height-32);
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--nav-border);
   border-radius: var(--radius-4);
-  background: var(--color-surface);
-  color: var(--color-text);
+  background: transparent;
+  color: var(--nav-muted);
   cursor: pointer;
   font-size: var(--typography-size-14);
   font-weight: 500;
@@ -161,8 +179,9 @@
 }
 
 .logoutBtn:hover {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
+  border-color: var(--nav-muted);
+  background: var(--nav-hover);
+  color: var(--nav-text);
 }
 
 .sidebarResizer {
@@ -194,7 +213,8 @@
 }
 
 .sidebarResizer:focus-visible {
-  outline: none;
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
 }
 
 .visuallyHidden {
@@ -221,7 +241,7 @@
 .main {
   flex: 1;
   overflow-y: auto;
-  padding: 24px;
+  padding: var(--space-24) var(--space-32) var(--space-32);
 }
 
 /* ===== Mobile Styles ===== */
@@ -274,7 +294,7 @@
   }
 
   .main {
-    padding: 64px 16px 16px;
+    padding: 72px 16px 24px;
   }
 
   /* Only placement is owned here; the control's look comes from <IconButton>. */

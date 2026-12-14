@@ -1524,7 +1524,7 @@ rag:
     allowed-origins:
       - "https://example.com"
       - "http://localhost:3000"
-    allowed-methods: "GET,POST,PUT,DELETE,OPTIONS"
+    allowed-methods: "GET,POST,PUT,PATCH,DELETE,OPTIONS"
     allowed-headers: "*"
     max-age: 3600
 ```
@@ -1533,7 +1533,7 @@ rag:
 |------|--------|------|
 | `rag.cors.enabled` | `false` | 启用 CORS 配置 |
 | `rag.cors.allowed-origins` | `["*"]` | 允许的源（生产环境应指定具体域名） |
-| `rag.cors.allowed-methods` | `GET,POST,PUT,DELETE,OPTIONS` | 允许的 HTTP 方法 |
+| `rag.cors.allowed-methods` | `GET,POST,PUT,PATCH,DELETE,OPTIONS` | 允许的 HTTP 方法（含文档 CAS 更新使用的 `PATCH`） |
 | `rag.cors.allowed-headers` | `*` | 允许的请求头 |
 | `rag.cors.max-age` | `3600` | 预检请求缓存时间（秒） |
 

@@ -30,6 +30,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -117,7 +118,8 @@ class JsonRecordServiceMidTest {
         RetrievalOutcome outcome = RetrievalOutcome.ofResults(results);
         when(hybridRetrieverService.searchInScopeDetailed(
                 anyString(), any(), any(), anyInt(),
-                any(RetrievalConfig.class), any(RetrievalFilters.class)))
+                any(RetrievalConfig.class), any(RetrievalFilters.class),
+                nullable(Boolean.class)))
                 .thenReturn(outcome);
         when(reRankingService.rerank(anyString(), any(List.class), anyInt()))
                 .thenThrow(new IllegalStateException("rerank down"));

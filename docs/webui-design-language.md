@@ -972,7 +972,30 @@ corrects a misreading ("These are not probabilities"). A description that only
 restates the title is worse than none, because it looks like orientation and is
 not.
 
-## 15. What this document deliberately does not say
+## 15. Navigation and responsive dense-data surfaces
+
+The desktop shell uses a dark, grouped navigation with four sections: Workspace, Knowledge,
+Quality & Operations, and Governance. Grouping changes only information hierarchy; routes,
+permission filtering, collapsing, resizing, and remembered-route behavior stay intact. Restricted
+tenants still see only the business paths allowed by their role.
+
+Wide tables belong in local scrolling containers and must not create page-level horizontal
+overflow. Below `640px`, dense records such as Documents and API keys become row cards: every
+field exposes its meaning through `data-label` or an equivalent visible label, and row actions
+stay on the card. Users must not have to scroll to the far right of a table to find Edit,
+Preview, or Delete.
+
+On narrow screens, Chat keeps the order “header → messages and composer → context and retrieval
+scope”, so model and scope controls do not push the composer below the first screen. The empty
+conversation's bottom sentinel must not scroll the outer page; only an existing message list
+follows updates, using `block: nearest`. The visible theme `label`/icon owns pointer clicks, and
+decorative SVG must not intercept them.
+
+These layout rules do not change URL state, request parameters, mutation order, or permission
+semantics. Continue running `responsive.spec.ts` for responsive changes and inspect real
+Chromium mobile screenshots for field labels, row actions, and the composer.
+
+## 16. What this document deliberately does not say
 
 
 - It does not list every page and its layout. That is code, and the code is

@@ -43,21 +43,44 @@ import styles from './Layout.module.css';
 // Navigation icons come from one tree-shaken icon set. Emoji rendered at
 // different metrics and weights across platforms, which made the sidebar
 // unstable; every icon is decorative and the link text carries the name.
-const NAV_ITEMS: { to: string; labelKey: string; Icon: LucideIcon }[] = [
-  { to: '/dashboard', labelKey: 'nav.dashboard', Icon: LayoutDashboard },
-  { to: '/digital-twins', labelKey: 'nav.digitalTwins', Icon: Bot },
-  { to: '/documents', labelKey: 'nav.documents', Icon: FileText },
-  { to: '/collections', labelKey: 'nav.collections', Icon: Library },
-  { to: '/chat', labelKey: 'nav.chat', Icon: MessageSquare },
-  { to: '/search', labelKey: 'nav.search', Icon: Search },
-  { to: '/metrics', labelKey: 'nav.metrics', Icon: ChartColumn },
-  { to: '/evaluation', labelKey: 'nav.evaluation', Icon: CircleCheck },
-  { to: '/embeddings', labelKey: 'nav.embeddings', Icon: Dna },
-  { to: '/alerts', labelKey: 'nav.alerts', Icon: Bell },
-  { to: '/abtest', labelKey: 'nav.abtest', Icon: FlaskConical },
-  { to: '/api-keys', labelKey: 'nav.apiKeys', Icon: KeyRound },
-  { to: '/files', labelKey: 'nav.files', Icon: Package },
-  { to: '/settings', labelKey: 'nav.settings', Icon: Settings },
+const NAV_GROUPS: {
+  labelKey: string;
+  items: { to: string; labelKey: string; Icon: LucideIcon }[];
+}[] = [
+  {
+    labelKey: 'nav.groupWorkspace',
+    items: [
+      { to: '/dashboard', labelKey: 'nav.dashboard', Icon: LayoutDashboard },
+      { to: '/digital-twins', labelKey: 'nav.digitalTwins', Icon: Bot },
+      { to: '/chat', labelKey: 'nav.chat', Icon: MessageSquare },
+      { to: '/search', labelKey: 'nav.search', Icon: Search },
+    ],
+  },
+  {
+    labelKey: 'nav.groupKnowledge',
+    items: [
+      { to: '/documents', labelKey: 'nav.documents', Icon: FileText },
+      { to: '/collections', labelKey: 'nav.collections', Icon: Library },
+      { to: '/files', labelKey: 'nav.files', Icon: Package },
+      { to: '/embeddings', labelKey: 'nav.embeddings', Icon: Dna },
+    ],
+  },
+  {
+    labelKey: 'nav.groupOperations',
+    items: [
+      { to: '/metrics', labelKey: 'nav.metrics', Icon: ChartColumn },
+      { to: '/evaluation', labelKey: 'nav.evaluation', Icon: CircleCheck },
+      { to: '/abtest', labelKey: 'nav.abtest', Icon: FlaskConical },
+      { to: '/alerts', labelKey: 'nav.alerts', Icon: Bell },
+    ],
+  },
+  {
+    labelKey: 'nav.groupGovernance',
+    items: [
+      { to: '/api-keys', labelKey: 'nav.apiKeys', Icon: KeyRound },
+      { to: '/settings', labelKey: 'nav.settings', Icon: Settings },
+    ],
+  },
 ];
 
 const TENANT_USER_NAV_PATHS = new Set([
@@ -105,6 +128,8 @@ export function Layout() {
   const location = useLocation();
   const navigationType = useNavigationType();
   const mainRef = useRef<HTMLElement>(null);
+  const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileDrawerWasOpenRef = useRef(false);
   // 每条浏览历史记录（location.key）各自记住滚动位置。前进/后退（POP）
   // 回到一条旧记录时恢复；普通跳转（PUSH/REPLACE）回到顶部。
   const activeHistoryKeyRef = useRef(location.key);
@@ -146,6 +171,25 @@ export function Layout() {
       collapsed: sidebarCollapsed,
     });
   }, [sidebarWidth, sidebarCollapsed]);
+
+  useEffect(() => {
+    // The trigger is unmounted while the drawer is open so it cannot paint
+    // above the backdrop. Remounting alone drops focus; restore it on close
+    // for keyboard and screen-reader users, without stealing focus on initial
+    // page load or after resizing from desktop.
+    if (!isMobile) {
+      mobileDrawerWasOpenRef.current = false;
+      return;
+    }
+    if (sidebarOpen) {
+      mobileDrawerWasOpenRef.current = true;
+      return;
+    }
+    if (!mobileDrawerWasOpenRef.current) return;
+    mobileDrawerWasOpenRef.current = false;
+    const frame = window.requestAnimationFrame(() => mobileMenuButtonRef.current?.focus());
+    return () => window.cancelAnimationFrame(frame);
+  }, [isMobile, sidebarOpen]);
 
   useEffect(() => {
     rememberRoute(location.pathname, location.search);
@@ -318,22 +362,33 @@ export function Layout() {
           <ThemeToggle compact={isCollapsedDesktop} />
         </div>
         <nav className={styles.nav}>
-          {NAV_ITEMS.filter(({ to }) =>
-            effectiveRole !== 'TENANT_USER' || TENANT_USER_NAV_PATHS.has(to)
-          ).map(({ to, labelKey, Icon }) => (
-            <NavLink
-              key={to}
-              to={rememberedRouteFor(to)}
-              className={({ isActive }) => `${styles.navItem} ${isActive ? styles.active : ''}`}
-              title={isCollapsedDesktop ? t(labelKey) : undefined}
-              onClick={handleNavClick}
-            >
-              <Icon className={styles.icon} size={18} aria-hidden="true" />
-              <span className={isCollapsedDesktop ? styles.visuallyHidden : styles.navLabel}>
-                {t(labelKey)}
-              </span>
-            </NavLink>
-          ))}
+          {NAV_GROUPS.map(group => {
+            const items = group.items.filter(({ to }) =>
+              effectiveRole !== 'TENANT_USER' || TENANT_USER_NAV_PATHS.has(to)
+            );
+            if (items.length === 0) return null;
+            return (
+              <section key={group.labelKey} className={styles.navGroup}>
+                {!isCollapsedDesktop && (
+                  <p className={styles.navGroupLabel}>{t(group.labelKey)}</p>
+                )}
+                {items.map(({ to, labelKey, Icon }) => (
+                  <NavLink
+                    key={to}
+                    to={rememberedRouteFor(to)}
+                    className={({ isActive }) => `${styles.navItem} ${isActive ? styles.active : ''}`}
+                    title={isCollapsedDesktop ? t(labelKey) : undefined}
+                    onClick={handleNavClick}
+                  >
+                    <Icon className={styles.icon} size={18} aria-hidden="true" />
+                    <span className={isCollapsedDesktop ? styles.visuallyHidden : styles.navLabel}>
+                      {t(labelKey)}
+                    </span>
+                  </NavLink>
+                ))}
+              </section>
+            );
+          })}
         </nav>
         {identity && !isCollapsedDesktop && (
           // WP9：只读展示当前凭据绑定的租户与角色，弱化为轻量元数据条；悬停查看完整模式/状态详情。
@@ -382,9 +437,10 @@ export function Layout() {
       )}
 
       <div className={styles.mainWrapper}>
-        {isMobile && (
+        {isMobile && !sidebarOpen && (
           <Tooltip content={t('nav.openSidebar', 'Open sidebar')} placement="bottom">
             <IconButton
+              ref={mobileMenuButtonRef}
               className={styles.menuBtn}
               label={t('nav.openSidebar', 'Open sidebar')}
               variant="secondary"

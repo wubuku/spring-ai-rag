@@ -19,7 +19,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  *     enabled: true
  *     allowed-origins:
  *       - "https://example.com"
- *     allowed-methods: "GET,POST,PUT,DELETE,OPTIONS"
+ *     allowed-methods: "GET,POST,PUT,PATCH,DELETE,OPTIONS"
  *     allowed-headers: "*"
  *     max-age: 3600
  * </pre>

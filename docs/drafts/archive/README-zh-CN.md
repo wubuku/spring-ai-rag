@@ -23,6 +23,11 @@
 
 ## 主要历史主题
 
+- 2026-12-15 WebUI 全新视觉迁移：
+  [Stitch 设计落地、真实浏览器 UX 验收与测试漂移修复](2026-12-15_WEBUI_REDESIGN_MIGRATION_PLAN.md)。
+  稳定导航、移动卡片与焦点规则已提炼到 WebUI 设计语言和项目上下文；真实 Chat/Embedding
+  的外部 provider 限制仅作为当次验收证据保留。
+
 - 2026-11-04 归档的已完成批次（规划与进度成对保留）：
   [Client SDK、结构化证据与生产恢复](2026-10-16_CLIENT_SDK_EVIDENCE_READINESS_PLAN.md) ·
   [Client API 真实端到端与证据提交](2026-11-04_NEXT_BATCH_CLIENT_API_E2E_EVIDENCE_PLAN.md) ·

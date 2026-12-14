@@ -79,9 +79,9 @@
   flex: 1;
   min-height: var(--control-height-32);
   padding: 6px 12px;
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  border: none;
+  background: var(--color-text);
+  color: var(--color-surface);
+  border: 1px solid var(--color-text);
   border-radius: var(--radius-4);
   cursor: pointer;
   font-size: var(--typography-size-14);

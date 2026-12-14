@@ -27,6 +27,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import com.springairag.core.retrieval.RetrievalFilters;
@@ -74,7 +75,8 @@ class JsonRecordSearchImportTailTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
         lenient().when(hybridRetrieverService.searchInScopeDetailed(
                 anyString(), any(RetrievalScope.class), any(), anyInt(),
-                any(com.springairag.api.dto.RetrievalConfig.class), any()))
+                any(com.springairag.api.dto.RetrievalConfig.class), any(),
+                nullable(Boolean.class)))
                 .thenReturn(RetrievalOutcome.ofResults(List.of()));
 
         service = new JsonRecordService(
@@ -154,7 +156,8 @@ class JsonRecordSearchImportTailTest {
         RagDocument doc = jsonRecordDoc();
         when(hybridRetrieverService.searchInScopeDetailed(
                 eq("q"), any(RetrievalScope.class), any(), anyInt(),
-                any(com.springairag.api.dto.RetrievalConfig.class), any()))
+                any(com.springairag.api.dto.RetrievalConfig.class), any(),
+                nullable(Boolean.class)))
                 .thenReturn(RetrievalOutcome.ofResults(List.of(
                         result("41", 0.9))));
         when(documentRepository.findByIdInAndDocumentTypeAndEnabledTrue(
@@ -192,7 +195,8 @@ class JsonRecordSearchImportTailTest {
         doc.setCollectionId(null);
         when(hybridRetrieverService.searchInScopeDetailed(
                 eq("q"), any(RetrievalScope.class), any(), anyInt(),
-                any(com.springairag.api.dto.RetrievalConfig.class), any()))
+                any(com.springairag.api.dto.RetrievalConfig.class), any(),
+                nullable(Boolean.class)))
                 .thenReturn(RetrievalOutcome.ofResults(List.of(
                         result("41", 0.9))));
         when(documentRepository.findByIdInAndDocumentTypeAndEnabledTrue(

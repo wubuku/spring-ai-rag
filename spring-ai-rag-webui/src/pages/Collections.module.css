@@ -18,42 +18,73 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 16px;
+  grid-template-columns: 1fr;
+  gap: var(--space-12);
+}
+
+.grid > div {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) minmax(160px, 1fr) auto;
+  column-gap: var(--space-24);
+  align-items: center;
+  padding: var(--space-16) var(--space-20);
+}
+
+.name {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.name + .meta {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.name + .meta + .meta {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.name + .meta + .meta + .meta {
+  grid-column: 2;
+  grid-row: 2;
 }
 
 .name {
   font-weight: 600;
-  font-size: var(--typography-size-16);
+  font-size: var(--typography-size-14);
   margin-bottom: 8px;
 }
 
 .meta {
-  font-size: var(--typography-size-14);
+  font-size: var(--typography-size-12);
   color: var(--color-text-muted);
-  margin-bottom: 4px;
+  margin-bottom: 2px;
+  overflow-wrap: anywhere;
 }
 
 .actions {
-  margin-top: 12px;
+  grid-column: 3;
+  grid-row: 1 / span 2;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  justify-content: flex-end;
+  gap: var(--space-8);
 }
 
 .deleteBtn,
 .purgeBtn {
-  background: var(--color-error);
-  color: var(--color-on-error);
+  background: transparent;
+  color: var(--color-error-text);
   padding: 4px 12px;
   font-size: var(--typography-size-12);
-  border: none;
+  border: 1px solid var(--color-error-border);
   border-radius: var(--radius-4);
   cursor: pointer;
 }
 
 .purgeBtn {
-  background: var(--color-error);
+  background: var(--color-error-bg);
 }
 
 .deleteBtn:disabled,
@@ -64,6 +95,8 @@
 }
 
 .exportStatus {
+  grid-column: 1 / -1;
+  grid-row: 3;
   margin-top: 8px;
   display: flex;
   align-items: center;
@@ -74,13 +107,19 @@
 }
 
 .viewBtn {
-  background: var(--color-primary);
-  color: var(--color-on-primary);
+  background: var(--color-surface);
+  color: var(--color-text);
   padding: 4px 12px;
   font-size: var(--typography-size-12);
-  border: none;
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-4);
   cursor: pointer;
+}
+
+.actions .viewBtn:first-child {
+  background: var(--color-text);
+  color: var(--color-surface);
+  border-color: var(--color-text);
 }
 
 .purgeBody {
@@ -217,6 +256,25 @@
 }
 
 @media (max-width: 640px) {
+  .grid > div {
+    grid-template-columns: 1fr;
+    gap: var(--space-8);
+  }
+
+  .name,
+  .name + .meta,
+  .name + .meta + .meta,
+  .name + .meta + .meta + .meta,
+  .actions {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .actions {
+    justify-content: flex-start;
+    margin-top: var(--space-8);
+  }
+
   .purgeMetrics {
     grid-template-columns: minmax(0, 1fr);
   }

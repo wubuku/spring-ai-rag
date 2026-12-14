@@ -51,6 +51,51 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* WebUI surface refinement. These rules target native controls only; colours
+   still come from the canonical generated tokens. */
+input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']),
+textarea,
+select {
+  min-height: var(--control-height-36);
+  padding: 7px 11px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-4);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+
+input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']):focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: var(--color-focus);
+  box-shadow: var(--shadow-focus);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--color-text-subtle);
+  opacity: 1;
+}
+
+input:disabled,
+textarea:disabled,
+select:disabled {
+  background: var(--color-surface-2);
+  color: var(--color-text-subtle);
+  cursor: not-allowed;
+}
+
+::selection {
+  background: var(--color-primary-bg);
+  color: var(--color-text);
+}
+
 #root {
   min-height: 100svh;
   text-align: start;

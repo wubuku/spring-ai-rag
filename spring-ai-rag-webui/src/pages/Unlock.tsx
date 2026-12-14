@@ -74,6 +74,17 @@ export function Unlock() {
 
   return (
     <main className={styles.page}>
+      <section className={styles.storyPanel} aria-label="spring-ai-rag">
+        <div className={styles.storyBrand}>spring-ai-rag</div>
+        <p className={styles.storyKicker}>{t('unlock.storyKicker')}</p>
+        <h2 className={styles.storyTitle}>{t('unlock.storyTitle')}</h2>
+        <p className={styles.storyDescription}>{t('unlock.storyDescription')}</p>
+        <ul className={styles.storyList}>
+          <li>{t('unlock.storyEvidence')}</li>
+          <li>{t('unlock.storyAcl')}</li>
+          <li>{t('unlock.storyChannels')}</li>
+        </ul>
+      </section>
       <section className={styles.panel} aria-labelledby="unlock-title">
         <div className={styles.brand}>spring-ai-rag</div>
         <h1 id="unlock-title" className={styles.title}>{t('unlock.title')}</h1>

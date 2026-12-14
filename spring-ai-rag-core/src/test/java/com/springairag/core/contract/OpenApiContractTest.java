@@ -65,7 +65,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
                 "org.springframework.ai.model.minimax.autoconfigure.MiniMaxEmbeddingAutoConfiguration," +
                 "org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration",
         "management.health.db.enabled=false",
-        "management.endpoint.health.validate-group-membership=false"
+        "management.endpoint.health.validate-group-membership=false",
+        // WebUI route coverage scans every shipped API module, including
+        // controllers that remain feature-flagged off in production.
+        "rag.assistant-profiles.enabled=true",
+        "rag.import-jobs.enabled=true",
+        "rag.embed-widget.enabled=true"
 })
 @DisplayName("OpenAPI Contract Tests")
 class OpenApiContractTest {
@@ -178,6 +183,15 @@ class OpenApiContractTest {
     private ChatExportService chatExportService;
 
     @MockBean
+    private AssistantProfileRepository assistantProfileRepository;
+
+    @MockBean
+    private ProfilePinnedDocumentRepository profilePinnedDocumentRepository;
+
+    @MockBean
+    private EmbedWidgetRepository embedWidgetRepository;
+
+    @MockBean
     private RagChatHistoryRepository historyRepository;
 
     @MockBean
@@ -217,6 +231,9 @@ class OpenApiContractTest {
 
     @MockBean
     private DocumentRelocationService documentRelocationService;
+
+    @MockBean
+    private DocumentImportJobRepository documentImportJobRepository;
 
     // Collection
     @MockBean

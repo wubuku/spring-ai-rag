@@ -223,6 +223,10 @@ WebUI 使用 React Router `BrowserRouter`，生产 basename 为 `/webui`。能�
 - Chat 会话与 A/B 实验详情：`/chat/{sessionId}`、`/abtest/{experimentId}`；
 - Settings、Evaluation 和 Alerts 的活动标签页：`tab`。
 
+桌面导航按工作区、知识、质量与运营、治理四组呈现；同一导航配置继续执行 root、租户管理员和
+普通租户用户的路径权限过滤。移动端使用抽屉导航，文档与 API 密钥等宽表在 `640px` 以下转换为
+带字段标签的记录卡片；这些表现层变化不新增路由或数据契约。
+
 因此跨页跳转、浏览器后退/前进和直接打开深链接都可以恢复这些页面上下文。Root API Key
 仍只保存在页面内存；整页刷新会先进入 `/webui/unlock`，解锁后返回原始 pathname 和 query
 并重新加载数据。API Key、原始文件内容、未提交表单草稿、弹窗、菜单、hover/focus 和上传中

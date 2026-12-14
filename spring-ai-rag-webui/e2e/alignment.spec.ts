@@ -1,5 +1,21 @@
 import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { mockAllApiCalls, openProtectedPage } from './api-mocks';
+
+const designTokens = JSON.parse(readFileSync(
+  new URL('../../design-system/tokens/tokens.json', import.meta.url),
+  'utf8',
+)) as {
+  groups: Array<{ name: string; tokens: Array<{ key: string; value?: string }> }>;
+};
+
+function typographyToken(key: 'root-size' | 'root-size-compact'): string {
+  const token = designTokens.groups
+    .find(group => group.name === 'typography')
+    ?.tokens.find(candidate => candidate.key === key);
+  if (!token?.value) throw new Error(`Missing typography token: ${key}`);
+  return token.value;
+}
 
 test.describe('WebUI alignment policy', () => {
   test('uses start alignment for ordinary dashboard content', async ({ page }) => {
@@ -8,7 +24,7 @@ test.describe('WebUI alignment policy', () => {
     await openProtectedPage(page, '/webui/dashboard');
 
     await expect(page.locator('#root')).toHaveCSS('text-align', 'start');
-    await expect(page.locator('html')).toHaveCSS('font-size', '18px');
+    await expect(page.locator('html')).toHaveCSS('font-size', typographyToken('root-size'));
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toHaveCSS('text-align', 'start');
     await expect(page.locator('main [class*="card"]').first()).toHaveCSS('text-align', 'start');
   });
@@ -57,7 +73,10 @@ test.describe('WebUI alignment policy', () => {
     await expect(page.locator('#root')).toHaveCSS('text-align', 'start');
     await expect(page.getByRole('heading', { name: 'Documents' })).toHaveCSS('text-align', 'start');
     await expect(page.locator('main [class*="uploadZone"]')).toHaveCSS('text-align', 'center');
-    await expect(page.locator('html')).toHaveCSS('font-size', '16px');
+    await expect(page.locator('html')).toHaveCSS(
+      'font-size',
+      typographyToken('root-size-compact'),
+    );
     const menuBox = await page.getByRole('button', { name: 'Open sidebar' }).boundingBox();
     const titleBox = await page.getByRole('heading', { name: 'Documents' }).boundingBox();
     expect(menuBox).not.toBeNull();

@@ -44,6 +44,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
@@ -106,7 +107,8 @@ class JsonRecordServiceTest {
                         2L, "collection-2",
                         10L, "collection-10"));
         lenient().when(hybridRetrieverService.searchInScopeDetailed(
-                        any(), any(), any(), anyInt(), any(), any()))
+                        any(), any(), any(), anyInt(), any(), any(),
+                        nullable(Boolean.class)))
                 .thenReturn(RetrievalOutcome.ofResults(List.of()));
 
         service = new JsonRecordService(
@@ -265,7 +267,8 @@ class JsonRecordServiceTest {
         when(hybridRetrieverService.searchInScopeDetailed(
                 eq("spring"), any(RetrievalScope.class),
                 eq((List<Long>) null), eq(5),
-                any(RetrievalConfig.class), any(RetrievalFilters.class)))
+                any(RetrievalConfig.class), any(RetrievalFilters.class),
+                nullable(Boolean.class)))
                 .thenReturn(RetrievalOutcome.ofResults(List.of(rankedOne, duplicate)));
         when(documentRepository.findByIdInAndDocumentTypeAndEnabledTrue(
                 List.of(1L), RagDocument.JSON_RECORD))
@@ -311,7 +314,8 @@ class JsonRecordServiceTest {
                 .thenReturn(scope);
         when(hybridRetrieverService.searchInScopeDetailed(
                 eq("spring"), eq(scope), eq((List<Long>) null),
-                eq(5), any(RetrievalConfig.class), any(RetrievalFilters.class)))
+                eq(5), any(RetrievalConfig.class), any(RetrievalFilters.class),
+                nullable(Boolean.class)))
                 .thenReturn(RetrievalOutcome.ofResults(List.of(retrieval("1", 0.9))));
 
         JsonNode payload = objectMapper.readTree("{\"id\":1}");
@@ -334,7 +338,8 @@ class JsonRecordServiceTest {
         assertEquals(1, response.results().size());
         verify(hybridRetrieverService).searchInScopeDetailed(
                 eq("spring"), eq(scope), eq((List<Long>) null),
-                eq(5), any(RetrievalConfig.class), any(RetrievalFilters.class));
+                eq(5), any(RetrievalConfig.class), any(RetrievalFilters.class),
+                nullable(Boolean.class));
         verify(documentRepository, never())
                 .findEnabledIdsByCollectionIdsAndDocumentType(
                         anyList(), any());
@@ -350,7 +355,7 @@ class JsonRecordServiceTest {
                 eq("sofa"), any(RetrievalScope.class),
                 eq((List<Long>) null), eq(5),
                 any(RetrievalConfig.class),
-                any(RetrievalFilters.class)))
+                any(RetrievalFilters.class), nullable(Boolean.class)))
                 .thenReturn(RetrievalOutcome.ofResults(List.of()));
 
         JsonRecordSearchRequest request = new JsonRecordSearchRequest();
@@ -371,7 +376,7 @@ class JsonRecordServiceTest {
                 eq("sofa"), any(RetrievalScope.class),
                 eq((List<Long>) null), eq(5),
                 any(RetrievalConfig.class),
-                filterCaptor.capture());
+                filterCaptor.capture(), nullable(Boolean.class));
         assertEquals(
                 "{\"category\":{\"code\":\"sofa\"},\"status\":\"active\"}",
                 filterCaptor.getValue().payloadContainsAll().getFirst().canonicalJson());
@@ -401,7 +406,7 @@ class JsonRecordServiceTest {
                 service.searchAuthorized("sofa", nested, scope, null));
         verify(hybridRetrieverService, never()).searchInScopeDetailed(
                 any(), any(), any(), any(Integer.class),
-                any(), any(RetrievalFilters.class));
+                any(), any(RetrievalFilters.class), nullable(Boolean.class));
     }
 
     @Test
@@ -416,7 +421,7 @@ class JsonRecordServiceTest {
 
         verify(hybridRetrieverService, never()).searchInScopeDetailed(
                 any(), any(), any(), any(Integer.class),
-                any(), any(RetrievalFilters.class));
+                any(), any(RetrievalFilters.class), nullable(Boolean.class));
     }
 
     @Test
@@ -439,7 +444,8 @@ class JsonRecordServiceTest {
         when(hybridRetrieverService.searchInScopeDetailed(
                 eq("sofa"), eq(RetrievalScope.noMatches()),
                 eq((List<Long>) null), anyInt(),
-                any(RetrievalConfig.class), any(RetrievalFilters.class)))
+                any(RetrievalConfig.class), any(RetrievalFilters.class),
+                nullable(Boolean.class)))
                 .thenReturn(outcome);
 
         JsonRecordService.DetailedSearchResult detailed =
@@ -457,7 +463,8 @@ class JsonRecordServiceTest {
         verify(hybridRetrieverService).searchInScopeDetailed(
                 eq("sofa"), eq(RetrievalScope.noMatches()),
                 eq((List<Long>) null), anyInt(),
-                any(RetrievalConfig.class), any(RetrievalFilters.class));
+                any(RetrievalConfig.class), any(RetrievalFilters.class),
+                nullable(Boolean.class));
     }
 
     @Test
@@ -489,7 +496,8 @@ class JsonRecordServiceTest {
                 1);
         when(hybridRetrieverService.searchInScopeDetailed(
                 eq("sofa"), eq(scope), eq((List<Long>) null),
-                eq(5), any(RetrievalConfig.class), any(RetrievalFilters.class)))
+                eq(5), any(RetrievalConfig.class), any(RetrievalFilters.class),
+                nullable(Boolean.class)))
                 .thenReturn(baseOutcome);
         doThrow(new IllegalStateException("rerank unavailable"))
                 .when(reRankingService).rerank(eq("sofa"), anyList(), eq(5));

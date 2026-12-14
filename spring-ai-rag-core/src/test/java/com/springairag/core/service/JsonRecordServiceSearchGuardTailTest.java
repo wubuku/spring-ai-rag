@@ -26,6 +26,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -118,7 +119,7 @@ class JsonRecordServiceSearchGuardTailTest {
         when(hybridRetrieverService.searchInScopeDetailed(
                 anyString(), any(RetrievalScope.class), any(),
                 anyInt(), any(RetrievalConfig.class),
-                any(RetrievalFilters.class)))
+                any(RetrievalFilters.class), nullable(Boolean.class)))
                 .thenReturn(RetrievalOutcome.ofResults(List.of()));
         RetrievalConfig config = RetrievalConfig.builder()
                 .maxResults(50)
@@ -136,7 +137,7 @@ class JsonRecordServiceSearchGuardTailTest {
                 ArgumentCaptor.forClass(RetrievalConfig.class);
         verify(hybridRetrieverService).searchInScopeDetailed(
                 eq("spring"), effectiveScope.capture(), any(), limit.capture(),
-                effective.capture(), any(RetrievalFilters.class));
+                effective.capture(), any(RetrievalFilters.class), nullable(Boolean.class));
         assertEquals(3, limit.getValue());
         assertEquals(3, effective.getValue().getMaxResults());
         assertEquals(RagDocument.JSON_RECORD,
