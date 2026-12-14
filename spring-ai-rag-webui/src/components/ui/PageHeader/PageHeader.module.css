@@ -2,7 +2,8 @@
   display: flex;
   align-items: center;
   gap: var(--space-16);
-  margin-bottom: var(--space-16);
+  margin-bottom: var(--space-24);
+  min-height: 64px;
 }
 
 .leading {
@@ -20,16 +21,16 @@
 }
 
 .title {
-  font-size: var(--typography-size-20);
+  font-size: var(--typography-size-24);
   font-weight: 600;
-  line-height: 28px;
+  line-height: 32px;
   color: var(--color-text);
   margin: 0;
 }
 
 .description {
-  font-size: var(--typography-size-14);
-  line-height: var(--typography-line-height-normal);
+  font-size: var(--typography-size-12);
+  line-height: 18px;
   color: var(--color-text-muted);
   margin: 0;
 }
@@ -40,6 +41,8 @@
   gap: var(--space-8);
   flex: 0 0 auto;
   margin-inline-start: auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 /* Toolbar wraps rather than overflow; buttons keep a stable height. */

@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -141,7 +142,8 @@ class JsonRecordGuardTailTest {
                 anyString(), any(RetrievalScope.class), any(),
                 org.mockito.ArgumentMatchers.anyInt(),
                 any(com.springairag.api.dto.RetrievalConfig.class),
-                any(com.springairag.core.retrieval.RetrievalFilters.class)))
+                any(com.springairag.core.retrieval.RetrievalFilters.class),
+                nullable(Boolean.class)))
                 .thenReturn(com.springairag.core.retrieval.RetrievalOutcome
                         .ofResults(java.util.List.of()));
 

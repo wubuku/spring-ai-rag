@@ -110,8 +110,18 @@ test.describe('keyboard accessibility', () => {
 
     await toggle.focus();
     await page.keyboard.press('Enter');
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(toggle).toBeHidden();
     await expect(sidebar).not.toHaveAttribute('inert');
+    // The underlying page trigger must not paint above the drawer and cover
+    // its brand/close controls while the modal navigation is open.
+    await expect(toggle).toBeHidden();
+    const close = sidebar.getByRole('button', { name: /关闭侧边栏|Close sidebar/i });
+    await expect(close).toBeVisible();
+    await close.click();
+    await expect(sidebar).toHaveAttribute('inert');
+    await expect(toggle).toBeVisible();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toBeFocused();
   });
 
   test('SSE streaming does not steal focus and exposes aria-live', async ({ page }) => {

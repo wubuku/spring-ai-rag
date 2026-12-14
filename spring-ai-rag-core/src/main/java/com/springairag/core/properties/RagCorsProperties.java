@@ -13,7 +13,7 @@ import java.util.List;
  *     allowed-origins:
  *       - "https://example.com"
  *       - "http://localhost:3000"
- *     allowed-methods: "GET,POST,PUT,DELETE,OPTIONS"
+ *     allowed-methods: "GET,POST,PUT,PATCH,DELETE,OPTIONS"
  *     allowed-headers: "*"
  *     max-age: 3600
  * </pre>
@@ -22,7 +22,7 @@ public class RagCorsProperties {
 
     private boolean enabled = false;
     private List<String> allowedOrigins = List.of("*");
-    private String allowedMethods = "GET,POST,PUT,DELETE,OPTIONS";
+    private String allowedMethods = "GET,POST,PUT,PATCH,DELETE,OPTIONS";
     private String allowedHeaders = "*";
     private long maxAge = 3600;
 

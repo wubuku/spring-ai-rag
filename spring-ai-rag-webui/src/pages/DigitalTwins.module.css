@@ -92,8 +92,9 @@
   padding: 6px var(--space-12);
   border: 1px solid transparent;
   border-radius: var(--radius-4);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
+  background: var(--color-text);
+  color: var(--color-surface);
+  border-color: var(--color-text);
   font-size: var(--typography-size-12);
   font-weight: 500;
   cursor: pointer;

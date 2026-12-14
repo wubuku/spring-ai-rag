@@ -192,9 +192,9 @@
 
 .addBtn {
   padding: 0.5rem 1rem;
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  border: none;
+  background: var(--color-text);
+  color: var(--color-surface);
+  border: 1px solid var(--color-text);
   border-radius: var(--radius-4);
   cursor: pointer;
   font-size: var(--typography-size-14);
@@ -272,9 +272,9 @@
 
 .saveBtn {
   padding: 0.5rem 1.25rem;
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  border: none;
+  background: var(--color-text);
+  color: var(--color-surface);
+  border: 1px solid var(--color-text);
   border-radius: var(--radius-4);
   cursor: pointer;
   font-size: var(--typography-size-14);

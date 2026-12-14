@@ -265,10 +265,16 @@ function PrincipalRow({
   );
 
   return (
-    <div className={styles.tableRow}>
-      <span className={styles.name}>{principal.name}</span>
-      <span className={styles.keyId} title={principal.principalId}>{principal.principalId}</span>
-      <span className={styles.credential}>
+    <div className={styles.tableRow} data-testid="api-principal-row">
+      <span className={styles.name} data-label={t('apiKeys.name')}>{principal.name}</span>
+      <span
+        className={styles.keyId}
+        data-label={t('apiKeys.principalId')}
+        title={principal.principalId}
+      >
+        {principal.principalId}
+      </span>
+      <span className={styles.credential} data-label={t('apiKeys.credential')}>
         {principal.currentCredentialId ? (
           <>
             <small>{t('apiKeys.currentCredential')}</small>
@@ -288,20 +294,24 @@ function PrincipalRow({
           </>
         ) : '—'}
       </span>
-      <span>{getRoleBadge(principal.role, t)}</span>
-      <span className={styles.capabilities}>
+      <span data-label={t('apiKeys.profile')}>{getRoleBadge(principal.role, t)}</span>
+      <span className={styles.capabilities} data-label={t('apiKeys.capabilities')}>
         {normalizedCapabilities(principal.capabilities).map(capability => (
           <code key={capability}>{capability}</code>
         ))}
       </span>
-      <span className={styles.scope}>
+      <span className={styles.scope} data-label={t('apiKeys.collectionAccess')}>
         {principal.allowedCollectionKeys?.length
           ? principal.allowedCollectionKeys.join(', ')
           : t('apiKeys.allCollections')}
       </span>
-      <span>{principal.requestsPerMinute ?? t('apiKeys.defaultQuota')}</span>
-      <span className={styles.date}>{formatDateTime(principal.lastUsedAt, i18n.language)}</span>
-      <span className={styles.statusStack}>
+      <span data-label={t('apiKeys.quota')}>
+        {principal.requestsPerMinute ?? t('apiKeys.defaultQuota')}
+      </span>
+      <span className={styles.date} data-label={t('apiKeys.lastUsed')}>
+        {formatDateTime(principal.lastUsedAt, i18n.language)}
+      </span>
+      <span className={styles.statusStack} data-label={t('apiKeys.status')}>
         {statusBadge}
         {rotationPending && (
           <>
@@ -316,8 +326,10 @@ function PrincipalRow({
           </>
         )}
       </span>
-      <span className={styles.date}>{formatDateTime(principal.expiresAt, i18n.language)}</span>
-      <span className={styles.rowActions}>
+      <span className={styles.date} data-label={t('apiKeys.expires')}>
+        {formatDateTime(principal.expiresAt, i18n.language)}
+      </span>
+      <span className={styles.rowActions} data-label={t('common.actions')}>
         <Button
           variant="link"
           onClick={onEdit}

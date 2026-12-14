@@ -13,6 +13,10 @@
     "evaluation": "评估",
     "expandSidebar": "展开侧边栏",
     "files": "文件",
+    "groupWorkspace": "工作区",
+    "groupKnowledge": "知识",
+    "groupOperations": "质量与运营",
+    "groupGovernance": "治理",
     "metrics": "指标",
     "openSidebar": "打开侧边栏",
     "resizeSidebar": "调整导航栏宽度",
@@ -35,7 +39,13 @@
     "tenantInactive": "租户当前不可用，请联系管理员检查租户状态。",
     "sessionExpired": "当前凭据已失效，请重新输入以继续。",
     "memoryOnly": "凭证仅保存在当前页面内存中；刷新或退出后需要重新输入。",
-    "logout": "退出工作台"
+    "logout": "退出工作台",
+    "storyKicker": "知识基础设施工作台",
+    "storyTitle": "让每一次回答，都能回到授权的知识来源。",
+    "storyDescription": "从文档摄取、混合检索到对话与运营，在一个可治理的工作区里管理知识资产。",
+    "storyEvidence": "向量与关键词混合检索，引用可追溯",
+    "storyAcl": "Collection ACL 与多租户隔离",
+    "storyChannels": "OpenAI、MCP 与网页嵌入多入口"
   },
   "common": {
     "loading": "加载中…",
@@ -300,6 +310,7 @@
     "sources": "参考资料",
     "hint": "我会检索您的知识库，找到最相关的信息来回答您的问题。",
     "model": "模型",
+    "contextLabel": "上下文与检索范围",
     "mode": "对话模式",
     "modeKnowledge": "知识库问答",
     "modeAgent": "智能检索",

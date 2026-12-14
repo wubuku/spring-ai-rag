@@ -281,6 +281,12 @@ addressable state includes:
   `/abtest/{experimentId}`;
 - active Settings, Evaluation, and Alerts tabs: `tab`.
 
+The desktop navigation is grouped into Workspace, Knowledge, Quality & Operations, and
+Governance; the same navigation configuration continues to filter paths for root, tenant
+administrators, and ordinary tenant users. Mobile uses a navigation drawer, while wide records
+such as Documents and API keys become labelled cards below `640px`. These presentation changes
+do not add routes or data contracts.
+
 Cross-page links, browser back/forward, and direct deep links can therefore
 restore these contexts. The Root API Key remains page-memory only: a full
 reload first opens `/webui/unlock`, then returns to the original pathname and

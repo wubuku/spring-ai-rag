@@ -59,6 +59,23 @@ class RagMcpToolsAuthorizedContextTest {
         hybrid = mock(HybridRetrieverService.class);
         when(hybrid.searchInScopeDetailed(
                 anyString(), any(RetrievalScope.class), nullable(List.class),
+                anyInt(), any(), any(), nullable(Boolean.class)))
+                .thenAnswer(invocation -> {
+                    RetrievalScope scope = invocation.getArgument(1);
+                    if (scope.matchNone()) return outcome(List.of());
+                    List<RetrievalResult> pool = List.of(
+                            hit("visible-doc", ALLOWED_COLLECTION, 0.9, "visible snippet"),
+                            hit("forbidden-doc", FORBIDDEN_COLLECTION, 0.95, "forbidden snippet"));
+                    if (scope.collectionFilter() == RetrievalScope.CollectionFilter.SELECTED) {
+                        return outcome(pool.stream()
+                                .filter(result -> scope.collectionIds()
+                                        .contains(result.getCollectionId()))
+                                .toList());
+                    }
+                    return outcome(pool);
+                });
+        when(hybrid.searchInScopeDetailed(
+                anyString(), any(RetrievalScope.class), nullable(List.class),
                 anyInt(), any(), any()))
                 .thenAnswer(invocation -> {
                     RetrievalScope scope = invocation.getArgument(1);

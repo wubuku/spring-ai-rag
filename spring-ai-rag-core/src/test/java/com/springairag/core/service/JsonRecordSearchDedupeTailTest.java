@@ -26,6 +26,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -73,11 +74,12 @@ class JsonRecordSearchDedupeTailTest {
         when(hybridRetrieverService.searchInScopeDetailed(
                 anyString(), any(RetrievalScope.class), any(),
                 anyInt(), any(RetrievalConfig.class),
-                any(RetrievalFilters.class)))
+                any(RetrievalFilters.class), nullable(Boolean.class)))
                 .thenReturn(RetrievalOutcome.ofResults(
                         List.of(result("abc"), result("  "))));
         when(hybridRetrieverService.searchInScopeDetailed(
-                anyString(), any(), any(), anyInt(), any(), any()))
+                anyString(), any(), any(), anyInt(), any(), any(),
+                nullable(Boolean.class)))
                 .thenReturn(RetrievalOutcome.ofResults(
                         List.of(result("abc"))));
 
@@ -104,7 +106,7 @@ class JsonRecordSearchDedupeTailTest {
         when(hybridRetrieverService.searchInScopeDetailed(
                 anyString(), any(RetrievalScope.class), any(),
                 anyInt(), any(RetrievalConfig.class),
-                any(RetrievalFilters.class)))
+                any(RetrievalFilters.class), nullable(Boolean.class)))
                 .thenReturn(RetrievalOutcome.ofResults(
                         List.of(result("42"), result("43"))));
         when(collectionIdentityResolver.mapKeys(List.of(7L)))

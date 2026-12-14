@@ -35,8 +35,20 @@
 }
 
 .primary {
-  background: var(--color-primary);
-  color: var(--color-on-primary);
+  background: var(--color-text);
+  color: var(--color-surface);
+  border-color: var(--color-text);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--color-text-muted);
+  border-color: var(--color-text-muted);
+}
+
+[data-theme='dark'] .primary {
+  background: var(--color-text);
+  color: var(--color-bg);
+  border-color: var(--color-text);
 }
 
 .secondary {
@@ -63,7 +75,7 @@
   padding: 0;
   background: none;
   border: none;
-  color: var(--color-primary);
+  color: var(--color-link);
 }
 
 .link:hover:not(:disabled) {

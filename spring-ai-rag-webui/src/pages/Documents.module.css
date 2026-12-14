@@ -1,7 +1,20 @@
+.ingestionToolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-16);
+  align-items: stretch;
+  margin-bottom: var(--space-16);
+  padding: var(--space-16);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-8);
+  background: var(--color-surface);
+}
+
 .uploadZone {
-  border: 2px dashed var(--color-border);
-  border-radius: var(--radius-4);
-  padding: 2rem;
+  margin-bottom: 0;
+  padding: var(--space-16);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-6);
   /* alignment-policy: allow-center -- file upload drop zone */
   text-align: center;
   margin-bottom: 1.5rem;
@@ -36,7 +49,17 @@
 }
 
 .uploadIcon {
-  font-size: var(--typography-size-24);
+  color: var(--color-link);
+}
+
+.ingestionActions {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: var(--space-12);
+  min-width: 180px;
+  font-size: var(--typography-size-12);
 }
 
 .uploadHint {
@@ -133,8 +156,16 @@
 .searchRow {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
+  gap: var(--space-8);
+  margin-bottom: 0;
+}
+
+.filtersPanel {
+  margin-bottom: var(--space-16);
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-6);
+  background: var(--color-surface);
 }
 
 .filterSelect {
@@ -188,11 +219,13 @@
 .tableWrapper {
   overflow-x: auto;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-4);
+  border-radius: var(--radius-6);
+  background: var(--color-surface);
 }
 
 .table {
   width: 100%;
+  min-width: 1180px;
   border-collapse: collapse;
   font-size: var(--typography-size-14);
 }
@@ -210,6 +243,7 @@
   color: var(--color-text-muted);
   font-size: var(--typography-size-12);
   letter-spacing: 0;
+  white-space: nowrap;
 }
 
 .table tbody tr:hover {
@@ -232,7 +266,7 @@
 .previewBtn {
   background: none;
   border: none;
-  color: var(--color-primary);
+  color: var(--color-link);
   cursor: pointer;
   font-size: inherit;
   font-weight: inherit;
@@ -434,8 +468,94 @@
 }
 
 @media (max-width: 640px) {
+  .table {
+    min-width: 0;
+  }
+
+  .table thead {
+    display: none;
+  }
+
+  .table,
+  .table tbody,
+  .table tr,
+  .table td {
+    display: block;
+    width: 100%;
+  }
+
+  .table tr {
+    padding: var(--space-12) var(--space-16);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .table tr:last-child {
+    border-bottom: 0;
+  }
+
+  .table td {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: var(--space-8);
+    padding: var(--space-4) 0;
+    border-bottom: 0;
+    text-align: start;
+  }
+
+  .table td::before {
+    content: attr(data-label);
+    color: var(--color-text-muted);
+    font-size: var(--typography-size-12);
+    font-weight: 500;
+  }
+
+  .table td.externalId,
+  .table td.revision,
+  .table td.processingError {
+    max-width: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .table td.actionCell {
+    width: 100%;
+    margin-top: var(--space-8);
+    padding-top: var(--space-8);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .table td[colspan] {
+    display: block;
+  }
+
+  .table td[colspan]::before {
+    content: none;
+  }
+
   .editFields {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ingestionToolbar {
+    grid-template-columns: 1fr;
+  }
+
+  .searchRow {
+    flex-wrap: wrap;
+  }
+
+  .searchInput {
+    flex-basis: 100%;
+  }
+
+  .filterSelect {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .pagination {
+    flex-wrap: wrap;
+    gap: var(--space-8);
   }
 
   .contentField {

@@ -1,15 +1,54 @@
 .layout {
   display: flex;
-  height: calc(100vh - 120px);
+  height: calc(100vh - 112px);
+  min-height: 580px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-8);
+  background: var(--color-surface);
+  overflow: hidden;
 }
 
 .container {
   display: flex;
   flex-direction: column;
   flex: 1;
-  max-width: 900px;
-  margin: 0 auto;
+  min-width: 0;
   width: 100%;
+}
+
+.container > :global([class*='header']) {
+  flex: 0 0 auto;
+  padding: var(--space-16) var(--space-20);
+  margin: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.chatBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 296px;
+  flex: 1;
+  min-height: 0;
+}
+
+.conversationColumn {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.contextPanel {
+  min-width: 0;
+  padding: var(--space-20) var(--space-16);
+  border-inline-start: 1px solid var(--color-border);
+  background: var(--color-bg);
+  overflow-y: auto;
+}
+
+.contextTitle {
+  margin-bottom: var(--space-16);
+  font-size: var(--typography-size-14);
+  font-weight: 600;
 }
 
 .sidebarToggle:hover {
@@ -83,7 +122,7 @@
 .messages {
   flex: 1;
   overflow-y: auto;
-  padding: 1rem;
+  padding: var(--space-24);
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -100,16 +139,16 @@
 }
 
 .msg {
-  max-width: 80%;
-  padding: 0.75rem 1rem;
-  border-radius: var(--radius-4);
+  max-width: 86%;
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-8);
   line-height: 1.5;
 }
 
 .user {
   align-self: flex-end;
-  background: var(--color-primary);
-  color: var(--color-on-primary);
+  background: var(--color-text);
+  color: var(--color-surface);
 }
 
 .assistant {
@@ -212,7 +251,7 @@
 .inputRow {
   display: flex;
   gap: 0.5rem;
-  padding: 1rem;
+  padding: 0 var(--space-16) var(--space-16);
   border-top: 1px solid var(--color-border);
   background: var(--color-surface);
 }
@@ -236,8 +275,8 @@
 
 .sendBtn {
   padding: 0.75rem 1.5rem;
-  background: var(--color-primary);
-  color: var(--color-on-primary);
+  background: var(--color-text);
+  color: var(--color-surface);
   border: none;
   border-radius: var(--radius-4);
   cursor: pointer;
@@ -251,7 +290,7 @@
 }
 
 .sendBtn:hover:not([aria-disabled='true']) {
-  background: var(--color-primary-hover);
+  background: var(--color-text-muted);
 }
 
 .input[readonly] {
@@ -263,15 +302,21 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  padding: 0.75rem 1rem 1rem;
+  padding: var(--space-12) var(--space-16) 0;
   border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.composer .inputRow {
+  padding: 0 0 var(--space-16);
+  border-top: 0;
 }
 
 .contextRow {
   display: flex;
-  align-items: flex-end;
-  gap: 1rem;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-16);
 }
 
 .scopeControl {
@@ -281,8 +326,9 @@
 
 .contextControl {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-8);
   min-width: 0;
 }
 
@@ -293,8 +339,9 @@
 }
 
 .contextSelect {
-  width: min(280px, 55vw);
-  padding: 0.35rem 0.5rem;
+  width: 100%;
+  min-height: var(--control-height-36);
+  padding: 7px 10px;
   border-radius: var(--radius-4);
   border: 1px solid var(--color-border);
   background: var(--color-bg);
@@ -302,8 +349,60 @@
   font-size: var(--typography-size-14);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 1180px) {
+  .chatBody {
+    grid-template-columns: minmax(0, 1fr) 250px;
+  }
+}
+
+@media (max-width: 1024px) {
+  .layout {
+    height: auto;
+    min-height: calc(100svh - 140px);
+  }
+
+  .chatBody {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .contextPanel {
+    order: 2;
+    border-inline-start: 0;
+    border-top: 1px solid var(--color-border);
+    border-bottom: 0;
+  }
+
   .contextRow {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .scopeControl {
+    grid-column: 1 / -1;
+  }
+
+  .messages {
+    min-height: 36vh;
+    max-height: 52vh;
+  }
+}
+
+@media (max-width: 640px) {
+  .container > :global([class*='header']) {
+    padding: var(--space-12);
+  }
+
+  .messages {
+    padding: var(--space-16) var(--space-12);
+  }
+
+  .msg {
+    max-width: 96%;
+  }
+
+  .contextRow {
+    grid-template-columns: 1fr;
     align-items: stretch;
     gap: 0.5rem;
   }

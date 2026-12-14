@@ -24,6 +24,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -86,7 +87,8 @@ class JsonRecordServiceSearchPipelineTest {
     private void stubOutcome(RetrievalOutcome outcome) {
         when(hybridRetrieverService.searchInScopeDetailed(
                 anyString(), any(), any(), anyInt(),
-                any(RetrievalConfig.class), any(RetrievalFilters.class)))
+                any(RetrievalConfig.class), any(RetrievalFilters.class),
+                nullable(Boolean.class)))
                 .thenReturn(outcome);
     }
 
@@ -163,7 +165,8 @@ class JsonRecordServiceSearchPipelineTest {
                 ArgumentCaptor.forClass(RetrievalScope.class);
         when(hybridRetrieverService.searchInScopeDetailed(
                 anyString(), scopeCaptor.capture(), any(), anyInt(),
-                any(RetrievalConfig.class), any(RetrievalFilters.class)))
+                any(RetrievalConfig.class), any(RetrievalFilters.class),
+                nullable(Boolean.class)))
                 .thenReturn(RetrievalOutcome.ofResults(List.of()));
 
         // text 类型授权范围 → noMatches（matchNone）。

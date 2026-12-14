@@ -92,6 +92,58 @@ test('375px primary controls meet the 24px target size', async ({ page }) => {
   expect(tooSmall).toEqual([]);
 });
 
+test('390px chat keeps the page header and composer stable on entry', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockAllApiCalls(page);
+  page = await openProtectedPage(page, '/webui/chat');
+
+  const header = page.getByRole('heading', { name: 'Chat', exact: true });
+  await expect(header).toBeVisible();
+  const headerBox = await header.boundingBox();
+  expect(headerBox?.y).toBeGreaterThanOrEqual(64);
+
+  const composer = page.getByRole('textbox', { name: 'Message' });
+  await expect(composer).toBeVisible();
+  const composerBox = await composer.boundingBox();
+  expect(composerBox?.height).toBeGreaterThanOrEqual(44);
+  expect(composerBox?.y).toBeLessThan(844);
+});
+
+test('390px API key rows expose labels and actions without horizontal scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockAllApiCalls(page);
+  await page.route('**/api/v1/rag/api-keys/principals', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([{
+      principalId: 'rag_p_responsive',
+      name: 'Responsive principal',
+      role: 'NORMAL',
+      capabilities: ['RAG_READ'],
+      allowedCollectionKeys: ['sample-collection'],
+      requestsPerMinute: 60,
+      policyVersion: 1,
+      status: 'ACTIVE',
+      currentCredentialId: 'rag_k_responsive',
+      currentCredentialVersion: 1,
+      createdAt: '2026-12-15T00:00:00Z',
+      updatedAt: '2026-12-15T00:00:00Z',
+    }]),
+  }));
+  page = await openProtectedPage(page, '/webui/api-keys');
+
+  const firstRow = page.getByTestId('api-principal-row').first();
+  await expect(firstRow).toBeVisible();
+  await expect(firstRow.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
+  const rowBox = await firstRow.boundingBox();
+  expect(rowBox?.width).toBeLessThanOrEqual(390);
+  const dimensions = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.innerWidth + 1);
+});
+
 test('documents loading state survives a slow network and resolves', async ({ page }) => {
   await mockAllApiCalls(page);
   let release!: () => void;

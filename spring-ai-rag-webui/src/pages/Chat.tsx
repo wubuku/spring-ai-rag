@@ -374,7 +374,11 @@ export function Chat() {
   }, [draftKey, input, showToast, t]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    // 空会话也有一个底部哨兵；挂载时滚动它会把外层 <main> 一起卷动，
+    // 导致页头钻到固定菜单下面。只在确有消息时跟随回答，并且只滚动
+    // 最近的消息容器，不改变外层页面的位置。
+    if (messages.length === 0) return;
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [messages]);
 
   useEffect(() => {
@@ -605,6 +609,8 @@ export function Chat() {
             ) : undefined
           } description={t('chat.subtitle')} />
 
+        <div className={styles.chatBody}>
+          <div className={styles.conversationColumn}>
         <div className={styles.messages}>
           {messages.length === 0 && (
             <EmptyState align="center">
@@ -724,98 +730,6 @@ export function Chat() {
               {turnFailure.message}
             </QueryErrorBanner>
           )}
-          {/* 失败时 availableModels 是空数组，模型下拉框会静默地变成禁用
-              且没有任何说明：用户看到的是一个灰掉的控件，分不清是"没配
-              模型"还是"模型列表没加载出来"。
-
-              横幅放在 contextRow **之外**：contextRow 是一条 align-items:
-              center 的紧凑横排，塞进去会把带重试按钮的提示挤成一条细缝，
-              夹在 label 和 select 之间也读着别扭。它描述的是"这一整排控件
-              都不可信"，不是"某一个下拉框坏了"。 */}
-          {modelsError && (
-            <QueryErrorBanner
-              onRetry={() => void refetchModels()}
-              retryLabel={t('common.retry')}
-            >
-              {t('chat.modelsLoadFailed')}
-            </QueryErrorBanner>
-          )}
-          {/* Batch 919，和上面那条同族：控件还能用，但它正在替用户做一个用户
-              没做的决定。区别是这一条**没有重试可给**——模型列表加载得好好的，
-              缺的是那个模型本身，所以不给按钮，只说清楚换成了谁。
-              放在 contextRow 之外的理由与上面同一条：它描述的是"这一整排控件
-              正在替你做选择"，不是"某一个下拉框坏了"。 */}
-          {substitutedModel && (
-            <QueryErrorBanner>
-              {t('chat.modelSubstituted', {
-                previous: selectedModel,
-                model: substitutedModel,
-              })}
-            </QueryErrorBanner>
-          )}
-          <div className={styles.contextRow}>
-            {mode !== 'PLAIN' && (
-              <div className={styles.scopeControl}>
-                <CollectionScopeSelector
-                  idPrefix="chat"
-                  mode={scopeMode}
-                  selectedKeys={selectedCollectionKeys}
-                  onModeChange={next => updateContext(mode, next, selectedCollectionKeys)}
-                  onSelectedKeysChange={next => updateContext(mode, scopeMode, next)}
-                  disabled={isConnected}
-                />
-              </div>
-            )}
-            <div className={styles.contextControl}>
-              <label htmlFor="chat-mode" className={styles.contextLabel}>
-                {t('chat.mode')}
-              </label>
-              <select
-                id="chat-mode"
-                className={styles.contextSelect}
-                value={mode}
-                onChange={event => updateContext(
-                  event.target.value as ChatMode,
-                  scopeMode,
-                  selectedCollectionKeys,
-                )}
-                disabled={isConnected}
-                data-testid="chat-mode-select"
-              >
-                <option value="KNOWLEDGE">{t('chat.modeKnowledge')}</option>
-                <option
-                  value="AGENT"
-                  disabled={!availableModels.some(model => model.capabilities?.toolCalling === true)}
-                >
-                  {t('chat.modeAgent')}
-                </option>
-                <option value="PLAIN">{t('chat.modePlain')}</option>
-              </select>
-            </div>
-            <div className={styles.contextControl}>
-              <label htmlFor="chat-model" className={styles.contextLabel}>
-                {t('chat.model')}
-              </label>
-              <select
-                id="chat-model"
-                className={styles.contextSelect}
-                value={effectiveSelectedModel}
-                onChange={event => {
-                  const modelRef = event.target.value;
-                  setSelectedModel(modelRef);
-                  saveSelectedModel(modelRef);
-                }}
-                disabled={isConnected || availableModels.length === 0}
-                data-testid="chat-model-select"
-              >
-                {availableModels.map(model => (
-                  <option key={model.ref} value={model.ref}>
-                    {model.providerName}: {model.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
           <div className={styles.inputRow}>
             <textarea
               ref={textareaRef}
@@ -849,6 +763,92 @@ export function Chat() {
               {isConnected ? t('chat.stop') : t('chat.send')}
             </button>
           </div>
+        </div>
+          </div>
+          <section className={styles.contextPanel} aria-label={t('chat.contextLabel')}>
+            <h2 className={styles.contextTitle}>{t('chat.contextLabel')}</h2>
+            {/* 模型加载失败和模型替代提示与模型选择同处上下文面板，
+                但不塞进每个 label/select 的紧凑控件单元。 */}
+            {modelsError && (
+              <QueryErrorBanner
+                onRetry={() => void refetchModels()}
+                retryLabel={t('common.retry')}
+              >
+                {t('chat.modelsLoadFailed')}
+              </QueryErrorBanner>
+            )}
+            {substitutedModel && (
+              <QueryErrorBanner>
+                {t('chat.modelSubstituted', {
+                  previous: selectedModel,
+                  model: substitutedModel,
+                })}
+              </QueryErrorBanner>
+            )}
+            <div className={styles.contextRow}>
+              <div className={styles.contextControl}>
+                <label htmlFor="chat-mode" className={styles.contextLabel}>
+                  {t('chat.mode')}
+                </label>
+                <select
+                  id="chat-mode"
+                  className={styles.contextSelect}
+                  value={mode}
+                  onChange={event => updateContext(
+                    event.target.value as ChatMode,
+                    scopeMode,
+                    selectedCollectionKeys,
+                  )}
+                  disabled={isConnected}
+                  data-testid="chat-mode-select"
+                >
+                  <option value="KNOWLEDGE">{t('chat.modeKnowledge')}</option>
+                  <option
+                    value="AGENT"
+                    disabled={!availableModels.some(model => model.capabilities?.toolCalling === true)}
+                  >
+                    {t('chat.modeAgent')}
+                  </option>
+                  <option value="PLAIN">{t('chat.modePlain')}</option>
+                </select>
+              </div>
+              <div className={styles.contextControl}>
+                <label htmlFor="chat-model" className={styles.contextLabel}>
+                  {t('chat.model')}
+                </label>
+                <select
+                  id="chat-model"
+                  className={styles.contextSelect}
+                  value={effectiveSelectedModel}
+                  onChange={event => {
+                    const modelRef = event.target.value;
+                    setSelectedModel(modelRef);
+                    saveSelectedModel(modelRef);
+                  }}
+                  disabled={isConnected || availableModels.length === 0}
+                  data-testid="chat-model-select"
+                >
+                  {availableModels.map(model => (
+                    <option key={model.ref} value={model.ref}>
+                      {model.providerName}: {model.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {mode !== 'PLAIN' && (
+                <div className={styles.scopeControl}>
+                  <CollectionScopeSelector
+                    idPrefix="chat"
+                    mode={scopeMode}
+                    selectedKeys={selectedCollectionKeys}
+                    onModeChange={next => updateContext(mode, next, selectedCollectionKeys)}
+                    onSelectedKeysChange={next => updateContext(mode, scopeMode, next)}
+                    disabled={isConnected}
+                  />
+                </div>
+              )}
+            </div>
+          </section>
         </div>
       </div>
     </div>

@@ -13,6 +13,10 @@
     "evaluation": "Evaluation",
     "expandSidebar": "Expand sidebar",
     "files": "Files",
+    "groupWorkspace": "Workspace",
+    "groupKnowledge": "Knowledge",
+    "groupOperations": "Quality & Operations",
+    "groupGovernance": "Governance",
     "metrics": "Metrics",
     "openSidebar": "Open sidebar",
     "resizeSidebar": "Resize navigation sidebar",
@@ -35,7 +39,13 @@
     "tenantInactive": "This tenant is not currently available. Contact an administrator.",
     "sessionExpired": "Your credential is no longer accepted. Enter it again to continue.",
     "memoryOnly": "The credential remains in page memory only. Refreshing or signing out requires it again.",
-    "logout": "Sign out"
+    "logout": "Sign out",
+    "storyKicker": "Knowledge infrastructure workspace",
+    "storyTitle": "Every answer should lead back to an authorized source.",
+    "storyDescription": "Manage knowledge ingestion, hybrid retrieval, conversation and operations in one governed workspace.",
+    "storyEvidence": "Hybrid vector and keyword retrieval with traceable citations",
+    "storyAcl": "Collection ACLs and multi-tenant isolation",
+    "storyChannels": "OpenAI, MCP and embeddable web channels"
   },
   "common": {
     "loading": "Loading…",
@@ -300,6 +310,7 @@
     "sources": "Sources",
     "hint": "I will search through your knowledge base to find the most relevant information.",
     "model": "Model",
+    "contextLabel": "Context and retrieval scope",
     "mode": "Chat mode",
     "modeKnowledge": "Knowledge Q&A",
     "modeAgent": "Agent retrieval",

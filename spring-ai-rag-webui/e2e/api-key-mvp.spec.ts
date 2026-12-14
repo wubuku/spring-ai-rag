@@ -397,11 +397,17 @@ test('root unlock manages shown-once business keys without browser persistence',
 
   await page.getByTestId('root-api-key').fill(MOCK_BUSINESS_API_KEY);
   await page.getByRole('button', { name: 'Unlock' }).click();
-  await expect(page.getByRole('alert')).toBeVisible();
+  // NORMAL 租户用户可以进入受限业务 WebUI，但只能看到五个业务入口。
+  await expect(page).toHaveURL(/\/webui\/chat$/);
+  await expect(page.getByRole('heading', { name: 'Chat' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'API Keys' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/webui\/unlock$/);
 
   await page.getByTestId('root-api-key').fill(MOCK_ROOT_API_KEY);
   await page.getByRole('button', { name: 'Unlock' }).click();
+  await expect(page).toHaveURL(/\/webui\/chat$/);
+  await page.getByRole('link', { name: 'API Keys' }).click();
   await expect(page).toHaveURL(/\/webui\/api-keys$/);
   await expect(page.getByRole('heading', { name: 'API Keys' })).toBeVisible();
 
@@ -417,8 +423,12 @@ test('root unlock manages shown-once business keys without browser persistence',
   const initialSessionJson = JSON.stringify(initialBrowserStorage.session);
   expect(initialSessionJson).not.toContain(MOCK_ROOT_API_KEY);
   expect(initialSessionJson).not.toContain(MOCK_BUSINESS_API_KEY);
-  expect(Object.keys(initialBrowserStorage.session))
-    .toEqual(['spring-ai-rag:webui:v1:routes']);
+  const sessionKeys = Object.keys(initialBrowserStorage.session);
+  expect(sessionKeys).toEqual(expect.arrayContaining([
+    'spring-ai-rag:webui:v1:routes',
+  ]));
+  // 经过 Chat/Layout 正常导航后，侧栏宽度偏好也会写入 sessionStorage。
+  expect(sessionKeys).toContain('spring-ai-rag:webui:v1:sidebar-layout');
 
   await page.getByRole('button', { name: 'Create Key' }).first().click();
   await page.getByPlaceholder('e.g. Production Server').fill('Indexer Service');
