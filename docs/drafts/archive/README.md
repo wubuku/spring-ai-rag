@@ -30,6 +30,11 @@ relevant evergreen guide/reference, `docs/TODO*`, and the
 
 ## Main Historical Topics
 
+- 2026-12-15 WebUI visual redesign migration:
+  [Stitch implementation, real-browser UX acceptance, and test-drift repairs](2026-12-15_WEBUI_REDESIGN_MIGRATION_PLAN.md).
+  Stable navigation, mobile-card, and focus rules were extracted into the WebUI design language
+  and project context. External Chat/Embedding provider limits remain point-in-time evidence.
+
 - Batches archived on 2026-11-04 (plan and progress kept together):
   [Client SDK, structured evidence, and recovery](2026-10-16_CLIENT_SDK_EVIDENCE_READINESS_PLAN.md) ·
   [Client API real end-to-end and evidence](2026-11-04_NEXT_BATCH_CLIENT_API_E2E_EVIDENCE_PLAN.md) ·

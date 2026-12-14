@@ -38,12 +38,6 @@ Active plans are listed here and in `docs/index*`.
 
 ## Current Active Plans
 
-- [WebUI visual redesign migration plan and progress](WEBUI_REDESIGN_MIGRATION_PLAN.md)
-  (Chinese only): applies the dark grouped navigation, light dense workspace, and mobile card
-  layout from Stitch project `10291399050338986358` without changing routes, permissions,
-  API/SSE contracts, URL state, or data behavior. Currently in real-data UX acceptance, full
-  regression, and delivery.
-
 - [DDDML domain-model storage, JSONB projection, and pure PostgreSQL knowledge-graph plan](DDDML_STORAGE_AND_PG_KG_PLAN.md)
   and [implementation progress ledger](DDDML_STORAGE_AND_PG_KG_PROGRESS.md)
   (Chinese only): phased improvement plan (WP0–WP5) for two-layer DDDML storage
