@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { Files } from './Files';
 import { filesApi } from '../api/files';
@@ -295,7 +295,7 @@ describe('Files', () => {
   it('shows a readable imported name, keeps the UUID visible, and filters both', () => {
     renderFiles('/webui/files?q=readable');
 
-    expect(screen.getByText('Readable manual.pdf')).toBeVisible();
+    expect(within(screen.getByTestId('files-tree-panel')).getByText('Readable manual.pdf')).toBeVisible();
     expect(screen.getByText('sample-pdf')).toBeVisible();
     expect(screen.getAllByTestId('file-tree-entry')).toHaveLength(1);
   });
@@ -330,7 +330,7 @@ describe('Files', () => {
   it('selects a folder on click and opens it on double-click or Enter', () => {
     renderFiles();
 
-    const folder = screen.getByTitle('Readable manual.pdf');
+    const folder = within(screen.getByTestId('files-tree-panel')).getByTitle('Readable manual.pdf');
     fireEvent.click(folder);
     expect(screen.getByTestId('location-search')).toHaveTextContent(/^$/);
     expect(screen.getByText('files.openFolder')).toBeVisible();
@@ -1026,7 +1026,7 @@ describe('Files resizer guards, keyboard extremes and selection', () => {
 
   it('opens the selected entry with Enter or Space and supports double-click', async () => {
     renderFiles();
-    const entry = await screen.findByText('folder');
+    const entry = await within(screen.getByTestId('files-tree-panel')).findByText('folder');
     const row = entry.closest('[class*="treeEntry"]') ?? entry.closest('div');
 
     // 双击打开目录。
@@ -1112,7 +1112,7 @@ describe('Files upload area, breadcrumbs and nested navigation', () => {
   it('navigates nested directories via the breadcrumb trail', async () => {
     const user = userEvent.setup();
     renderFiles();
-    const folderEntry = await screen.findByText('folder');
+    const folderEntry = await within(screen.getByTestId('files-tree-panel')).findByText('folder');
     fireEvent.doubleClick(folderEntry);
 
     // 进入 folder/ 后面包屑出现 inner 层级。
@@ -1121,7 +1121,7 @@ describe('Files upload area, breadcrumbs and nested navigation', () => {
 
     // 点击根层级面包屑回到根目录。
     await user.click(screen.getByTitle('files.root'));
-    expect(await screen.findByText('folder')).toBeInTheDocument();
+    expect(await within(screen.getByTestId('files-tree-panel')).findByText('folder')).toBeInTheDocument();
   });
 
   it('ignores an empty file selection on the pdf input', () => {

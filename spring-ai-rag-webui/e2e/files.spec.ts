@@ -44,10 +44,10 @@ test.describe('Files', () => {
     const rememberedWidth = Number(await splitter.getAttribute('aria-valuenow'));
     expect(rememberedWidth).toBeGreaterThan(320);
 
-    await page.getByTitle('Readable manual.pdf').click();
+    await treePanel.getByTitle('Readable manual.pdf').click();
     await expect(page.getByRole('button', { name: 'Open folder' })).toBeVisible();
     await expect(page).toHaveURL(/\/webui\/files$/);
-    await page.getByTitle('Readable manual.pdf').dblclick();
+    await treePanel.getByTitle('Readable manual.pdf').dblclick();
     await expect(page).toHaveURL(/\/webui\/files\?path=sample-pdf%2F$/);
     await expect(page.getByTestId('files-rag-actions')).toBeVisible();
     await expect(collectionSelect).toBeEnabled();
@@ -61,10 +61,10 @@ test.describe('Files', () => {
     expect(Math.abs(childWorkspaceBox!.height - rootWorkspaceBox!.height)).toBeLessThan(1);
     expect(Math.abs(childCommandBox!.height - rootCommandBox!.height)).toBeLessThan(1);
     expect(Math.abs(childTreeBox!.width - resizedTreeBox!.width)).toBeLessThan(1);
-    expect(Math.abs(childPreviewBox!.x - (resizedTreeBox!.x + resizedTreeBox!.width + splitterBox!.width)))
+    expect(Math.abs(childPreviewBox!.x - (childTreeBox!.x + childTreeBox!.width + splitterBox!.width)))
       .toBeLessThan(2);
 
-    await page.getByRole('button', { name: 'Root', exact: true }).click();
+    await commandBar.getByRole('button', { name: 'Root', exact: true }).click();
     await expect(page).toHaveURL(/\/webui\/files$/);
     await expect(splitter).toHaveAttribute('aria-valuenow', String(rememberedWidth));
     expect(Math.abs((await treePanel.boundingBox())!.width - resizedTreeBox!.width)).toBeLessThan(1);

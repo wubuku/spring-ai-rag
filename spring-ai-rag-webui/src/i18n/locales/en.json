@@ -726,6 +726,8 @@
     "root": "Root",
     "location": "Current location",
     "directoryList": "Files and folders",
+    "locations": "Locations",
+    "importedDirectories": "Imported directories",
     "contents": "Files and folders",
     "openFolder": "Open folder",
     "openFolderTitle": "Open the selected folder",

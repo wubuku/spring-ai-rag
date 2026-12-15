@@ -287,6 +287,14 @@ export function Files() {
     queryKey: ['files-collections'],
     queryFn: () => collectionsApi.list({ page: 0, size: 200 }),
   });
+  const { data: rootTreeData } = useQuery({
+    queryKey: ['files-tree', ''],
+    queryFn: () => filesApi.listTree(undefined),
+    staleTime: STALE_TIME_MS,
+  });
+  const rootDirectories = useMemo(() => (
+    (rootTreeData?.data?.entries ?? []).filter(entry => entry.type === 'directory')
+  ), [rootTreeData]);
   const collections = collectionsData?.data?.collections ?? [];
   const visibleEntries = useMemo(() => {
     const normalizedQuery = deepLink.query.toLocaleLowerCase();
@@ -776,6 +784,38 @@ export function Files() {
         className={`${styles.body} ${isResizingTree ? styles.resizing : ''}`}
         data-testid="files-workspace"
       >
+        <aside
+          className={styles.locationRail}
+          data-testid="files-location-rail"
+          aria-label={t('files.locations')}
+        >
+          <div className={styles.locationHeader}>{t('files.locations')}</div>
+          <button
+            type="button"
+            className={`${styles.locationItem} ${!currentPath ? styles.locationActive : ''}`}
+            aria-current={!currentPath ? 'page' : undefined}
+            onClick={() => navigateTo('', undefined, importTimeSortDirection, '')}
+          >
+            <FolderOpen size={16} aria-hidden="true" />
+            <span>{t('files.root')}</span>
+          </button>
+          <div className={styles.locationSectionLabel}>{t('files.importedDirectories')}</div>
+          <div className={styles.locationList}>
+            {rootDirectories.map(entry => (
+              <button
+                key={entry.path}
+                type="button"
+                className={`${styles.locationItem} ${currentPath === entry.path ? styles.locationActive : ''}`}
+                aria-current={currentPath === entry.path ? 'page' : undefined}
+                title={entry.displayName || entry.originalFilename || entry.name}
+                onClick={() => navigateTo(entry.path, undefined, importTimeSortDirection, '')}
+              >
+                <Folder size={16} aria-hidden="true" />
+                <span>{entry.displayName || entry.originalFilename || entry.name}</span>
+              </button>
+            ))}
+          </div>
+        </aside>
 
         {/* Tree panel */}
         <section

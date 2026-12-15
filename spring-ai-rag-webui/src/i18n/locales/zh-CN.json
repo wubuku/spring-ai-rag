@@ -726,6 +726,8 @@
     "root": "根目录",
     "location": "当前位置",
     "directoryList": "文件和文件夹列表",
+    "locations": "位置",
+    "importedDirectories": "导入目录",
     "contents": "文件和文件夹",
     "openFolder": "打开文件夹",
     "openFolderTitle": "打开所选文件夹",
