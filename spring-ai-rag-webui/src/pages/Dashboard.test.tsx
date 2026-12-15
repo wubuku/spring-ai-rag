@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { Dashboard } from './Dashboard';
 import { healthApi } from '../api/health';
 import { documentsApi } from '../api/documents';
@@ -9,6 +10,10 @@ import { quotaApi } from '../api/quota';
 import { TEST_LOCALE } from '../test/locale';
 
 const mockUseQuery = vi.fn();
+
+function renderDashboard() {
+  return render(<MemoryRouter><Dashboard /></MemoryRouter>);
+}
 
 vi.mock('@tanstack/react-query', () => ({
   useQuery: (...args: unknown[]) => mockUseQuery(...args),
@@ -63,7 +68,7 @@ describe('Dashboard', () => {
 
   it('renders page title', () => {
     mockQueries();
-    render(<Dashboard />);
+    renderDashboard();
     const h1 = document.querySelector('h1');
     expect(h1).toBeInTheDocument();
     expect(h1).toHaveTextContent('dashboard.title');
@@ -71,7 +76,7 @@ describe('Dashboard', () => {
 
   it('shows loading skeleton when pending', () => {
     mockQueries({ health: { isPending: true } });
-    render(<Dashboard />);
+    renderDashboard();
     expect(document.querySelector('h1')).toBeInTheDocument();
   });
 
@@ -87,7 +92,7 @@ describe('Dashboard', () => {
         },
       },
     });
-    render(<Dashboard />);
+    renderDashboard();
     expect(screen.getByText('dashboard.systemHealthy')).toBeInTheDocument();
     expect(screen.getByText(/dashboard\.db.*dashboard\.vector/)).toBeInTheDocument();
   });
@@ -103,7 +108,7 @@ describe('Dashboard', () => {
         },
       },
     });
-    render(<Dashboard />);
+    renderDashboard();
     expect(screen.getByText('dashboard.systemUnhealthy')).toBeInTheDocument();
   });
 
@@ -121,10 +126,10 @@ describe('Dashboard', () => {
         },
       },
     });
-    render(<Dashboard />);
+    renderDashboard();
     expect(screen.getByText('dashboard.documents')).toBeInTheDocument();
     expect(screen.getByText('dashboard.collections')).toBeInTheDocument();
-    expect(screen.getByText('dashboard.cache')).toBeInTheDocument();
+    expect(screen.getAllByText('dashboard.cache').length).toBeGreaterThan(0);
     expect(screen.getByText('dashboard.lastCheck')).toBeInTheDocument();
   });
 
@@ -142,14 +147,14 @@ describe('Dashboard', () => {
         },
       },
     });
-    render(<Dashboard />);
+    renderDashboard();
     expect(screen.getByTestId('tenant-quota-cards')).toBeInTheDocument();
     expect(screen.getByText('900 / 10000')).toBeInTheDocument();
   });
 
   it('does not render quota cards when policy is disabled', () => {
     mockQueries();
-    render(<Dashboard />);
+    renderDashboard();
     expect(screen.queryByTestId('tenant-quota-cards')).toBeNull();
   });
 
@@ -159,7 +164,7 @@ describe('Dashboard', () => {
       collections: { data: { data: {} }, isPending: false },
       health: { data: { data: {} }, isPending: false },
     });
-    render(<Dashboard />);
+    renderDashboard();
     // Should render without crash even with empty data objects
     expect(screen.getByText('dashboard.documents')).toBeInTheDocument();
   });
@@ -172,7 +177,7 @@ describe('Dashboard', () => {
     } as never);
 
     mockQueries();
-    render(<Dashboard />);
+    renderDashboard();
 
     const calls = mockUseQuery.mock.calls as Array<
       [{ queryKey: string[]; queryFn: () => Promise<unknown> }]
@@ -185,7 +190,7 @@ describe('Dashboard', () => {
 
     expect(healthApi.get).toHaveBeenCalledTimes(1);
     expect(documentsApi.list).toHaveBeenCalledWith({ page: 0, size: 1 });
-    expect(collectionsApi.list).toHaveBeenCalledWith({ page: 0, size: 1 });
+    expect(collectionsApi.list).toHaveBeenCalledWith({ page: 0, size: 6 });
   });
 });
 
@@ -244,7 +249,7 @@ describe('Dashboard when reads fail', () => {
 
   it('says the health endpoint is unreachable instead of calling the system unhealthy', () => {
     mockFailing({ health: { isError: true } });
-    render(<Dashboard />);
+    renderDashboard();
 
     expect(screen.getByText('dashboard.systemUnreachable')).toBeInTheDocument();
     expect(screen.queryByText('dashboard.systemUnhealthy')).toBeNull();
@@ -255,7 +260,7 @@ describe('Dashboard when reads fail', () => {
     mockFailing({
       health: { data: { data: { status: 'DOWN', components: { database: 'DOWN' } } } },
     });
-    render(<Dashboard />);
+    renderDashboard();
 
     expect(screen.getByText('dashboard.systemUnhealthy')).toBeInTheDocument();
     expect(screen.queryByText('dashboard.systemUnreachable')).toBeNull();
@@ -263,7 +268,7 @@ describe('Dashboard when reads fail', () => {
 
   it('surfaces a retry for a health probe that could not be answered', async () => {
     mockFailing({ health: { isError: true } });
-    render(<Dashboard />);
+    renderDashboard();
 
     expect(screen.getByRole('alert')).toHaveTextContent('dashboard.healthLoadFailed');
     await userEvent.click(screen.getAllByRole('button', { name: 'common.retry' })[0]);
@@ -275,7 +280,7 @@ describe('Dashboard when reads fail', () => {
       docs: { isError: true },
       collections: { data: { data: { total: 7 } } },
     });
-    const { container } = render(<Dashboard />);
+    const { container } = renderDashboard();
 
     const unavailable = container.querySelectorAll('[data-unavailable="true"]');
     // Only the documents tile's read failed. The cache and last-check tiles
@@ -294,14 +299,14 @@ describe('Dashboard when reads fail', () => {
       docs: { data: { data: {} } },
       collections: { data: { data: { total: 7 } } },
     });
-    const { container } = render(<Dashboard />);
+    const { container } = renderDashboard();
 
     expect(container.querySelectorAll('[data-unavailable="true"]')).toHaveLength(0);
   });
 
   it('gives each failed metric its own retry rather than one for the page', async () => {
     mockFailing({ docs: { isError: true }, collections: { isError: true } });
-    render(<Dashboard />);
+    renderDashboard();
 
     const retries = screen.getAllByRole('button', { name: 'common.retry' });
     // Two failed reads, two retries — and no page-level retry, because the
@@ -319,7 +324,7 @@ describe('Dashboard when reads fail', () => {
     // handler is exactly the mistake that leaves a tile retrying a request that
     // was never the one that failed, so each is checked by name.
     mockFailing({ docs: { isError: true }, collections: { isError: true } });
-    render(<Dashboard />);
+    renderDashboard();
 
     const retries = screen.getAllByRole('button', { name: 'common.retry' });
     await userEvent.click(retries[1]);
@@ -340,7 +345,7 @@ describe('Dashboard when reads fail', () => {
         },
       },
     });
-    render(<Dashboard />);
+    renderDashboard();
 
     // Dashboard formats through `formatAbsolute(..., i18n.language)`, and the shared
     // i18next double reports `TEST_LOCALE`. Bare `toLocaleString()` reads the host
@@ -353,7 +358,7 @@ describe('Dashboard when reads fail', () => {
 
   it('drives the health-backed tiles from the health read, not the metrics', async () => {
     mockFailing({ health: { isError: true } });
-    render(<Dashboard />);
+    renderDashboard();
 
     // One banner retry, then the two tiles fed by the same failed health read.
     const retries = screen.getAllByRole('button', { name: 'common.retry' });
@@ -378,7 +383,7 @@ describe('Dashboard when reads fail', () => {
         },
       },
     });
-    render(<Dashboard />);
+    renderDashboard();
 
     expect(screen.getByText('42')).toBeInTheDocument();
     expect(screen.getByText('7')).toBeInTheDocument();
@@ -417,7 +422,7 @@ describe('Dashboard metric card skeletons', () => {
       docs: { isPending: true },
       collections: { isPending: true },
     });
-    const { container } = render(<Dashboard />);
+    const { container } = renderDashboard();
 
     // 两张卡（文档/集合）以 60px 宽骨架占位；其余卡仍渲染各自的指标。
     const skeletons = container.querySelectorAll('div[style*="60px"]');
@@ -432,7 +437,7 @@ describe('Dashboard metric card skeletons', () => {
         isPending: false,
       },
     });
-    render(<Dashboard />);
+    renderDashboard();
 
     // 文档卡显示数值，集合卡在 pending 时不出占位符冲突。
     expect(screen.getByText('12')).toBeInTheDocument();

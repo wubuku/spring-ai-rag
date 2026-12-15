@@ -234,6 +234,16 @@ export async function mockAllApiCalls(page: Page) {
     });
   });
 
+  // Root mode has no tenant quota policy. An unmocked 401 would correctly
+  // trigger the global credential-expiry interceptor and return to unlock.
+  context.route('/api/v1/rag/tenant/quota', route => {
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ enabled: false }),
+    });
+  });
+
   // Mock document lifecycle APIs.
   context.route(/\/api\/v1\/rag\/documents.*/, async route => {
     const request = route.request();

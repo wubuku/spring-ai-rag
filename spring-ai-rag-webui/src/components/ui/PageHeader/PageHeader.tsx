@@ -1,5 +1,8 @@
 import { useId } from 'react';
 import type { ReactNode } from 'react';
+import { useInRouterContext, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { NAV_GROUPS } from '../../Layout/navigation';
 import styles from './PageHeader.module.css';
 
 export interface PageHeaderProps {
@@ -15,6 +18,29 @@ export interface PageHeaderProps {
    */
   actions?: ReactNode;
   className?: string;
+}
+
+function RouterBreadcrumb() {
+  const location = useLocation();
+  const { t } = useTranslation();
+  const group = NAV_GROUPS.find(candidate =>
+    candidate.items.some(item => location.pathname.startsWith(item.to)),
+  );
+  const item = group?.items.find(candidate => location.pathname.startsWith(candidate.to));
+  if (!group || !item) return null;
+
+  return (
+    <nav className={styles.breadcrumb} aria-label={t('nav.location', 'Location')}>
+      <span>{t(group.labelKey)}</span>
+      <span aria-hidden="true">/</span>
+      <span className={styles.breadcrumbCurrent}>{t(item.labelKey)}</span>
+    </nav>
+  );
+}
+
+function RouteBreadcrumb() {
+  const inRouter = useInRouterContext();
+  return inRouter ? <RouterBreadcrumb /> : null;
 }
 
 /**
@@ -41,19 +67,22 @@ export function PageHeader({
   const hasDescription = description !== undefined && description !== null;
 
   return (
-    <div className={[styles.header, className].filter(Boolean).join(' ')}>
-      {leading && <div className={styles.leading}>{leading}</div>}
-      <div className={styles.titles}>
-        <h1 className={styles.title} aria-describedby={hasDescription ? descriptionId : undefined}>
-          {title}
-        </h1>
-        {hasDescription && (
-          <p className={styles.description} id={descriptionId}>
-            {description}
-          </p>
-        )}
+    <header className={[styles.header, className].filter(Boolean).join(' ')}>
+      <RouteBreadcrumb />
+      <div className={styles.row}>
+        {leading && <div className={styles.leading}>{leading}</div>}
+        <div className={styles.titles}>
+          <h1 className={styles.title} aria-describedby={hasDescription ? descriptionId : undefined}>
+            {title}
+          </h1>
+          {hasDescription && (
+            <p className={styles.description} id={descriptionId}>
+              {description}
+            </p>
+          )}
+        </div>
+        {actions && <div className={styles.actions}>{actions}</div>}
       </div>
-      {actions && <div className={styles.actions}>{actions}</div>}
-    </div>
+    </header>
   );
 }

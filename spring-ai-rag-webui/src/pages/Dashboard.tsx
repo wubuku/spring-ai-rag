@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { ArrowRight, Bot, KeyRound, Search, Upload } from 'lucide-react';
 import { documentsApi } from '../api/documents';
 import { collectionsApi } from '../api/collections';
 import { healthApi } from '../api/health';
@@ -8,6 +10,7 @@ import { PageHeader } from '../components/ui';
 import { Skeleton } from '../components/Skeleton';
 import { Card } from '../components/Card';
 import { QueryErrorBanner } from '../components/ui';
+import { dataTableClassNames } from '../components/ui/DataTable';
 import styles from './Dashboard.module.css';
 import { formatAbsolute } from '../utils/time';
 import { POLL_INTERVAL_MS } from '../utils/timing';
@@ -39,7 +42,7 @@ export function Dashboard() {
     refetch: refetchCollections,
   } = useQuery({
     queryKey: ['collections', 'stats'],
-    queryFn: () => collectionsApi.list({ page: 0, size: 1 }),
+    queryFn: () => collectionsApi.list({ page: 0, size: 6 }),
   });
 
   const isHealthy = health?.data?.status === 'UP';
@@ -124,6 +127,83 @@ export function Dashboard() {
           onRetry={() => void refetchHealth()}
           value={health?.data?.timestamp ? formatAbsolute(health.data.timestamp, i18n.language) : undefined}
         />
+      </div>
+
+      <div className={styles.dashboardGrid}>
+        <Card className={styles.healthPanel}>
+          <div className={styles.panelHeader}>
+            <div>
+              <h2>{t('dashboard.collectionHealth')}</h2>
+              <p>{t('dashboard.collectionHealthHint')}</p>
+            </div>
+            <Link to="/collections">{t('dashboard.viewAllCollections')} <ArrowRight size={14} aria-hidden="true" /></Link>
+          </div>
+          {collections?.data?.collections?.length ? (
+            <div className={styles.tableScroll}>
+              <table className={dataTableClassNames.table}>
+                <caption className="sr-only">{t('dashboard.collectionHealth')}</caption>
+                <thead>
+                  <tr>
+                    <th>{t('collections.name')}</th>
+                    <th>{t('dashboard.documents')}</th>
+                    <th>{t('dashboard.embeddingProfile')}</th>
+                    <th>{t('collections.updatedAt')}</th>
+                    <th>{t('common.actions')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {collections.data.collections.map(collection => (
+                    <tr key={collection.collectionKey}>
+                      <td>
+                        <strong className={styles.collectionName}>{collection.name || collection.collectionKey}</strong>
+                        <code className={styles.collectionKey}>{collection.collectionKey}</code>
+                      </td>
+                      <td>{collection.documentCount}</td>
+                      <td>
+                        <span>{collection.embeddingModel || '—'}</span>
+                        <small className={styles.dimension}>{collection.dimensions}D</small>
+                      </td>
+                      <td className={styles.updatedAt}>{formatAbsolute(collection.updatedAt, i18n.language)}</td>
+                      <td>
+                        <Link className={styles.tableAction} to={`/documents?collectionKey=${encodeURIComponent(collection.collectionKey)}`}>
+                          {t('collections.viewDocuments')}
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className={styles.emptyHint}>{t('dashboard.noCollectionSummary')}</p>
+          )}
+        </Card>
+
+        <aside className={styles.sideColumn}>
+          <Card>
+            <div className={styles.panelTitle}>
+              <h2>{t('dashboard.quickWorkflows')}</h2>
+            </div>
+            <nav className={styles.quickLinks} aria-label={t('dashboard.quickWorkflows')}>
+              <Link to="/documents"><Upload size={17} aria-hidden="true" /><span>{t('dashboard.uploadDocument')}</span><ArrowRight size={15} aria-hidden="true" /></Link>
+              <Link to="/digital-twins"><Bot size={17} aria-hidden="true" /><span>{t('dashboard.createDigitalTwin')}</span><ArrowRight size={15} aria-hidden="true" /></Link>
+              <Link to="/search"><Search size={17} aria-hidden="true" /><span>{t('dashboard.testSearch')}</span><ArrowRight size={15} aria-hidden="true" /></Link>
+              <Link to="/api-keys"><KeyRound size={17} aria-hidden="true" /><span>{t('dashboard.createApiKey')}</span><ArrowRight size={15} aria-hidden="true" /></Link>
+            </nav>
+          </Card>
+
+          <Card>
+            <div className={styles.panelTitle}>
+              <h2>{t('dashboard.runtimeInfo')}</h2>
+            </div>
+            <dl className={styles.runtimeList}>
+              <div><dt>{t('dashboard.db')}</dt><dd>{health?.data?.components?.database ?? '—'}</dd></div>
+              <div><dt>{t('dashboard.vector')}</dt><dd>{health?.data?.components?.pgvector ?? '—'}</dd></div>
+              <div><dt>{t('dashboard.cache')}</dt><dd>{health?.data?.components?.cache ?? '—'}</dd></div>
+              <div><dt>{t('dashboard.embeddingProfile')}</dt><dd>{collections?.data?.collections?.[0]?.embeddingModel ?? '—'}</dd></div>
+            </dl>
+          </Card>
+        </aside>
       </div>
     </div>
   );

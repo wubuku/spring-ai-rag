@@ -653,6 +653,7 @@ export function Files() {
                 fileInputRef.current?.click();
               }
             }}
+            aria-disabled={uploadState === 'uploading'}
             title={t('files.uploadTitle')}
           >
             <input

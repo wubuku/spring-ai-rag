@@ -9,6 +9,7 @@ import type {
 } from '../types/api';
 import styles from './Metrics.module.css';
 import { EmptyState, PageHeader, QueryErrorBanner } from '../components/ui';
+import { dataTableClassNames } from '../components/ui/DataTable';
 import { formatCount, formatDecimal } from '../utils/number';
 import { POLL_INTERVAL_MS } from '../utils/timing';
 
@@ -24,7 +25,7 @@ function UsageTable({
 
   return (
     <div className={styles.tableWrap}>
-      <table className={styles.table} aria-label={label}>
+      <table className={`${styles.table} ${dataTableClassNames.table}`} aria-label={label}>
         <thead>
           <tr>
             <th>{label}</th>

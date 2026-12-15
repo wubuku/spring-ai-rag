@@ -1,8 +1,31 @@
 .header {
   display: flex;
+  flex-direction: column;
+  margin-bottom: var(--space-24);
+}
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 42px;
+  margin: calc(-1 * var(--space-24)) calc(-1 * var(--space-32)) var(--space-20);
+  padding: 0 var(--space-32);
+  border-bottom: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-surface) 55%, transparent);
+  color: var(--color-text-muted);
+  font-size: var(--typography-size-12);
+  line-height: 18px;
+}
+
+.breadcrumbCurrent {
+  color: var(--color-text);
+}
+
+.row {
+  display: flex;
   align-items: center;
   gap: var(--space-16);
-  margin-bottom: var(--space-24);
   min-height: 64px;
 }
 
@@ -47,7 +70,15 @@
 
 /* Toolbar wraps rather than overflow; buttons keep a stable height. */
 @media (max-width: 720px) {
+  .breadcrumb {
+    display: none;
+  }
+
   .header {
+    margin-bottom: var(--space-20);
+  }
+
+  .row {
     flex-wrap: wrap;
   }
 

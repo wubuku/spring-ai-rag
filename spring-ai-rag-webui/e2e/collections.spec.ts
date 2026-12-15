@@ -189,11 +189,9 @@ test.describe('Collection purge', () => {
       );
 
       await openProtectedPage(page, '/webui/collections');
-      const targetCard = page.locator('div').filter({
-        has: page.getByText('sample-collection', { exact: true }),
-      }).filter({
-        has: page.getByRole('button', { name: 'Permanently purge' }),
-      }).last();
+      const targetCard = page.getByTestId('collection-row').filter({
+        hasText: 'sample-collection',
+      }).first();
       await targetCard.getByRole('button', { name: 'Permanently purge' }).click();
       const dialog = page.getByRole('dialog', {
         name: 'Permanently purge and retire Collection',

@@ -1,0 +1,145 @@
+.frame {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-6);
+  background: var(--color-surface);
+}
+
+.dataTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--typography-size-13);
+}
+
+table.dataTable {
+  font-size: var(--typography-size-13);
+}
+
+@media (min-width: 641px) {
+table.dataTable thead th {
+  height: 40px;
+  padding: 0 var(--space-12);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+  font-size: var(--typography-size-12);
+  font-weight: 600;
+  line-height: 16px;
+  text-align: start;
+  white-space: nowrap;
+}
+
+table.dataTable tbody tr {
+  height: 44px;
+}
+
+table.dataTable tbody td {
+  padding: 6px var(--space-12);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text);
+  line-height: 18px;
+  text-align: start;
+  vertical-align: middle;
+}
+
+table.dataTable tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+table.dataTable tbody tr:hover {
+  background: var(--color-surface-hover);
+}
+}
+
+.gridTable {
+  min-width: 0;
+  font-size: var(--typography-size-13);
+}
+
+div.gridTable {
+  font-size: var(--typography-size-13);
+}
+
+@media (min-width: 641px) {
+.gridTable {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-6);
+  background: var(--color-surface);
+}
+
+.gridTable .gridHeader,
+.gridTable .gridRow {
+  gap: var(--space-12);
+  align-items: center;
+  padding: 6px var(--space-12);
+}
+
+.gridTable .gridHeader {
+  min-height: 40px;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+  font-size: var(--typography-size-12);
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.gridTable .gridRow {
+  min-height: 44px;
+  border-bottom: 1px solid var(--color-border);
+  line-height: 18px;
+}
+
+.gridTable .gridRow:last-child {
+  border-bottom: 0;
+}
+
+.gridTable .gridRow:hover {
+  background: var(--color-surface-hover);
+}
+}
+
+@media (max-width: 640px) {
+  .dataTable[data-mobile-cards='true'] {
+    min-width: 0;
+  }
+
+  .dataTable[data-mobile-cards='true'] thead {
+    display: none;
+  }
+
+  .dataTable[data-mobile-cards='true'],
+  .dataTable[data-mobile-cards='true'] tbody,
+  .dataTable[data-mobile-cards='true'] tr,
+  .dataTable[data-mobile-cards='true'] td {
+    display: block;
+    width: 100%;
+  }
+
+  .dataTable[data-mobile-cards='true'] tr {
+    padding: var(--space-12) var(--space-16);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .dataTable[data-mobile-cards='true'] td {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: var(--space-8);
+    padding: var(--space-4) 0;
+    border: 0;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+
+  .dataTable[data-mobile-cards='true'] td::before {
+    content: attr(data-label);
+    color: var(--color-text-muted);
+    font-size: var(--typography-size-12);
+    font-weight: 500;
+  }
+}

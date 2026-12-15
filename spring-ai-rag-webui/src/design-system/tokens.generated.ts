@@ -81,6 +81,7 @@ export const DESIGN_TOKEN_VARS = {
   'typography-root-size': '--typography-root-size',
   'typography-root-size-compact': '--typography-root-size-compact',
   'typography-size-12': '--typography-size-12',
+  'typography-size-13': '--typography-size-13',
   'typography-size-14': '--typography-size-14',
   'typography-size-16': '--typography-size-16',
   'typography-size-18': '--typography-size-18',

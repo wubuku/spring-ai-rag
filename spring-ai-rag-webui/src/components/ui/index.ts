@@ -12,6 +12,8 @@ export { QueryErrorBanner } from './QueryErrorBanner';
 export type { QueryErrorBannerProps } from './QueryErrorBanner';
 export { StatusBadge } from './StatusBadge';
 export type { StatusBadgeProps, StatusTone } from './StatusBadge';
+export { DataTable, dataGridClassNames, dataTableClassNames } from './DataTable';
+export type { DataTableProps } from './DataTable';
 export { Tabs, tabDomIds } from './Tabs';
 export type { TabItem, TabsProps } from './Tabs';
 export { Tooltip } from './Tooltip';

@@ -84,7 +84,7 @@ test.describe('Workspace continuity', () => {
     ] as const;
 
     for (const [label, path] of destinations) {
-      await page.getByRole('link', { name: new RegExp(label) }).click();
+      await page.locator('#app-sidebar').getByRole('link', { name: new RegExp(label) }).click();
       await expect(page).toHaveURL(new RegExp(`/webui${path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
     }
   });
@@ -145,8 +145,9 @@ test.describe('Workspace continuity', () => {
     await mockAllApiCalls(page);
     await openProtectedPage(page, '/webui/collections');
 
-    const sampleCollection = page.getByText('Sample Collection', { exact: true })
-      .locator('..');
+    const sampleCollection = page.getByTestId('collection-row').filter({
+      hasText: 'sample-collection',
+    }).first();
     const purgeTrigger = sampleCollection.getByRole('button', {
       name: 'Permanently purge',
     });

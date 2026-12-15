@@ -12,6 +12,7 @@ import { useToast } from '../components/Toast';
 import { useSearchHistory } from '../hooks/useSearchHistory';
 import { useBlobUrlOpener } from '../hooks/useBlobUrlOpener';
 import { IconButton, QueryErrorBanner } from '../components/ui';
+import { Button } from '../components/Button';
 import { X } from 'lucide-react';
 import {
   canAppendServerReason,
@@ -323,13 +324,13 @@ export function Search() {
           />
           {t('search.hybrid')}
         </label>
-        <button
+        <Button
           type="submit"
+          variant="primary"
           disabled={!query.trim() || !selectedScopeIsValid}
-          className={styles.searchBtn}
         >
           {t('search.searchButton')}
-        </button>
+        </Button>
         </div>
         <div className={styles.scopeRow}>
         <div className={styles.scopeSelector}>

@@ -2,26 +2,11 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Outlet, NavLink, useLocation, useNavigationType } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-  Bell,
-  Bot,
-  ChartColumn,
-  CircleCheck,
-  Dna,
-  FileText,
-  FlaskConical,
-  KeyRound,
-  LayoutDashboard,
-  Library,
   LogOut,
   Menu,
-  MessageSquare,
-  Package,
   PanelLeftClose,
   PanelLeftOpen,
-  Search,
-  Settings,
   X,
-  type LucideIcon,
 } from 'lucide-react';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { ThemeToggle } from '../ThemeToggle';
@@ -39,58 +24,11 @@ import {
   type TopLevelRoute,
 } from '../../utils/workspaceState';
 import styles from './Layout.module.css';
+import { NAV_GROUPS, TENANT_USER_NAV_PATHS } from './navigation';
 
 // Navigation icons come from one tree-shaken icon set. Emoji rendered at
 // different metrics and weights across platforms, which made the sidebar
 // unstable; every icon is decorative and the link text carries the name.
-const NAV_GROUPS: {
-  labelKey: string;
-  items: { to: string; labelKey: string; Icon: LucideIcon }[];
-}[] = [
-  {
-    labelKey: 'nav.groupWorkspace',
-    items: [
-      { to: '/dashboard', labelKey: 'nav.dashboard', Icon: LayoutDashboard },
-      { to: '/digital-twins', labelKey: 'nav.digitalTwins', Icon: Bot },
-      { to: '/chat', labelKey: 'nav.chat', Icon: MessageSquare },
-      { to: '/search', labelKey: 'nav.search', Icon: Search },
-    ],
-  },
-  {
-    labelKey: 'nav.groupKnowledge',
-    items: [
-      { to: '/documents', labelKey: 'nav.documents', Icon: FileText },
-      { to: '/collections', labelKey: 'nav.collections', Icon: Library },
-      { to: '/files', labelKey: 'nav.files', Icon: Package },
-      { to: '/embeddings', labelKey: 'nav.embeddings', Icon: Dna },
-    ],
-  },
-  {
-    labelKey: 'nav.groupOperations',
-    items: [
-      { to: '/metrics', labelKey: 'nav.metrics', Icon: ChartColumn },
-      { to: '/evaluation', labelKey: 'nav.evaluation', Icon: CircleCheck },
-      { to: '/abtest', labelKey: 'nav.abtest', Icon: FlaskConical },
-      { to: '/alerts', labelKey: 'nav.alerts', Icon: Bell },
-    ],
-  },
-  {
-    labelKey: 'nav.groupGovernance',
-    items: [
-      { to: '/api-keys', labelKey: 'nav.apiKeys', Icon: KeyRound },
-      { to: '/settings', labelKey: 'nav.settings', Icon: Settings },
-    ],
-  },
-];
-
-const TENANT_USER_NAV_PATHS = new Set([
-  '/chat',
-  '/search',
-  '/collections',
-  '/documents',
-  '/files',
-]);
-
 const MOBILE_BREAKPOINT = 768;
 const SIDEBAR_LAYOUT_STATE_KEY = 'sidebar-layout';
 const DEFAULT_SIDEBAR_WIDTH = 220;

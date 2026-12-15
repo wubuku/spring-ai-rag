@@ -4,8 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { evaluationApi, type EvaluationRunSnapshot } from '../api/evaluation';
 import { Card } from '../components/Card';
+import { Button } from '../components/Button/Button';
 import styles from './Evaluation.module.css';
 import { EmptyState, PageHeader, Pager, QueryErrorBanner, Tabs, tabDomIds } from '../components/ui';
+import { dataTableClassNames } from '../components/ui/DataTable';
 import { failureMessage } from '../utils/failureReason';
 import { resolveTabParam, tabSearchParams, toTabItems } from '../utils/urlParams';
 
@@ -253,14 +255,14 @@ export function Evaluation() {
                     placeholder="doc1"
                   />
                 </label>
-                <button
+                <Button
                   type="button"
-                  className={styles.primaryBtn}
+                  variant="primary"
                   disabled={evaluateM.isPending || !evalForm.query.trim()}
                   onClick={() => evaluateM.mutate()}
                 >
                   {evaluateM.isPending ? t('common.loading') : t('evaluation.runEvaluate')}
-                </button>
+                </Button>
                 {evaluateM.isSuccess && (
                   <pre className={styles.pre}>{JSON.stringify(evaluateM.data?.data, null, 2)}</pre>
                 )}
@@ -283,8 +285,11 @@ export function Evaluation() {
               <QueryErrorBanner>{t('evaluation.historyLoadFailed')}</QueryErrorBanner>
             ) : (
               <>
-                <div className={styles.tableWrap}>
-                  <table className={styles.table}>
+                <div className={`${styles.tableWrap} ${dataTableClassNames.frame}`}>
+                  <table
+                    className={`${styles.table} ${dataTableClassNames.table}`}
+                    data-mobile-cards="true"
+                  >
                     <caption className="sr-only">{t('evaluation.tabHistory')}</caption>
                     <thead>
                       <tr>
@@ -299,12 +304,12 @@ export function Evaluation() {
                     <tbody>
                       {(historyQ.data ?? []).map((row, i) => (
                         <tr key={row.id ?? i}>
-                          <td>{row.id ?? '—'}</td>
-                          <td className={styles.ellipsis}>{row.query ?? '—'}</td>
-                          <td>{fmt(row.mrr)}</td>
-                          <td>{fmt(row.ndcg)}</td>
-                          <td>{fmt(row.hitRate)}</td>
-                          <td>{row.createdAt ?? '—'}</td>
+                          <td data-label="ID">{row.id ?? '—'}</td>
+                          <td data-label={t('evaluation.query')} className={styles.ellipsis}>{row.query ?? '—'}</td>
+                          <td data-label="MRR">{fmt(row.mrr)}</td>
+                          <td data-label="nDCG">{fmt(row.ndcg)}</td>
+                          <td data-label={t('evaluation.hit')}>{fmt(row.hitRate)}</td>
+                          <td data-label={t('evaluation.time')}>{row.createdAt ?? '—'}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -340,8 +345,8 @@ export function Evaluation() {
             {feedbackHistoryQ.isError && (
               <QueryErrorBanner>{t('evaluation.feedbackHistoryLoadFailed')}</QueryErrorBanner>
             )}
-            <div className={styles.tableWrap}>
-              <table className={styles.table}>
+            <div className={`${styles.tableWrap} ${dataTableClassNames.frame}`}>
+              <table className={`${styles.table} ${dataTableClassNames.table}`}>
                 <caption className="sr-only">{t('evaluation.tabFeedback')}</caption>
                 <thead>
                   <tr>
@@ -404,14 +409,14 @@ export function Evaluation() {
                   onChange={e => setJudgeForm({ ...judgeForm, answer: e.target.value })}
                 />
               </label>
-              <button
+              <Button
                 type="button"
-                className={styles.primaryBtn}
+                variant="primary"
                 disabled={judgeM.isPending || !judgeForm.query.trim()}
                 onClick={() => judgeM.mutate()}
               >
                 {judgeM.isPending ? t('common.loading') : t('evaluation.runJudge')}
-              </button>
+              </Button>
               {judgeM.isSuccess && (
                 <pre className={styles.pre}>{JSON.stringify(judgeM.data?.data, null, 2)}</pre>
               )}
@@ -469,14 +474,14 @@ function SuitesPanel() {
           {t('evaluation.suiteName')}
           <input value={name} onChange={e => setName(e.target.value)} />
         </label>
-        <button
+        <Button
           type="button"
-          className={styles.primaryBtn}
+          variant="primary"
           onClick={() => createM.mutate()}
           disabled={createM.isPending}
         >
           {t('evaluation.createSuite')}
-        </button>
+        </Button>
         {createM.isError && (
           <QueryErrorBanner>
             {failureMessage(t, 'evaluation.createSuiteFailed', createM.error)}
@@ -486,14 +491,14 @@ function SuitesPanel() {
           {t('evaluation.definition')}
           <textarea rows={8} value={definition} onChange={e => setDefinition(e.target.value)} />
         </label>
-        <button
+        <Button
           type="button"
-          className={styles.primaryBtn}
+          variant="primary"
           onClick={() => versionM.mutate()}
           disabled={versionM.isPending}
         >
           {t('evaluation.importVersion')}
-        </button>
+        </Button>
         {versionM.isError && (
           <QueryErrorBanner>
             {failureMessage(t, 'evaluation.importVersionFailed', versionM.error)}
@@ -527,14 +532,14 @@ function RunsPanel() {
           {t('evaluation.suiteKey')}
           <input value={suiteKey} onChange={e => setSuiteKey(e.target.value)} />
         </label>
-        <button
+        <Button
           type="button"
-          className={styles.primaryBtn}
+          variant="primary"
           onClick={() => startM.mutate()}
           disabled={startM.isPending}
         >
           {t('evaluation.startRun')}
-        </button>
+        </Button>
         {startM.isError && (
           <QueryErrorBanner>
             {failureMessage(t, 'evaluation.startRunFailed', startM.error)}
@@ -576,8 +581,8 @@ function CitationsPanel() {
       {tracesQ.isError && (
         <QueryErrorBanner>{t('evaluation.citationsFailed')}</QueryErrorBanner>
       )}
-      <div className={styles.tableWrap}>
-        <table className={styles.table}>
+      <div className={`${styles.tableWrap} ${dataTableClassNames.frame}`}>
+        <table className={`${styles.table} ${dataTableClassNames.table}`}>
           <caption className="sr-only">{t('evaluation.tabCitations')}</caption>
           <thead>
             <tr>

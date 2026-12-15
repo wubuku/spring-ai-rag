@@ -2,9 +2,12 @@ import { forwardRef, type ButtonHTMLAttributes } from 'react';
 import styles from './Button.module.css';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'link';
+export type ButtonSize = 'sm' | 'md';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
+  /** md = 32px command control; sm = compact in-row action. */
+  size?: ButtonSize;
 }
 
 /**
@@ -13,14 +16,14 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
  * variant is the quiet secondary so emphasized actions stay an explicit choice.
  */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'secondary', className, type = 'button', ...rest },
+  { variant = 'secondary', size, className, type = 'button', ...rest },
   ref,
 ) {
   return (
     <button
       ref={ref}
       type={type}
-      className={[styles.button, styles[variant], className]
+      className={[styles.button, styles[variant], styles[size ?? (variant === 'link' ? 'sm' : 'md')], className]
         .filter(Boolean)
         .join(' ')}
       {...rest}

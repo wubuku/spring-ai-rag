@@ -99,6 +99,7 @@
   --typography-root-size: 16px;
   --typography-root-size-compact: 15px;
   --typography-size-12: 12px;
+  --typography-size-13: 13px;
   --typography-size-14: 14px;
   --typography-size-16: 16px;
   --typography-size-18: 18px;

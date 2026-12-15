@@ -19,7 +19,8 @@ import { ImeSafeForm } from '../components/ImeSafeForm';
 import { useBlobUrlOpener } from '../hooks/useBlobUrlOpener';
 import { useImeComposition } from '../utils/ime';
 import styles from './Documents.module.css';
-import { EmptyState, IconButton, QueryErrorBanner } from '../components/ui';
+import { Button } from '../components/Button';
+import { DataTable, EmptyState, IconButton, QueryErrorBanner } from '../components/ui';
 import { failureMessage } from '../utils/failureReason';
 import {
   failureCopy,
@@ -448,7 +449,28 @@ export function Documents() {
 
   return (
     <div>
-      <PageHeader title={t('documents.title')} description={t('documents.subtitle')} />
+      <PageHeader
+        title={t('documents.title')}
+        description={t('documents.subtitle')}
+        actions={(
+          <>
+            <Link
+              className={styles.operationLink}
+              to={selectedCollection ? `/embeddings?collectionKey=${encodeURIComponent(selectedCollection)}` : '/embeddings'}
+            >
+              {t('documents.openEmbeddingOperations')}
+            </Link>
+            <Button
+              variant="primary"
+              disabled={isUploading}
+              onClick={() => document.getElementById('file-upload')?.click()}
+            >
+              <Upload size={16} aria-hidden="true" />
+              {isUploading ? t('common.loading') : t('documents.uploadDocument')}
+            </Button>
+          </>
+        )}
+      />
 
       {/* 集合下拉过去失败时是个空列表，用户会以为"没有可选集合"，
           于是以为筛选功能坏了，或者干脆去建一个重复的集合。 */}
@@ -492,11 +514,6 @@ export function Documents() {
 
       <div className={styles.ingestionActions}>
         <ReembedAllButton />
-        <p>
-          <Link to={selectedCollection ? `/embeddings?collectionKey=${encodeURIComponent(selectedCollection)}` : '/embeddings'}>
-            {t('embeddings.openOperations')}
-          </Link>
-        </p>
       </div>
       </div>
 
@@ -562,8 +579,7 @@ export function Documents() {
         </QueryErrorBanner>
       ) : (
         <>
-          <div className={styles.tableWrapper}>
-            <table className={styles.table}>
+          <DataTable framed className={styles.table}>
               <caption className="sr-only">{t('documents.title')}</caption>
               <thead>
                 <tr>
@@ -655,8 +671,7 @@ export function Documents() {
                   </tr>
                 )}
               </tbody>
-            </table>
-          </div>
+          </DataTable>
 
           <div className={styles.pagination}>
             <button

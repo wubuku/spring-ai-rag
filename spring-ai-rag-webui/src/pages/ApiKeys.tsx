@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ConfirmDialog } from '../components/Dialog/ConfirmDialog';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +19,9 @@ import { ImeSafeForm } from '../components/ImeSafeForm';
 import { Button } from '../components/Button';
 import { failureMessage } from '../utils/failureReason';
 import { EmptyState, QueryErrorBanner, StatusBadge } from '../components/ui';
+import { dataGridClassNames } from '../components/ui/DataTable';
+import { Card } from '../components/Card';
+import { Search } from 'lucide-react';
 import styles from './ApiKeys.module.css';
 import { formatAbsolute, toDateTimeLocalValue } from '../utils/time';
 import { useOptionalApiKeyAuth } from '../auth/ApiKeyAuthContext';
@@ -96,26 +99,39 @@ function principalFromCreatedKey(
 export function ApiKeys() {
   const { t } = useTranslation();
   const workspaceRole = useOptionalApiKeyAuth()?.workspaceRole ?? null;
+  const [showCreate, setShowCreate] = useState(false);
   return (
     <div>
-      <PageHeader title={t('apiKeys.title')} description={t('apiKeys.subtitle')} />
+      <PageHeader
+        title={t('apiKeys.title')}
+        description={t('apiKeys.subtitle')}
+        actions={(
+          <div className={styles.toolbar}>
+          <Button variant="primary" onClick={() => setShowCreate(true)}>
+            {t('apiKeys.createKey')}
+          </Button>
+          </div>
+        )}
+      />
       {workspaceRole === 'TENANT_ADMIN' && (
         <div data-testid="tenant-admin-scope-note" style={{ marginBottom: '1rem' }}>
           {t('apiKeys.tenantAdminScope')}
         </div>
       )}
-      <KeyList />
+      <KeyList onCreate={() => setShowCreate(true)} />
+      {showCreate && <CreateKeyModal onClose={() => setShowCreate(false)} />}
     </div>
   );
 }
 
 // ==================== Key List ====================
 
-function KeyList() {
+function KeyList({ onCreate }: { onCreate: () => void }) {
   const { t } = useTranslation();
-  const [showCreate, setShowCreate] = useState(false);
   const [showRotate, setShowRotate] = useState<ApiPrincipalResponse | null>(null);
   const [showEdit, setShowEdit] = useState<ApiPrincipalResponse | null>(null);
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
   // Batch 874. `refetch` was not destructured because the only failure display
   // was a word with no action attached to it; a read that failed could not be
   // repeated without a full page reload.
@@ -124,13 +140,79 @@ function KeyList() {
     queryFn: () => apiKeysApi.listPrincipals(),
   });
 
+  const principals = useMemo(() => data?.data ?? [], [data?.data]);
+  const summary = useMemo(() => {
+    const now = Date.now();
+    const weekLater = now + 7 * 24 * 60 * 60 * 1000;
+    return {
+      total: principals.length,
+      active: principals.filter(principal => principal.status === 'ACTIVE').length,
+      expiring: principals.filter(principal => {
+        if (principal.status !== 'ACTIVE' || !principal.expiresAt) return false;
+        const expiresAt = Date.parse(principal.expiresAt);
+        return Number.isFinite(expiresAt) && expiresAt > now && expiresAt <= weekLater;
+      }).length,
+      rotating: principals.filter(principal => principal.rotationPending).length,
+    };
+  }, [principals]);
+
+  const visiblePrincipals = useMemo(() => {
+    const keyword = query.trim().toLocaleLowerCase();
+    return principals.filter(principal => {
+      const matchesQuery = !keyword || [
+        principal.name,
+        principal.principalId,
+        principal.currentCredentialId,
+        ...(principal.capabilities ?? []),
+      ].some(value => value?.toLocaleLowerCase().includes(keyword));
+      const matchesStatus = statusFilter === 'ALL'
+        || (statusFilter === 'ROTATING' && principal.rotationPending)
+        || principal.status === statusFilter;
+      return matchesQuery && matchesStatus;
+    });
+  }, [principals, query, statusFilter]);
+
   return (
     <div>
-      <div className={styles.toolbar}>
-        <Button variant="primary" onClick={() => setShowCreate(true)}>
-          {t('apiKeys.createKey')}
-        </Button>
-      </div>
+      {principals.length > 0 && (
+        <>
+          <div className={styles.summaryGrid} data-testid="api-key-summary">
+            <Card><span>{t('apiKeys.totalPrincipals')}</span><strong>{summary.total}</strong></Card>
+            <Card><span>{t('apiKeys.active')}</span><strong>{summary.active}</strong></Card>
+            <Card><span>{t('apiKeys.expiringSoon')}</span><strong>{summary.expiring}</strong></Card>
+            <Card><span>{t('apiKeys.rotationPending')}</span><strong>{summary.rotating}</strong></Card>
+          </div>
+          <div className={styles.filterBar}>
+            <label className={styles.searchField}>
+              <Search size={16} aria-hidden="true" />
+              <span className="sr-only">{t('apiKeys.searchPlaceholder')}</span>
+              <input
+                type="search"
+                value={query}
+                placeholder={t('apiKeys.searchPlaceholder')}
+                onChange={event => setQuery(event.target.value)}
+              />
+            </label>
+            <label className={styles.statusField}>
+              <span className="sr-only">{t('apiKeys.statusFilter')}</span>
+              <select
+                value={statusFilter}
+                aria-label={t('apiKeys.statusFilter')}
+                onChange={event => setStatusFilter(event.target.value)}
+              >
+                <option value="ALL">{t('apiKeys.allStatuses')}</option>
+                <option value="ACTIVE">{t('apiKeys.active')}</option>
+                <option value="ROTATING">{t('apiKeys.rotationPending')}</option>
+                <option value="EXPIRED">{t('apiKeys.expired')}</option>
+                <option value="REVOKED">{t('apiKeys.revoked')}</option>
+              </select>
+            </label>
+            <span className={styles.filterCount}>
+              {t('apiKeys.showingCount', { shown: visiblePrincipals.length, total: principals.length })}
+            </span>
+          </div>
+        </>
+      )}
 
       {isPending ? (
         <div className={styles.loading}>{t('common.loading')}</div>
@@ -149,16 +231,18 @@ function KeyList() {
         >
           {t('apiKeys.loadFailed')}
         </QueryErrorBanner>
-      ) : !data?.data?.length ? (
+      ) : !principals.length ? (
         <EmptyState>
           <span>{t('apiKeys.noKeys')}</span>
-          <Button variant="primary" onClick={() => setShowCreate(true)}>
+          <Button variant="primary" onClick={onCreate}>
             {t('apiKeys.createFirst')}
           </Button>
         </EmptyState>
+      ) : visiblePrincipals.length === 0 ? (
+        <EmptyState>{t('apiKeys.noMatchingKeys')}</EmptyState>
       ) : (
-        <div className={styles.table}>
-          <div className={styles.tableHead}>
+        <div className={`${styles.table} ${dataGridClassNames.table}`}>
+          <div className={`${styles.tableHead} ${dataGridClassNames.header}`}>
             <span>{t('apiKeys.name')}</span>
             <span>{t('apiKeys.principalId')}</span>
             <span>{t('apiKeys.credential')}</span>
@@ -171,7 +255,7 @@ function KeyList() {
             <span>{t('apiKeys.expires')}</span>
             <span>{t('common.actions')}</span>
           </div>
-          {data.data.map(principal => (
+          {visiblePrincipals.map(principal => (
             <PrincipalRow
               key={principal.principalId}
               principal={principal}
@@ -182,9 +266,6 @@ function KeyList() {
         </div>
       )}
 
-      {showCreate && (
-        <CreateKeyModal onClose={() => setShowCreate(false)} />
-      )}
       {showRotate && (
         <RotateKeyModal
           principal={showRotate}
@@ -265,7 +346,10 @@ function PrincipalRow({
   );
 
   return (
-    <div className={styles.tableRow} data-testid="api-principal-row">
+    <div
+      className={`${styles.tableRow} ${dataGridClassNames.row}`}
+      data-testid="api-principal-row"
+    >
       <span className={styles.name} data-label={t('apiKeys.name')}>{principal.name}</span>
       <span
         className={styles.keyId}

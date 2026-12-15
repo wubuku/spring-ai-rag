@@ -8,6 +8,7 @@ import { resolveTabParam, tabSearchParams, toTabItems } from '../utils/urlParams
 import styles from './Settings.module.css';
 import { PageHeader } from '../components/ui';
 import { Tabs, tabDomIds } from '../components/ui';
+import { Button } from '../components/Button';
 import { Check } from 'lucide-react';
 
 interface RetrievalConfig {
@@ -505,9 +506,9 @@ export function Settings() {
         )}
 
         <div className={styles.actions}>
-          <button
+          <Button
+            variant="primary"
             onClick={handleSave}
-            className={styles.saveBtn}
             disabled={!hasChanges}
           >
             {saved ? (
@@ -517,7 +518,7 @@ export function Settings() {
             ) : (
               t('settings.save')
             )}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

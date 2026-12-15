@@ -15,6 +15,7 @@ import { useToast } from '../components/Toast';
 import { failureMessage } from '../utils/failureReason';
 import { Button } from '../components/Button';
 import { EmptyState, QueryErrorBanner, StatusBadge } from '../components/ui';
+import { dataGridClassNames } from '../components/ui/DataTable';
 import type { StatusTone } from '../components/ui';
 import styles from './ABTest.module.css';
 import { ArrowLeft, Check, X } from 'lucide-react';
@@ -83,8 +84,8 @@ function ExperimentList({ onSelect }: { onSelect: (id: number) => void }) {
       ) : !data?.data?.items?.length ? (
         <EmptyState>{t('abtest.noExperiments')}</EmptyState>
       ) : (
-        <div className={styles.table}>
-          <div className={styles.tableHead}>
+        <div className={`${styles.table} ${dataGridClassNames.table}`}>
+          <div className={`${styles.tableHead} ${dataGridClassNames.header}`}>
             <span>{t('abtest.name')}</span>
             <span>{t('abtest.status')}</span>
             <span>{t('abtest.targetMetric')}</span>
@@ -93,7 +94,7 @@ function ExperimentList({ onSelect }: { onSelect: (id: number) => void }) {
             <span>{t('abtest.actions')}</span>
           </div>
           {data.data.items.map(exp => (
-            <div key={exp.id} className={styles.tableRow}>
+            <div key={exp.id} className={`${styles.tableRow} ${dataGridClassNames.row}`}>
               <span className={styles.name}>{exp.experimentName}</span>
               <span>
                 <StatusBadge tone={STATUS_TONES[exp.status] ?? 'neutral'}>
@@ -308,8 +309,8 @@ function ExperimentDetail({ experimentId, onBack }: { experimentId: number; onBa
 
           {/* Variant Table */}
           {analysis.data.variantStats && (
-            <div className={styles.table}>
-              <div className={styles.tableHead}>
+            <div className={`${styles.table} ${dataGridClassNames.table}`}>
+              <div className={`${styles.tableHead} ${dataGridClassNames.header}`}>
                 <span>{t('abtest.variant')}</span>
                 <span>{t('abtest.samples')}</span>
                 <span>{t('abtest.meanValue')}</span>
@@ -318,7 +319,7 @@ function ExperimentDetail({ experimentId, onBack }: { experimentId: number; onBa
                 <span>{t('abtest.confidenceInterval')}</span>
               </div>
               {Object.entries(analysis.data.variantStats).map(([name, stats]) => (
-                <div key={name} className={styles.tableRow}>
+                <div key={name} className={`${styles.tableRow} ${dataGridClassNames.row}`}>
                   <span className={styles.name}>{name}</span>
                   <span>{stats.sampleSize}</span>
                   <span>{stats.meanValue.toFixed(4)}</span>

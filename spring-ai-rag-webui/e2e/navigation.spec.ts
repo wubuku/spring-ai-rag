@@ -11,7 +11,7 @@ test.describe('Navigation', () => {
   test('sidebar navigation links are visible', async ({ page }) => {
     await mockAllApiCalls(page);
     await openProtectedPage(page, '/webui/dashboard');
-    const sidebar = page.locator('aside');
+    const sidebar = page.locator('#app-sidebar');
     await expect(sidebar).toBeVisible();
 
     // Labels include emoji icons in nav links (e.g. "📄 Documents")
@@ -32,7 +32,7 @@ test.describe('Navigation', () => {
     ];
 
     for (const label of navLinks) {
-      await expect(page.getByRole('link', { name: new RegExp(label) })).toBeVisible();
+      await expect(sidebar.getByRole('link', { name: new RegExp(label) })).toBeVisible();
     }
   });
 
@@ -56,7 +56,7 @@ test.describe('Navigation', () => {
 
     for (const route of routes) {
       await openProtectedPage(page, route);
-      await expect(page.locator('aside')).toBeVisible();
+      await expect(page.locator('#app-sidebar')).toBeVisible();
     }
   });
 

@@ -17,25 +17,27 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px dashed var(--color-border);
+  border: 1px solid var(--color-text);
   border-radius: var(--radius-4);
   box-sizing: border-box;
   width: 148px;
-  height: 42px;
-  padding: 0.45rem 0.75rem;
+  min-height: var(--control-height-32);
+  height: 32px;
+  padding: 5px var(--space-12);
   /* alignment-policy: allow-center -- file upload drop zone */
   text-align: center;
   cursor: pointer;
   transition: border-color 0.2s, background 0.2s;
-  color: var(--color-text-muted);
+  background: var(--color-text);
+  color: var(--color-surface);
   font-size: var(--typography-size-14);
   position: relative;
 }
 
 .uploadArea:hover,
 .uploadArea.dragOver {
-  border-color: var(--color-primary);
-  background: color-mix(in srgb, var(--color-primary) 5%, transparent);
+  border-color: var(--color-text-muted);
+  background: var(--color-text-muted);
 }
 
 .uploadArea input[type='file'] {
@@ -317,7 +319,9 @@
   grid-template-columns: minmax(0, 1fr) 5.2rem 5rem;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.35rem 0.75rem;
+  min-height: 40px;
+  padding: 0 var(--space-12);
+  background: var(--color-surface-2);
   border-bottom: 1px solid var(--color-border);
   color: var(--color-text-muted);
   font-size: var(--typography-size-12);
@@ -353,8 +357,8 @@
   gap: 0.5rem;
   flex: 1;
   min-width: 0;
-  min-height: 52px;
-  padding: 0.45rem 0.55rem;
+  min-height: 44px;
+  padding: 6px var(--space-12);
   border: 0;
   border-radius: var(--radius-4);
   background: transparent;

@@ -240,8 +240,9 @@ describe('ApiKeys principal lifecycle rows', () => {
     mocks.cancelRotation.mockRejectedValue('boom');
 
     renderPage();
+    const principalRow = await screen.findByTestId('api-principal-row');
     expect(
-      await screen.findByText('apiKeys.rotationPending'),
+      within(principalRow).getByText('apiKeys.rotationPending'),
     ).toBeInTheDocument();
 
     await user.click(

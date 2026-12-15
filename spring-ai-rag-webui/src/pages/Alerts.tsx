@@ -15,6 +15,8 @@ import { ImeSafeForm } from '../components/ImeSafeForm';
 import { useToast } from '../components/Toast';
 import styles from './Alerts.module.css';
 import { EmptyState, PageHeader, QueryErrorBanner, Tabs } from '../components/ui';
+import { Button } from '../components/Button';
+import { dataGridClassNames } from '../components/ui/DataTable';
 import { formatAbsolute, parseTimestamp } from '../utils/time';
 import { ConfirmDialog } from '../components/Dialog/ConfirmDialog';
 import { failureMessage } from '../utils/failureReason';
@@ -466,7 +468,7 @@ function SloConfigsTab({ showForm, onShowForm, onHideForm }: { showForm: boolean
   return (
     <div>
       <div className={styles.toolbar}>
-        <button className={styles.addBtn} onClick={onShowForm}>+ {t('alerts.sloConfig')}</button>
+        <Button variant="primary" onClick={onShowForm}>+ {t('alerts.sloConfig')}</Button>
       </div>
 
       {showForm && (
@@ -541,8 +543,8 @@ function SloConfigsTab({ showForm, onShowForm, onHideForm }: { showForm: boolean
       ) : !data?.data?.length ? (
         <EmptyState>{t('common.noData')}</EmptyState>
       ) : (
-        <div className={styles.table}>
-          <div className={styles.tableHeader}>
+        <div className={`${styles.table} ${dataGridClassNames.table}`}>
+          <div className={`${styles.tableHeader} ${dataGridClassNames.header}`}>
             <span>{t('alerts.sloConfig')}</span>
             <span>{t('alerts.alertType')}</span>
             <span>{t('alerts.target')}</span>
@@ -551,7 +553,7 @@ function SloConfigsTab({ showForm, onShowForm, onHideForm }: { showForm: boolean
             <span>{t('alerts.actions')}</span>
           </div>
           {data.data.map((slo: SloConfig) => (
-            <div key={slo.id} className={styles.tableRow}>
+            <div key={slo.id} className={`${styles.tableRow} ${dataGridClassNames.row}`}>
               <span className={styles.sloName}>{slo.sloName}</span>
               <span>{slo.sloType}</span>
               <span>{slo.targetValue}</span>
@@ -648,7 +650,7 @@ function SilenceSchedulesTab({ showForm, onShowForm, onHideForm }: { showForm: b
   return (
     <div>
       <div className={styles.toolbar}>
-        <button className={styles.addBtn} onClick={onShowForm}>+ {t('alerts.createSilence')}</button>
+        <Button variant="primary" onClick={onShowForm}>+ {t('alerts.createSilence')}</Button>
       </div>
 
       {showForm && (
@@ -729,8 +731,8 @@ function SilenceSchedulesTab({ showForm, onShowForm, onHideForm }: { showForm: b
       ) : !data?.data?.length ? (
         <EmptyState>{t('alerts.noSilencePlans')}</EmptyState>
       ) : (
-        <div className={styles.table}>
-          <div className={styles.tableHeader}>
+        <div className={`${styles.table} ${dataGridClassNames.table}`}>
+          <div className={`${styles.tableHeader} ${dataGridClassNames.header}`}>
             <span>{t('alerts.silencePlans')}</span>
             <span>{t('alerts.alertKey')}</span>
             <span>{t('alerts.alertType')}</span>
@@ -740,7 +742,7 @@ function SilenceSchedulesTab({ showForm, onShowForm, onHideForm }: { showForm: b
             <span>{t('alerts.actions')}</span>
           </div>
           {data.data.map((schedule: SilenceSchedule) => (
-            <div key={schedule.id} className={styles.tableRow}>
+            <div key={schedule.id} className={`${styles.tableRow} ${dataGridClassNames.row}`}>
               <span className={styles.sloName}>{schedule.name}</span>
               <span>{schedule.alertKey ?? '—'}</span>
               <span>{schedule.silenceType}</span>

@@ -32,6 +32,9 @@
 
 ## 当前活跃规划
 
+- [Stitch UI 对齐与共享组件返工](2026-12-15_STITCH_UI_ALIGNMENT_PLAN.md)：实施中；
+  统一按钮、表格/列表、页头、工具栏与主从布局，逐页落地 Stitch 视觉结构。
+
 - [DDDML 领域模型存储、JSONB 投射与纯 PostgreSQL 知识图谱改进规划](DDDML_STORAGE_AND_PG_KG_PLAN.md) 与
   [实施进度账本](DDDML_STORAGE_AND_PG_KG_PROGRESS.md)：
   围绕“两层 DDDML 存储（完整原始 YAML 原件 + 拆解后的 `json-record`/`jsonb_payload` 检索投影，零新表）+ V93 纯 PostgreSQL 8 张核心邻接表知识图谱（全量 `TENANT_PRIVATE` + 强制 RLS，否决 Apache AGE 首发，保留 `GraphStore` SPI，前瞻兼容 PG 20 SQL/PGQ）+ 零 LLM 成本确定性图谱投射与三通道 RRF 联动”的完整分阶段改进规划（WP0–WP5）；**已于 2026-12-09 合并至 `main @ 7436e77f`** 并完成合并后复核加固，稳定事实已同步至双语长青文档；仅中文。

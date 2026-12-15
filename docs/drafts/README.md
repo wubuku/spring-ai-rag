@@ -38,6 +38,10 @@ Active plans are listed here and in `docs/index*`.
 
 ## Current Active Plans
 
+- [Stitch UI alignment and shared-component rework](2026-12-15_STITCH_UI_ALIGNMENT_PLAN.md):
+  in progress; unify buttons, tables/lists, page headers, toolbars and master-detail
+  layouts against the Stitch designs.
+
 - [DDDML domain-model storage, JSONB projection, and pure PostgreSQL knowledge-graph plan](DDDML_STORAGE_AND_PG_KG_PLAN.md)
   and [implementation progress ledger](DDDML_STORAGE_AND_PG_KG_PROGRESS.md)
   (Chinese only): phased improvement plan (WP0–WP5) for two-layer DDDML storage

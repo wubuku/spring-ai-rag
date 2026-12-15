@@ -32,6 +32,7 @@ import {
   Tabs,
   tabDomIds,
 } from '../components/ui';
+import { Button } from '../components/Button';
 import {
   DIGITAL_TWIN_STARTER_PACKS,
   buildEmbedWidgetSnippet,
@@ -163,14 +164,14 @@ export function DigitalTwins() {
         description={t('digitalTwins.subtitle')}
         actions={
           <div className={styles.headerActions}>
-            <button
+            <Button
+              variant="primary"
               type="button"
-              className={styles.primaryBtn}
               onClick={() => setWizardOpen(true)}
             >
               <Plus size={16} aria-hidden="true" />
               {t('digitalTwins.createBtn')}
-            </button>
+            </Button>
           </div>
         }
       />
@@ -190,14 +191,14 @@ export function DigitalTwins() {
       ) : profiles.length === 0 ? (
         <EmptyState>
           <p>{t('digitalTwins.empty')}</p>
-          <button
+          <Button
+            variant="primary"
             type="button"
-            className={styles.primaryBtn}
             onClick={() => setWizardOpen(true)}
           >
             <Bot size={16} aria-hidden="true" />
             {t('digitalTwins.createFirst')}
-          </button>
+          </Button>
         </EmptyState>
       ) : (
         <div className={styles.grid}>

@@ -60,13 +60,6 @@
   font-size: var(--typography-size-14);
 }
 
-.table th,
-.table td {
-  border-bottom: 1px solid var(--color-border);
-  padding: 0.5rem 0.6rem;
-  text-align: start;
-}
-
 .ellipsis {
   max-width: 280px;
   overflow: hidden;

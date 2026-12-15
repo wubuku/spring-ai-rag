@@ -80,14 +80,29 @@ thirteen, and why nine pages with a bare `h1` were left alone.
 | Primitive | Provides | Contract worth knowing |
 |---|---|---|
 | `IconButton` | icon-only command button | `label` is required — an icon-only control has no text to infer a name from. `type` defaults to `button`. |
+| `Button` | page commands, form submits, in-row actions | Default `md` is 32px; `size="sm"` is 24px for text actions inside table rows. Pages must not invent 36/40/42/44px command buttons; mobile touch-target exceptions require an explicit accessibility reason. Use `primary` for the main action and `secondary` for supporting actions; danger must not be communicated by colour alone. |
+| `DataTable` / `dataTableClassNames` / `dataGridClassNames` | native tables and existing CSS-grid row lists | Desktop uses a 40px muted header, 12px horizontal content padding, 6px vertical padding, 44px row rhythm, 1px dividers and hover. Keep native `<table>` semantics; grid rows must retain roles and accessible names. `mobileCards` and existing page `data-label` hooks become labelled cards at ≤640px; shared desktop rules must not override mobile layouts. Pages still own column widths and business content. |
 | `StatusBadge` | semantic status | Soft variants only. A filled variant would need a readable foreground per tone, which is what the `on-*` tokens now provide. |
 | `EmptyState` | empty list / no data | Modelled as a discriminated union: `colSpan` only exists when `as="td"`. Rendering a real `<td>` removed the `.table td` specificity conflict at the root instead of with `!important`. |
 | `Tabs` | WAI-ARIA tabs | `tablist`/`tab`/`tabpanel` with roving tabindex, arrow/Home/End keys. `tabDomIds()` is shared so a page may own its panels directly instead of moving large JSX into a render prop. |
-| `PageHeader` | page title block | Optional `description` is wired to the title with `aria-describedby`, so a subtitle is no longer a visually adjacent but semantically unrelated paragraph. |
+| `PageHeader` | breadcrumb and page title block | Inside a router it renders the active navigation group and page name. Optional `description` is wired to the title with `aria-describedby`; `actions` owns page-level commands. Do not add a second breadcrumb or page-specific header spacing system. |
 | `Tooltip` | hover/focus hint | — |
 | `QueryErrorBanner` | visible failure of a read | `role="alert"`, not `role="status"`. `onRetry` is optional and takes react-query's `refetch`; `detail` carries the thrown message. Section 9 explains why a failed read must not be allowed to look empty. |
 
 `src/components/Dialog/` keeps its own path; it predates `ui/`.
+
+### 3.1 Definition of visual completion
+
+Passing tokens, colour variables and static gates proves only that encoded rules
+were not violated. It does **not** prove that a Stitch visual migration is complete.
+Changes affecting the overall appearance must also:
+
+1. compare hierarchy, page header, toolbar, tables/lists, master-detail layout and action placement with the same Stitch project;
+2. run cross-page geometry checks such as `e2e/ui-consistency.spec.ts` for buttons, headers, spacing and mobile cards;
+3. enter through `/webui/unlock`, navigate by clicking the application navigation, capture every page and manually review desktop and mobile results;
+4. explicitly identify Stitch sample modules that were not copied because no real API, permission or state supports them; never fill them with fabricated data.
+
+Functional E2E proves that behaviour did not regress; it cannot replace this visual acceptance.
 
 ## 4. What the gate rejects
 

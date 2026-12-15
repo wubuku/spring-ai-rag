@@ -63,14 +63,28 @@ Batch 757 实测 9 组「背景 × 主题」组合里，`white` 只有 1 组达�
 | 基元 | 提供 | 需要知道的契约 |
 |---|---|---|
 | `IconButton` | 纯图标命令按钮 | `label` 必填——纯图标控件没有文字可供推断名称。`type` 默认 `button`。 |
+| `Button` | 页面命令、表单提交、行内操作 | 默认 `md` = 32px；`size="sm"` = 24px，用于表格行内文字操作。页面不得另写 36/40/42/44px 的命令按钮；移动端主要触控目标的无障碍例外必须有明确依据。主操作用 `variant="primary"`，次操作用 `secondary`，危险操作不得只靠颜色表达。 |
+| `DataTable` / `dataTableClassNames` / `dataGridClassNames` | 原生表格与既有 CSS-grid 行列表 | 桌面统一 40px 浅灰表头、12px 横向内容间距、6px 纵向间距、44px 行节奏、1px 分隔线与 hover。原生表格保留 `<table>` 语义；grid 行必须继续提供 role/可访问名称。`mobileCards`/页面既有 `data-label` 在 ≤640px 转为标签卡片，共享桌面规则不得覆盖移动布局。列宽与业务内容仍由页面决定。 |
 | `StatusBadge` | 语义状态 | 只提供 soft 变体。实心变体需要每个 tone 配可读前景色，而这正是 `on-*` token 现在提供的东西。 |
 | `EmptyState` | 空列表 / 无数据 | 用判别联合建模：`colSpan` 只在 `as="td"` 时存在。渲染真正的 `<td>` 从根上消除了 `.table td` 特异性冲突，而不是用 `!important` 压过去。 |
 | `Tabs` | WAI-ARIA tabs | `tablist`/`tab`/`tabpanel` + roving tabindex + 方向键/Home/End。`tabDomIds()` 两边共用，页面可以自持面板，不必把大块 JSX 搬进 render prop。 |
-| `PageHeader` | 页面标题区 | 可选 `description` 通过 `aria-describedby` 与标题关联，副标题不再是"视觉上挨着但语义无关"的段落。 |
+| `PageHeader` | 面包屑、页面标题区 | 在 Router 内自动显示所属导航分组和页面名；可选 `description` 通过 `aria-describedby` 与标题关联，`actions` 承载页面级主操作。不要在页面内重复实现面包屑或自定义另一套标题间距。 |
 | `Tooltip` | 悬停/聚焦提示 | — |
 | `QueryErrorBanner` | 读操作失败的可见呈现 | `role="alert"` 而非 `role="status"`。`onRetry` 可选，接 react-query 的 `refetch`；`detail` 承载抛出的错误消息。第 9 节说明为什么一次失败的读不允许看起来像"空的"。 |
 
 `src/components/Dialog/` 保留自己的路径，它早于 `ui/` 存在。
+
+### 3.1 视觉完成的判定
+
+token、颜色变量和静态门禁通过，只证明没有违反已编码规则，**不等于完成 Stitch 视觉迁移**。
+涉及整体外观的改动还必须：
+
+1. 对照同一项目的 Stitch 屏幕核对信息层级、页头、工具栏、表格/列表、主从面板和操作位置；
+2. 用 `e2e/ui-consistency.spec.ts` 等跨页几何断言检查同类按钮、表头、间距与移动卡片；
+3. 从 `/webui/unlock` 输入凭据并通过点击导航逐页截图，人工复核桌面与手机效果；
+4. 对未复制的 Stitch 示例模块明确说明原因（没有真实 API、权限或状态支持），不得用假数据填充。
+
+功能 E2E 证明行为未回归，不能替代上述视觉验收。
 
 ## 4. 门禁拦截什么
 

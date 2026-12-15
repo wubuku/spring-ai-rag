@@ -1,7 +1,82 @@
 .toolbar {
-  margin-bottom: 1.25rem;
   display: flex;
-  gap: 0.75rem;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.summaryGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-12);
+  margin-bottom: var(--space-16);
+}
+
+.summaryGrid > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  padding: var(--space-12) var(--space-16);
+}
+
+.summaryGrid span {
+  color: var(--color-text-muted);
+  font-size: var(--typography-size-12);
+}
+
+.summaryGrid strong {
+  font-size: var(--typography-size-24);
+  font-weight: 600;
+  line-height: 32px;
+  font-variant-numeric: tabular-nums;
+}
+
+.filterBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  margin-bottom: var(--space-16);
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-6);
+  background: var(--color-surface);
+}
+
+.searchField {
+  position: relative;
+  display: flex;
+  flex: 1 1 28rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.searchField svg {
+  position: absolute;
+  inset-inline-start: 12px;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.searchField input {
+  width: 100%;
+  padding-inline-start: 36px;
+}
+
+.searchField input::-webkit-search-decoration,
+.searchField input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.statusField select {
+  min-width: 128px;
+}
+
+.filterCount {
+  margin-inline-start: auto;
+  color: var(--color-text-muted);
+  font-size: var(--typography-size-12);
+  white-space: nowrap;
 }
 
 .loading,
@@ -23,6 +98,28 @@
   font-weight: 600;
   color: var(--color-text-muted);
   border-bottom: 1px solid var(--color-border);
+}
+
+.tableHead > :last-child,
+.tableRow > :last-child {
+  position: sticky;
+  right: 0;
+  z-index: var(--z-raised);
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  min-width: 132px;
+  padding-inline-start: var(--space-12);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.tableHead > :last-child {
+  background: var(--color-surface-2);
+}
+
+.tableRow:hover > :last-child {
+  background: var(--color-surface-hover);
 }
 
 .tableRow {
@@ -120,6 +217,22 @@
 }
 
 @media (max-width: 640px) {
+  .summaryGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filterBar {
+    flex-wrap: wrap;
+  }
+
+  .searchField {
+    flex-basis: 100%;
+  }
+
+  .filterCount {
+    margin-inline-start: 0;
+  }
+
   .table {
     display: block;
     overflow: visible;
@@ -387,3 +500,10 @@
 }
 
 /* Empty state actions */
+  .tableHead > :last-child,
+  .tableRow > :last-child {
+    position: static;
+    min-width: 0;
+    padding-inline-start: 0;
+    box-shadow: none;
+  }

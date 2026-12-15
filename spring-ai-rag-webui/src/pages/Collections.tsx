@@ -19,6 +19,8 @@ import { Dialog } from '../components/Dialog';
 import { Card } from '../components/Card';
 import styles from './Collections.module.css';
 import { EmptyState, PageHeader, Pager, QueryErrorBanner } from '../components/ui';
+import { dataTableClassNames } from '../components/ui/DataTable';
+import { Button } from '../components/Button';
 import { failureMessage, usableReason } from '../utils/failureReason';
 import { formatAbsolute } from '../utils/time';
 import { STALE_TIME_MS } from '../utils/timing';
@@ -144,13 +146,13 @@ export function Collections() {
       <PageHeader
         title={t('collections.title')}
         actions={
-          <button
+          <Button
             ref={createTriggerRef}
             onClick={() => setShowCreateModal(true)}
-            className={styles.createBtn}
+            variant="primary"
           >
             + {t('collections.create')}
-          </button>
+          </Button>
         } description={t('collections.subtitle')} />
       {capabilityError && (
         <QueryErrorBanner
@@ -180,55 +182,73 @@ export function Collections() {
         </QueryErrorBanner>
       ) : (
         <>
-          <div className={styles.grid}>
-            {data?.data?.collections?.map(col => (
-              <Card key={col.collectionKey}>
-                <div className={styles.name}>{col.name}</div>
-                <div className={styles.meta} title={col.collectionKey}>{col.collectionKey}</div>
-                <div className={styles.meta}>
-                  {col.embeddingModel} · {col.dimensions}D
-                </div>
-                <div className={styles.meta}>
-                  {col.documentCount} {t('collections.documentCount')}
-                </div>
+          <div className={`${styles.tableWrapper} ${dataTableClassNames.frame}`}>
+            <table className={`${styles.table} ${dataTableClassNames.table}`}>
+              <caption className="sr-only">{t('collections.title')}</caption>
+              <thead>
+                <tr>
+                  <th>{t('collections.nameColumn')}</th>
+                  <th>{t('collections.documentsColumn')}</th>
+                  <th>{t('collections.embeddingColumn')}</th>
+                  <th>{t('collections.updatedAt')}</th>
+                  <th>{t('common.actions')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data?.data?.collections?.map(col => (
+                  <tr key={col.collectionKey} data-testid="collection-row">
+                    <td data-label={t('collections.nameColumn')}>
+                      <div className={styles.name}>{col.name}</div>
+                      <code className={styles.meta} title={col.collectionKey}>{col.collectionKey}</code>
+                      {col.description && <div className={styles.description}>{col.description}</div>}
+                    </td>
+                    <td data-label={t('collections.documentsColumn')}>
+                      {col.documentCount} {t('collections.documentCount')}
+                    </td>
+                    <td data-label={t('collections.embeddingColumn')}>
+                      <div>{col.embeddingModel || '—'}</div>
+                      <span className={styles.meta}>{col.dimensions}D</span>
+                    </td>
+                    <td data-label={t('collections.updatedAt')} className={styles.updatedAt}>
+                      {formatAbsolute(col.updatedAt, i18n.language)}
+                    </td>
+                    <td data-label={t('common.actions')}>
                 <div className={styles.actions}>
-                  <button
+                  <Button variant="secondary" size="sm"
                     onClick={() => navigate(`/documents?collectionKey=${encodeURIComponent(col.collectionKey)}`)}
-                    className={styles.viewBtn}
                   >
                     {t('collections.viewDocuments')}
-                  </button>
-                  <button
+                  </Button>
+                  <Button variant="secondary" size="sm"
                     onClick={() => navigate(`/embeddings?collectionKey=${encodeURIComponent(col.collectionKey)}`)}
-                    className={styles.viewBtn}
                   >
                     {t('embeddings.openOperations')}
-                  </button>
-                  <button
+                  </Button>
+                  <Button variant="secondary" size="sm"
                     type="button"
                     onClick={() => void handleExport(col)}
-                    className={styles.viewBtn}
                     disabled={exportState !== null}
                   >
                     {exportState?.collectionKey === col.collectionKey
                       ? t('collections.exporting')
                       : t('collections.export')}
-                  </button>
-                  <button
+                  </Button>
+                  <Button variant="link" size="sm"
                     onClick={() => setDeleteTarget(col.collectionKey)}
-                    className={styles.deleteBtn}
                     disabled={deleteMutation.isPending}
                   >
                     {t('collections.delete')}
-                  </button>
+                  </Button>
                   {purgeVisible && (
-                    <button
+                    <Button
+                      variant="link"
+                      size="sm"
                       type="button"
                       onClick={() => setPurgeTarget(col)}
                       className={styles.purgeBtn}
                     >
                       {t('collections.purge.action')}
-                    </button>
+                    </Button>
                   )}
                 </div>
                 {exportState?.collectionKey === col.collectionKey && (
@@ -243,20 +263,24 @@ export function Collections() {
                             bytes: formatCount(exportState.bytesReceived, i18n.language),
                           })}
                     </span>
-                    <button
+                    <Button
+                      variant="link"
+                      size="sm"
                       type="button"
                       onClick={() => exportAbortRef.current?.abort()}
-                      className={styles.viewBtn}
                     >
                       {t('collections.exportCancel')}
-                    </button>
+                    </Button>
                   </div>
                 )}
-              </Card>
-            ))}
-            {data?.data?.collections?.length === 0 && (
-              <EmptyState>{t('collections.noCollections')}</EmptyState>
-            )}
+                    </td>
+                  </tr>
+                ))}
+                {data?.data?.collections?.length === 0 && (
+                  <tr><td colSpan={5}><EmptyState>{t('collections.noCollections')}</EmptyState></td></tr>
+                )}
+              </tbody>
+            </table>
           </div>
           {(data?.data?.total ?? 0) > 0 && (
             <Pager

@@ -11,8 +11,8 @@ test.describe('Collections', () => {
   test('shows collections list or empty state', async ({ page }) => {
     await mockAllApiCalls(page);
     await openProtectedPage(page, '/webui/collections');
-    const hasGrid = await page
-      .locator('[class*="grid"]')
+    const hasList = await page
+      .getByTestId('collection-row').first()
       .isVisible()
       .catch(() => false);
     const hasLoading = await page
@@ -23,7 +23,7 @@ test.describe('Collections', () => {
       .getByText('No collections found')
       .isVisible()
       .catch(() => false);
-    expect(hasGrid || hasLoading || hasEmpty).toBeTruthy();
+    expect(hasList || hasLoading || hasEmpty).toBeTruthy();
   });
 });
 

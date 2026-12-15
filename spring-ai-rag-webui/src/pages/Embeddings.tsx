@@ -17,6 +17,8 @@ import { SHORT_ID_LENGTH, truncate } from '../utils/text';
 import { failureMessage } from '../utils/failureReason';
 import styles from './Embeddings.module.css';
 import { EmptyState, PageHeader, QueryErrorBanner, StatusBadge } from '../components/ui';
+import { Button } from '../components/Button';
+import { dataTableClassNames } from '../components/ui/DataTable';
 
 function jobStatusTone(status?: string): 'success' | 'info' | 'warning' | 'error' | 'neutral' {
   switch ((status ?? '').toUpperCase()) {
@@ -198,13 +200,13 @@ export function Embeddings() {
                 onCommit={value => setFilter('batchId', value)}
               />
               {hasFilters && (
-                <button
+                <Button
+                  variant="secondary"
                   type="button"
-                  className={styles.secondaryBtn}
                   onClick={() => setSearchParams(new URLSearchParams())}
                 >
                   {t('embeddings.clearFilters')}
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -244,15 +246,15 @@ export function Embeddings() {
         <section className={styles.section} aria-label={t('embeddings.derivationIntegrity')}>
           <div className={styles.sectionHeader}>
             <h2>{t('embeddings.derivationIntegrity')}</h2>
-            <button
+            <Button
+              variant="primary"
               ref={repairTriggerRef}
               type="button"
-              className={styles.primaryBtn}
               disabled={previewRepairM.isPending}
               onClick={() => previewRepairM.mutate()}
             >
               {t('embeddings.previewRepair')}
-            </button>
+            </Button>
           </div>
           <div className={styles.cards}>
             {[
@@ -286,22 +288,22 @@ export function Embeddings() {
         size="large"
         actions={repairPreview ? (
           <>
-            <button
+            <Button
+              variant="secondary"
               type="button"
-              className={styles.secondaryBtn}
               onClick={() => setRepairPreview(null)}
               disabled={applyRepairM.isPending}
             >
               {t('common.cancel')}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="primary"
               type="button"
-              className={styles.primaryBtn}
               disabled={applyRepairM.isPending}
               onClick={() => applyRepairM.mutate(repairPreview)}
             >
               {t('embeddings.applyRepair')}
-            </button>
+            </Button>
           </>
         ) : undefined}
       >
@@ -315,8 +317,8 @@ export function Embeddings() {
             <p className={styles.muted}>
               {t('embeddings.repairDocuments', { count: repairPreview.items.length })}
             </p>
-            <div className={styles.tableWrap}>
-              <table className={styles.table}>
+            <div className={`${styles.tableWrap} ${dataTableClassNames.frame}`}>
+              <table className={`${styles.table} ${dataTableClassNames.table}`}>
                 <caption className="sr-only">{t('embeddings.repairPreview')}</caption>
                 <thead>
                   <tr>
@@ -355,8 +357,8 @@ export function Embeddings() {
         ) : !jobsQ.data?.items?.length ? (
           <EmptyState>{t('embeddings.empty')}</EmptyState>
         ) : (
-          <div className={styles.tableWrap}>
-            <table className={styles.table}>
+          <div className={`${styles.tableWrap} ${dataTableClassNames.frame}`}>
+            <table className={`${styles.table} ${dataTableClassNames.table}`}>
               <caption className="sr-only">{t('embeddings.jobs')}</caption>
               <thead>
                 <tr>
@@ -397,22 +399,25 @@ export function Embeddings() {
                     </td>
                     <td>
                       <div className={styles.actionGroup}>
-                        <button
+                        <Button
+                          variant="secondary"
+                          size="sm"
                           type="button"
                           className={styles.dangerBtn}
                           onClick={() => cancelM.mutate(job.id)}
                           disabled={cancelM.isPending}
                         >
                           {t('embeddings.cancel')}
-                        </button>
-                        <button
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
                           type="button"
-                          className={styles.secondaryBtn}
                           onClick={() => retryM.mutate(job.id)}
                           disabled={retryM.isPending}
                         >
                           {t('embeddings.retry')}
-                        </button>
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -439,13 +444,13 @@ export function Embeddings() {
                   <Link className={styles.backLink} to="/documents">
                     {t('embeddings.backToDocuments')}
                   </Link>
-                  <button
+                  <Button
+                    variant="secondary"
                     type="button"
-                    className={styles.secondaryBtn}
                     onClick={() => setFilter('jobId', '')}
                   >
                     {t('embeddings.closeDetail')}
-                  </button>
+                  </Button>
                 </div>
               </div>
 

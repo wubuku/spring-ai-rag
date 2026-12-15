@@ -31,6 +31,7 @@ import { CHAT_TITLE_PREVIEW_LENGTH, truncate } from '../utils/text';
 import styles from './Chat.module.css';
 import { ChevronDown, PanelLeft, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { EmptyState, IconButton, PageHeader, QueryErrorBanner } from '../components/ui';
+import { Button } from '../components/Button';
 import { useToast } from '../components/Toast';
 
 interface Message {
@@ -585,7 +586,8 @@ export function Chat() {
             messages.length > 0 ? (
               <>
                 <div className={styles.exportWrapper}>
-                <button
+                <Button
+                  variant="secondary"
                   type="button"
                   onClick={() => setShowExportMenu(!showExportMenu)}
                   className={styles.exportBtn}
@@ -594,7 +596,7 @@ export function Chat() {
                 >
                   {t('chat.export')}
                   <ChevronDown size={14} aria-hidden="true" />
-                </button>
+                </Button>
                 {showExportMenu && (
                   <div className={styles.exportMenu}>
                     <button onClick={() => handleExport('json')}>{t('chat.exportJson')}</button>
@@ -602,9 +604,9 @@ export function Chat() {
                   </div>
                 )}
               </div>
-                <button onClick={handleNewChat} className={styles.newChatBtn}>
+                <Button variant="primary" onClick={handleNewChat}>
                   {t('chat.newChat')}
-                </button>
+                </Button>
               </>
             ) : undefined
           } description={t('chat.subtitle')} />
