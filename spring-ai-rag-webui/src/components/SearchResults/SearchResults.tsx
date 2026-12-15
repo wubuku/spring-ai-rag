@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import styles from './SearchResults.module.css';
-import { EmptyState } from '../ui';
+import { EmptyState, StatusBadge } from '../ui';
 import { Search } from 'lucide-react';
 
 export interface SearchResultItem {
@@ -87,11 +87,17 @@ export function SearchResults({
         return (
           <div key={`${result.documentId}-${index}`} className={styles.result}>
             <div className={styles.header}>
-              <span className={styles.title}>{result.title || `Document ${result.documentId}`}</span>
+              <span className={styles.titleGroup}>
+                <span className={styles.rank}>{String(rank).padStart(2, '0')}</span>
+                <span className={styles.title}>{result.title || `Document ${result.documentId}`}</span>
+              </span>
               {channelLabel && (
-                <span className={styles.indicator} title={indicatorTitle}>
+                <StatusBadge
+                  tone={matchChannel === 'hybrid' ? 'primary' : matchChannel === 'semantic' ? 'info' : 'neutral'}
+                  title={indicatorTitle}
+                >
                   {channelLabel}
-                </span>
+                </StatusBadge>
               )}
             </div>
             <p className={styles.snippet}>{result.content || result.chunkText || ''}</p>

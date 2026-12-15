@@ -29,6 +29,21 @@
   gap: 0.5rem;
 }
 
+.titleGroup {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: var(--space-12);
+}
+
+.rank {
+  flex: 0 0 auto;
+  color: var(--color-text-subtle);
+  font-family: var(--typography-font-mono);
+  font-size: var(--typography-size-12);
+  font-variant-numeric: tabular-nums;
+}
+
 .title {
   font-weight: 600;
   font-size: var(--typography-size-14);
@@ -78,8 +93,10 @@
 }
 
 .sourceAction {
-  padding: 0;
+  min-height: 24px;
+  padding: 0 var(--space-4);
   border: 0;
+  border-radius: var(--radius-4);
   background: transparent;
   color: var(--color-primary);
   font: inherit;

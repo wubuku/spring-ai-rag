@@ -219,7 +219,19 @@ export function Settings() {
 
   return (
     <div className={styles.container}>
-      <PageHeader title={t('settings.title')} description={t('settings.subtitle')} />
+      <PageHeader
+        title={t('settings.title')}
+        description={t('settings.subtitle')}
+        actions={(
+          <Button variant="primary" onClick={handleSave} disabled={!hasChanges}>
+            {saved ? (
+              <>
+                <Check size={16} aria-hidden="true" /> {t('settings.saved')}
+              </>
+            ) : t('settings.save')}
+          </Button>
+        )}
+      />
 
       {/* The tab strip comes from the shared primitive, which also supplies
           arrow-key navigation and the tab/panel id pair. The panel below is a
@@ -321,11 +333,10 @@ export function Settings() {
         )}
 
         {activeTab === 'retrieval' && (
-          <div className={styles.section}>
-            <h2 className={styles.sectionTitle}>{t('settings.retrieval')}</h2>
-            <p className={styles.sectionDesc}>
-              {t('settings.retrievalDesc')}
-            </p>
+          <div className={styles.retrievalGrid}>
+            <section className={styles.configCard}>
+              <h2 className={styles.sectionTitle}>{t('settings.vectorWeight')}</h2>
+              <p className={styles.sectionDesc}>{t('settings.retrievalDesc')}</p>
 
             <div className={styles.field}>
               <label className={styles.label} htmlFor="settings-vector-weight">{t('settings.vectorWeight')}</label>
@@ -366,7 +377,10 @@ export function Settings() {
               />
               <span className={styles.value}>{retrievalConfig.fulltextWeight}</span>
             </div>
+            </section>
 
+            <section className={styles.configCard}>
+              <h2 className={styles.sectionTitle}>{t('settings.topK')}</h2>
             <div className={styles.field}>
               <label className={styles.label} htmlFor="settings-top-k">{t('settings.topK')}</label>
               <input
@@ -405,6 +419,7 @@ export function Settings() {
                 {t('settings.rerankTopKHint')}
               </span>
             </div>
+            </section>
           </div>
         )}
 
@@ -505,21 +520,6 @@ export function Settings() {
           </div>
         )}
 
-        <div className={styles.actions}>
-          <Button
-            variant="primary"
-            onClick={handleSave}
-            disabled={!hasChanges}
-          >
-            {saved ? (
-              <>
-                <Check size={16} aria-hidden="true" /> {t('settings.saved')}
-              </>
-            ) : (
-              t('settings.save')
-            )}
-          </Button>
-        </div>
       </div>
     </div>
   );

@@ -9,6 +9,23 @@
   padding: var(--space-24);
 }
 
+.retrievalGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-16);
+}
+
+.configCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  min-width: 0;
+  padding: var(--space-20);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-6);
+  background: var(--color-bg);
+}
+
 .section {
   display: flex;
   flex-direction: column;
@@ -122,6 +139,16 @@
   margin-top: var(--space-24);
   padding-top: var(--space-16);
   border-top: 1px solid var(--color-border);
+}
+
+@media (max-width: 760px) {
+  .retrievalGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .content {
+    padding: var(--space-16);
+  }
 }
 
 .saveBtn {
