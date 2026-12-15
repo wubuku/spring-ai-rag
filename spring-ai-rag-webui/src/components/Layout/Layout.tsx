@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import {
   LogOut,
   Menu,
+  Network,
   PanelLeftClose,
   PanelLeftOpen,
   X,
@@ -270,7 +271,12 @@ export function Layout() {
         className={`${styles.sidebar} ${isCollapsedDesktop ? styles.sidebarCollapsed : ''} ${isMobile && sidebarOpen ? styles.sidebarOpen : ''}`}
       >
         <div className={styles.sidebarHeader}>
-          {!isCollapsedDesktop && <div className={styles.logo}>spring-ai-rag</div>}
+          {!isCollapsedDesktop && (
+            <span className={styles.brand}>
+              <Network className={styles.logoMark} size={20} aria-hidden="true" />
+              <span className={styles.logo}>spring-ai-rag</span>
+            </span>
+          )}
           {isMobile ? (
             <IconButton
               label={t('nav.closeSidebar', 'Close sidebar')}
@@ -295,9 +301,6 @@ export function Layout() {
                 : <PanelLeftClose size={18} aria-hidden="true" />}
             </IconButton>
           )}
-        </div>
-        <div className={styles.themeToggle}>
-          <ThemeToggle compact={isCollapsedDesktop} />
         </div>
         <nav className={styles.nav}>
           {NAV_GROUPS.map(group => {
@@ -328,6 +331,9 @@ export function Layout() {
             );
           })}
         </nav>
+        <div className={styles.themeToggle}>
+          <ThemeToggle compact={isCollapsedDesktop} />
+        </div>
         {identity && !isCollapsedDesktop && (
           // WP9：只读展示当前凭据绑定的租户与角色，弱化为轻量元数据条；悬停查看完整模式/状态详情。
           <div

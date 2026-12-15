@@ -50,9 +50,21 @@
   text-overflow: ellipsis;
 }
 
+.brand {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: var(--space-8);
+}
+
+.logoMark {
+  flex: 0 0 auto;
+  color: var(--nav-text);
+}
+
 .themeToggle {
-  padding: var(--space-12) var(--space-16);
-  border-bottom: 1px solid var(--nav-border);
+  padding: var(--space-8) var(--space-16);
+  border-top: 1px solid var(--nav-border);
 }
 
 .sidebarCollapsed .themeToggle {
