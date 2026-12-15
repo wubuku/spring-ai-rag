@@ -758,6 +758,7 @@
     "embedFailedGeneric": "Embedding failed. Try again later.",
     "embedError": "Failed to trigger embedding",
     "collectionsLoadFailed": "Could not load the collection list",
+    "rootLoadFailed": "Could not load imported directory locations",
     "subtitle": "Browse imported artifacts, preview conversions, and promote a folder into the RAG corpus."
   },
   "evaluation": {

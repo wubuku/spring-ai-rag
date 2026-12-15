@@ -758,6 +758,7 @@
     "embedFailedGeneric": "嵌入失败，请稍后重试。",
     "embedError": "触发嵌入失败",
     "collectionsLoadFailed": "无法加载知识库列表",
+    "rootLoadFailed": "无法加载导入目录位置",
     "subtitle": "浏览导入的产物、预览转换结果，并把目录提升为 RAG 语料。"
   },
   "evaluation": {

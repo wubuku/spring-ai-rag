@@ -287,7 +287,11 @@ export function Files() {
     queryKey: ['files-collections'],
     queryFn: () => collectionsApi.list({ page: 0, size: 200 }),
   });
-  const { data: rootTreeData } = useQuery({
+  const {
+    data: rootTreeData,
+    isError: rootTreeError,
+    refetch: refetchRootTree,
+  } = useQuery({
     queryKey: ['files-tree', ''],
     queryFn: () => filesApi.listTree(undefined),
     staleTime: STALE_TIME_MS,
@@ -638,6 +642,14 @@ export function Files() {
           retryLabel={t('common.retry')}
         >
           {t('files.collectionsLoadFailed')}
+        </QueryErrorBanner>
+      )}
+      {rootTreeError && !error && (
+        <QueryErrorBanner
+          onRetry={() => void refetchRootTree()}
+          retryLabel={t('common.retry')}
+        >
+          {t('files.rootLoadFailed')}
         </QueryErrorBanner>
       )}
 
