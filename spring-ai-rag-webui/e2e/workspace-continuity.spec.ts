@@ -108,7 +108,7 @@ test.describe('Workspace continuity', () => {
       .toHaveValue('Unsubmitted search draft');
 
     await page.getByRole('link', { name: /Files/ }).click();
-    await page.getByTitle('Readable manual.pdf').dblclick();
+    await page.getByTestId('files-tree-panel').getByTitle('Readable manual.pdf').dblclick();
     await expect(page).toHaveURL(/path=sample-pdf%2F/);
     await expect(page.getByTitle('default.md')).toBeVisible();
     await expect(page.getByTestId('files-rag-actions')).toBeVisible();
