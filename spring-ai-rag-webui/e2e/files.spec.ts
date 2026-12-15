@@ -100,6 +100,84 @@ test.describe('Files', () => {
     await expect(query).toHaveValue('中文');
   });
 
+  test('keeps the search input nested in its command-bar control at desktop and mobile widths', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await mockAllApiCalls(page);
+    await openProtectedPage(page, '/webui/files');
+
+    const query = page.getByLabel('Find in this folder');
+    const searchControl = query.locator('xpath=ancestor::label[1]');
+    const refresh = page.getByRole('button', { name: 'Refresh current folder' });
+
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(query).toBeVisible();
+
+      const inputBox = await query.boundingBox();
+      const controlBox = await searchControl.boundingBox();
+      const refreshBox = await refresh.boundingBox();
+      expect(inputBox, `search input box at ${width}px`).not.toBeNull();
+      expect(controlBox, `search control box at ${width}px`).not.toBeNull();
+      expect(refreshBox, `refresh button box at ${width}px`).not.toBeNull();
+
+      expect(inputBox!.y).toBeGreaterThanOrEqual(controlBox!.y + 1);
+      expect(inputBox!.y + inputBox!.height)
+        .toBeLessThanOrEqual(controlBox!.y + controlBox!.height - 1);
+      expect(Math.abs(
+        (inputBox!.y + inputBox!.height / 2)
+        - (controlBox!.y + controlBox!.height / 2),
+      )).toBeLessThanOrEqual(1);
+      expect(Math.abs(
+        (refreshBox!.y + refreshBox!.height / 2)
+        - (controlBox!.y + controlBox!.height / 2),
+      )).toBeLessThanOrEqual(1);
+
+      const inputStyle = await query.evaluate(element => {
+        const style = getComputedStyle(element);
+        return {
+          minHeight: style.minHeight,
+          paddingTop: style.paddingTop,
+          paddingRight: style.paddingRight,
+          paddingBottom: style.paddingBottom,
+          paddingLeft: style.paddingLeft,
+          borderTopWidth: style.borderTopWidth,
+          borderRightWidth: style.borderRightWidth,
+          borderBottomWidth: style.borderBottomWidth,
+          borderLeftWidth: style.borderLeftWidth,
+          backgroundColor: style.backgroundColor,
+        };
+      });
+      expect(inputStyle, `input chrome at ${width}px`).toMatchObject({
+        minHeight: '0px',
+        paddingTop: '0px',
+        paddingRight: '0px',
+        paddingBottom: '0px',
+        paddingLeft: '0px',
+        borderTopWidth: '0px',
+        borderRightWidth: '0px',
+        borderBottomWidth: '0px',
+        borderLeftWidth: '0px',
+        backgroundColor: 'rgba(0, 0, 0, 0)',
+      });
+
+      await query.focus();
+      const focusedStyle = await query.evaluate(element => {
+        const style = getComputedStyle(element);
+        return {
+          borderTopWidth: style.borderTopWidth,
+          boxShadow: style.boxShadow,
+        };
+      });
+      expect(focusedStyle.borderTopWidth).toBe('0px');
+      expect(focusedStyle.boxShadow).toBe('none');
+      await expect(searchControl).toHaveCSS('outline-style', 'solid');
+      await expect(searchControl).toHaveCSS('outline-width', '2px');
+    }
+
+    await query.fill('sample');
+    await expect(page).toHaveURL(/[?&]q=sample(?:&|$)/);
+  });
+
   test('sorts imported directories by import time in both directions', async ({ page }) => {
     await mockAllApiCalls(page);
     await openProtectedPage(page, '/webui/files');

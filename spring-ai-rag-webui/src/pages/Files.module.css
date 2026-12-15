@@ -153,15 +153,28 @@
   color: var(--color-text-muted);
 }
 
-.searchControl input {
+/* 保留与全局表单选择器相同的排除项，并利用页面级 class 取得更高优先级。
+   搜索框的边框、背景和焦点环统一由外层 label 呈现。 */
+.searchControl input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']) {
   width: 100%;
   min-width: 0;
+  min-height: 0;
+  height: auto;
+  padding: 0;
   border: 0;
+  border-radius: 0;
   outline: 0;
   background: transparent;
+  box-shadow: none;
   color: var(--color-text);
   font: inherit;
   font-size: var(--typography-size-12);
+}
+
+.searchControl input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']):focus {
+  border: 0;
+  box-shadow: none;
+  outline: 0;
 }
 
 .searchControl input::placeholder {
