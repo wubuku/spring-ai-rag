@@ -562,7 +562,7 @@ export function Chat() {
   };
 
   return (
-    <div className={styles.layout}>
+    <>
       {showSidebar && (
         <ChatSidebar
           currentSessionId={conversationId}
@@ -570,46 +570,45 @@ export function Chat() {
           onNewChat={handleNewChat}
         />
       )}
+      <PageHeader
+        title={t('chat.title')}
+        leading={(
+          <IconButton
+            label={t('chat.history')}
+            onClick={() => setShowSidebar(!showSidebar)}
+            aria-expanded={showSidebar}
+          >
+            <PanelLeft size={18} aria-hidden="true" />
+          </IconButton>
+        )}
+        actions={messages.length > 0 ? (
+          <>
+            <div className={styles.exportWrapper}>
+              <Button
+                variant="secondary"
+                type="button"
+                onClick={() => setShowExportMenu(!showExportMenu)}
+                className={styles.exportBtn}
+                aria-haspopup="menu"
+                aria-expanded={showExportMenu}
+              >
+                {t('chat.export')}
+                <ChevronDown size={14} aria-hidden="true" />
+              </Button>
+              {showExportMenu && (
+                <div className={styles.exportMenu}>
+                  <button onClick={() => handleExport('json')}>{t('chat.exportJson')}</button>
+                  <button onClick={() => handleExport('md')}>{t('chat.exportMarkdown')}</button>
+                </div>
+              )}
+            </div>
+            <Button variant="primary" onClick={handleNewChat}>{t('chat.newChat')}</Button>
+          </>
+        ) : undefined}
+        description={t('chat.subtitle')}
+      />
+      <div className={styles.layout}>
       <div className={styles.container}>
-        <PageHeader
-          title={t('chat.title')}
-          leading={
-            <IconButton
-              label={t('chat.history')}
-              onClick={() => setShowSidebar(!showSidebar)}
-              aria-expanded={showSidebar}
-            >
-              <PanelLeft size={18} aria-hidden="true" />
-            </IconButton>
-          }
-          actions={
-            messages.length > 0 ? (
-              <>
-                <div className={styles.exportWrapper}>
-                <Button
-                  variant="secondary"
-                  type="button"
-                  onClick={() => setShowExportMenu(!showExportMenu)}
-                  className={styles.exportBtn}
-                  aria-haspopup="menu"
-                  aria-expanded={showExportMenu}
-                >
-                  {t('chat.export')}
-                  <ChevronDown size={14} aria-hidden="true" />
-                </Button>
-                {showExportMenu && (
-                  <div className={styles.exportMenu}>
-                    <button onClick={() => handleExport('json')}>{t('chat.exportJson')}</button>
-                    <button onClick={() => handleExport('md')}>{t('chat.exportMarkdown')}</button>
-                  </div>
-                )}
-              </div>
-                <Button variant="primary" onClick={handleNewChat}>
-                  {t('chat.newChat')}
-                </Button>
-              </>
-            ) : undefined
-          } description={t('chat.subtitle')} />
 
         <div className={styles.chatBody}>
           <div className={styles.conversationColumn}>
@@ -854,5 +853,6 @@ export function Chat() {
         </div>
       </div>
     </div>
+    </>
   );
 }

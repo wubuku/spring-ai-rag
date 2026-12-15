@@ -1,6 +1,6 @@
 .layout {
   display: flex;
-  height: calc(100vh - 112px);
+  height: calc(100vh - 248px);
   min-height: 580px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-8);
