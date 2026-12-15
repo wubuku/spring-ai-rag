@@ -1,6 +1,6 @@
 # Stitch 全新 UI 对齐与共享组件返工计划
 
-> 状态：实现与验证完成，Git 交付中（2026-12-15）
+> 状态：核心返工已交付，复杂工作流精修继续（2026-12-15）
 >
 > 分支：`feat/webui-stitch-ui-system`；基线：`main @ 8b21ff30`。
 
@@ -57,3 +57,5 @@
 - 真实 Chromium：从 unlock 输入凭据并点击导航，14 个一级页面无 pageerror、无页面级横向溢出；最终重点复核 Dashboard、Documents、Collections、API Keys、Files、Search、Settings，均无横向溢出。截图保存在本地 `.stitch/exploration/ux/` 与 `.stitch/exploration/ui-system-rework/`，不提交。
 - 明确未复制的 Stitch 内容：Dashboard 虚构待处理队列、告警/密钥趋势，Collections 虚构就绪分段与诊断，Alerts 虚构投递时间线，Evaluation 虚构指标，以及无真实 API/状态支持的批量操作和假按钮；未用假数据填充。
 - 后续可选精修：Files 更深的目录树/预览三栏、Chat 多会话视觉状态、Digital Twins 工作流与复杂对话框的逐屏像素级还原。这些属于后续视觉精修，不影响本轮共享语言和核心结构已统一的结论，但不得宣称与全部 Stitch 屏幕逐像素一致。
+- 追加交付：Files 已增加基于真实根目录响应的“位置 / 导入目录”侧栏，形成位置、当前目录、预览三栏；不伪造递归树。≤1280px 隐藏位置栏。`Files.test.tsx` 42/42、Files E2E 8/8、三档响应式 3/3、生产 preview 相关 10/10 通过；macOS/Linux 视觉基准已更新。
+- 已推送提交：`ac9d1b4e`（共享体系与核心页面）、`03f8eb3c`（Settings/Search 精修）、`cfccdd68`（外壳与 darwin 基准）、`d07c9d6c`（Linux 基准）、`73743bec` + `8a1b4755`（Files 位置栏与基准）。
