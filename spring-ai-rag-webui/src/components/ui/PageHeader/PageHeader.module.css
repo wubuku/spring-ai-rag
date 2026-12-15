@@ -75,10 +75,10 @@
   justify-content: flex-end;
 }
 
-/* Toolbar wraps rather than overflow; buttons keep a stable height. */
-@media (max-width: 720px) {
+/* Layout 在 767px 以下切换为抽屉侧栏并给 <main> 留出 72px / 16px 内边距，
+   顶栏负边距必须跟同一断点，否则 721–767px 区间会与菜单按钮错位重叠。 */
+@media (max-width: 767px) {
   .topBar {
-    /* 对齐 Layout 在窄屏给 <main> 留出的 72px / 16px 内边距。 */
     margin: -72px -16px var(--space-20);
     padding: 0 16px;
   }
@@ -86,7 +86,10 @@
   .breadcrumb {
     display: none;
   }
+}
 
+/* Toolbar wraps rather than overflow; buttons keep a stable height. */
+@media (max-width: 720px) {
   .header {
     margin-bottom: var(--space-20);
   }
