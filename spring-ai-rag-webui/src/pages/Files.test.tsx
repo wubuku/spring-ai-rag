@@ -1135,3 +1135,80 @@ describe('Files upload area, breadcrumbs and nested navigation', () => {
       .not.toThrow();
   });
 });
+
+describe('Files locations panel resize', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.sessionStorage.clear();
+    window.history.replaceState({}, '', '/webui/files');
+    mockUseQuery.mockImplementation((options: { queryKey: unknown[] }) => {
+      if (options.queryKey[0] === 'files-collections') {
+        return { data: { data: { collections: [] } } };
+      }
+      return {
+        data: { data: { path: '', entries: [], total: 0 } },
+        isPending: false,
+        error: null,
+        refetch: vi.fn(),
+      };
+    });
+  });
+
+  const getSplitter = () => screen.getByRole('separator', {
+    name: 'files.resizeLocations',
+  });
+
+  it('resizes the locations panel with the keyboard and remembers the width', async () => {
+    renderFiles();
+    const splitter = getSplitter();
+
+    expect(splitter).toHaveAttribute('aria-valuenow', '208');
+    fireEvent.keyDown(splitter, { key: 'ArrowRight' });
+    expect(splitter).toHaveAttribute('aria-valuenow', '224');
+
+    await waitFor(() => {
+      expect(window.sessionStorage.getItem('spring-ai-rag:webui:v1:files-location'))
+        .toBe(JSON.stringify({ locationRailWidth: 224 }));
+    });
+  });
+
+  it('resizes the locations panel by pointer drag and stops on release', () => {
+    renderFiles();
+    const splitter = getSplitter();
+
+    fireEvent.pointerDown(splitter, { button: 0, pointerId: 7, clientX: 300 });
+    fireEvent.pointerMove(splitter, { pointerId: 7, clientX: 380 });
+    expect(splitter).toHaveAttribute('aria-valuenow', '288');
+
+    // 不同 pointerId 的移动必须被忽略。
+    fireEvent.pointerMove(splitter, { pointerId: 9, clientX: 500 });
+    expect(splitter).toHaveAttribute('aria-valuenow', '288');
+
+    fireEvent.pointerUp(splitter, { pointerId: 7 });
+    fireEvent.pointerMove(splitter, { pointerId: 7, clientX: 520 });
+    expect(splitter).toHaveAttribute('aria-valuenow', '288');
+  });
+
+  it('ignores non-left-button drags and clamps keyboard extremes', () => {
+    renderFiles();
+    const splitter = getSplitter();
+
+    fireEvent.pointerDown(splitter, { button: 2, pointerId: 7, clientX: 0 });
+    expect(splitter).toHaveAttribute('aria-valuenow', '208');
+
+    fireEvent.keyDown(splitter, { key: 'Home' });
+    expect(splitter).toHaveAttribute('aria-valuenow', '160');
+    fireEvent.keyDown(splitter, { key: 'End' });
+    expect(splitter).toHaveAttribute('aria-valuenow', '360');
+  });
+
+  it('restores a persisted locations panel width', () => {
+    window.sessionStorage.setItem(
+      'spring-ai-rag:webui:v1:files-location',
+      JSON.stringify({ locationRailWidth: 300 }),
+    );
+    renderFiles();
+
+    expect(getSplitter()).toHaveAttribute('aria-valuenow', '300');
+  });
+});

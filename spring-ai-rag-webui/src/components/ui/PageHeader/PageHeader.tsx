@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useInRouterContext, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { NAV_GROUPS } from '../../Layout/navigation';
+import { HeaderUtilities } from '../../HeaderUtilities/HeaderUtilities';
 import styles from './PageHeader.module.css';
 
 export interface PageHeaderProps {
@@ -38,11 +39,6 @@ function RouterBreadcrumb() {
   );
 }
 
-function RouteBreadcrumb() {
-  const inRouter = useInRouterContext();
-  return inRouter ? <RouterBreadcrumb /> : null;
-}
-
 /**
  * Standard page header: title, optional description, and optional commands.
  *
@@ -64,11 +60,17 @@ export function PageHeader({
   className,
 }: PageHeaderProps) {
   const descriptionId = useId();
+  const inRouter = useInRouterContext();
   const hasDescription = description !== undefined && description !== null;
 
   return (
     <header className={[styles.header, className].filter(Boolean).join(' ')}>
-      <RouteBreadcrumb />
+      {inRouter && (
+        <div className={styles.topBar}>
+          <RouterBreadcrumb />
+          <HeaderUtilities />
+        </div>
+      )}
       <div className={styles.row}>
         {leading && <div className={styles.leading}>{leading}</div>}
         <div className={styles.titles}>

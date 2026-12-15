@@ -738,6 +738,7 @@
     "file": "File",
     "items": "items",
     "resizeDirectoryList": "Resize directory list",
+    "resizeLocations": "Resize locations",
     "sortImportedAt": "Imported",
     "sortNewestFirstTitle": "Newest imports first; click for oldest first",
     "sortOldestFirstTitle": "Oldest imports first; click for newest first",

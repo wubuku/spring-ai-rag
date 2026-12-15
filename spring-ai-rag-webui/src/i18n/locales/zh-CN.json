@@ -738,6 +738,7 @@
     "file": "文件",
     "items": "项",
     "resizeDirectoryList": "调整目录列表宽度",
+    "resizeLocations": "调整位置栏宽度",
     "sortImportedAt": "导入时间",
     "sortNewestFirstTitle": "当前按导入时间倒序，点击切换为正序",
     "sortOldestFirstTitle": "当前按导入时间正序，点击切换为倒序",

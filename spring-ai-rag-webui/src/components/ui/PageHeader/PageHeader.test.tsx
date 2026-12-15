@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { PageHeader } from './PageHeader';
 
 describe('PageHeader', () => {
@@ -68,6 +69,17 @@ describe('PageHeader', () => {
     );
     const header = container.firstElementChild as HTMLElement;
     expect(header.className).toContain('compact');
+  });
+
+  it('keeps the top strip with breadcrumb inside a router', () => {
+    render(
+      <MemoryRouter initialEntries={['/documents']}>
+        <PageHeader title="Documents" />
+      </MemoryRouter>,
+    );
+    expect(
+      screen.getByRole('navigation', { name: 'nav.location' }),
+    ).toBeInTheDocument();
   });
 
   it('gives two headers on a page independent description ids', () => {

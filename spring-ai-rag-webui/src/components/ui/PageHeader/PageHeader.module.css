@@ -4,15 +4,22 @@
   margin-bottom: var(--space-24);
 }
 
-.breadcrumb {
+.topBar {
   display: flex;
   align-items: center;
-  gap: var(--space-8);
+  gap: var(--space-16);
   min-height: 42px;
   margin: calc(-1 * var(--space-24)) calc(-1 * var(--space-32)) var(--space-20);
   padding: 0 var(--space-32);
   border-bottom: 1px solid var(--color-border);
   background: color-mix(in srgb, var(--color-surface) 55%, transparent);
+}
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
   color: var(--color-text-muted);
   font-size: var(--typography-size-12);
   line-height: 18px;
@@ -70,6 +77,12 @@
 
 /* Toolbar wraps rather than overflow; buttons keep a stable height. */
 @media (max-width: 720px) {
+  .topBar {
+    /* 对齐 Layout 在窄屏给 <main> 留出的 72px / 16px 内边距。 */
+    margin: -72px -16px var(--space-20);
+    padding: 0 16px;
+  }
+
   .breadcrumb {
     display: none;
   }

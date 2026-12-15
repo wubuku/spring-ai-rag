@@ -1,0 +1,44 @@
+.utilities {
+  display: flex;
+  align-items: center;
+  gap: var(--space-16);
+  margin-inline-start: auto;
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--typography-size-12);
+}
+
+.tenant {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px var(--space-8);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-4);
+  background: var(--color-surface);
+}
+
+.theme {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  flex: 0 0 auto;
+}
+
+.themeLabel {
+  color: var(--color-text-muted);
+  font-size: var(--typography-size-12);
+}
+
+@media (max-width: 720px) {
+  .themeLabel {
+    /* 窄屏只保留图标按钮，标题经 aria-label / title 仍可读。 */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}

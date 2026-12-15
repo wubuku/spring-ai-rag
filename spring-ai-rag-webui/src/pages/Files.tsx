@@ -84,11 +84,15 @@ interface FileDeepLink {
 
 const FILES_COLLECTION_STATE_KEY = 'files-rag-collection';
 const FILES_LAYOUT_STATE_KEY = 'files-layout';
+const FILES_LOCATION_STATE_KEY = 'files-location';
 const MIN_TREE_PANEL_WIDTH = 240;
 const MAX_TREE_PANEL_WIDTH = 560;
 const MIN_PREVIEW_PANEL_WIDTH = 320;
 const SPLITTER_WIDTH = 9;
 const DEFAULT_TREE_PANEL_WIDTH = 320;
+const MIN_LOCATION_RAIL_WIDTH = 160;
+const MAX_LOCATION_RAIL_WIDTH = 360;
+const DEFAULT_LOCATION_RAIL_WIDTH = 208;
 
 function isFilesCollectionState(value: unknown): value is { collectionKey: string } {
   return Boolean(value)
@@ -102,6 +106,20 @@ function isFilesLayoutState(value: unknown): value is { treePanelWidth: number }
   return Number.isInteger(width)
     && Number(width) >= MIN_TREE_PANEL_WIDTH
     && Number(width) <= MAX_TREE_PANEL_WIDTH;
+}
+
+function isFilesLocationState(value: unknown): value is { locationRailWidth: number } {
+  const width = (value as { locationRailWidth?: unknown } | null)?.locationRailWidth;
+  return Number.isInteger(width)
+    && Number(width) >= MIN_LOCATION_RAIL_WIDTH
+    && Number(width) <= MAX_LOCATION_RAIL_WIDTH;
+}
+
+function clampLocationRailWidth(width: number): number {
+  return Math.min(
+    Math.max(Math.round(width), MIN_LOCATION_RAIL_WIDTH),
+    MAX_LOCATION_RAIL_WIDTH,
+  );
 }
 
 function clampTreePanelWidth(width: number, availableWidth?: number): number {
@@ -253,8 +271,13 @@ export function Files() {
     () => readWorkspaceState(FILES_LAYOUT_STATE_KEY, isFilesLayoutState)
       ?.treePanelWidth ?? DEFAULT_TREE_PANEL_WIDTH,
   );
+  const [locationRailWidth, setLocationRailWidth] = useState(
+    () => readWorkspaceState(FILES_LOCATION_STATE_KEY, isFilesLocationState)
+      ?.locationRailWidth ?? DEFAULT_LOCATION_RAIL_WIDTH,
+  );
   const [queryDraft, setQueryDraft] = useState(deepLink.query);
   const [isResizingTree, setIsResizingTree] = useState(false);
+  const [isResizingLocation, setIsResizingLocation] = useState(false);
   const [embeddingState, setEmbeddingState] = useState<'idle' | 'embedding' | 'done' | 'error'>('idle');
   const [embeddingMessage, setEmbeddingMessage] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -262,6 +285,11 @@ export function Files() {
   const queryIme = useImeComposition();
   const previousUrlQueryRef = useRef(deepLink.query);
   const resizeStateRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startWidth: number;
+  } | null>(null);
+  const locationResizeStateRef = useRef<{
     pointerId: number;
     startX: number;
     startWidth: number;
@@ -324,6 +352,10 @@ export function Files() {
   useEffect(() => {
     writeWorkspaceState(FILES_LAYOUT_STATE_KEY, { treePanelWidth });
   }, [treePanelWidth]);
+
+  useEffect(() => {
+    writeWorkspaceState(FILES_LOCATION_STATE_KEY, { locationRailWidth });
+  }, [locationRailWidth]);
 
   useEffect(() => {
     setSelectedEntry(null);
@@ -461,6 +493,56 @@ export function Files() {
       measuredWidth > 0 ? measuredWidth : undefined,
     ));
   }, [availableTreePanelMaximum, treePanelWidth]);
+
+  const handleLocationSplitterPointerDown = useCallback((
+    event: React.PointerEvent<HTMLDivElement>,
+  ) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    locationResizeStateRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startWidth: locationRailWidth,
+    };
+    setIsResizingLocation(true);
+  }, [locationRailWidth]);
+
+  const handleLocationSplitterPointerMove = useCallback((
+    event: React.PointerEvent<HTMLDivElement>,
+  ) => {
+    const resizeState = locationResizeStateRef.current;
+    if (!resizeState || resizeState.pointerId !== event.pointerId) return;
+    setLocationRailWidth(clampLocationRailWidth(
+      resizeState.startWidth + event.clientX - resizeState.startX,
+    ));
+  }, []);
+
+  const stopLocationResize = useCallback((
+    event: React.PointerEvent<HTMLDivElement>,
+  ) => {
+    const resizeState = locationResizeStateRef.current;
+    if (!resizeState || resizeState.pointerId !== event.pointerId) return;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    locationResizeStateRef.current = null;
+    setIsResizingLocation(false);
+  }, []);
+
+  const handleLocationSplitterKeyDown = useCallback((
+    event: React.KeyboardEvent<HTMLDivElement>,
+  ) => {
+    const step = event.shiftKey ? 48 : 16;
+    let nextWidth: number | null = null;
+    if (event.key === 'ArrowLeft') nextWidth = locationRailWidth - step;
+    if (event.key === 'ArrowRight') nextWidth = locationRailWidth + step;
+    if (event.key === 'Home') nextWidth = MIN_LOCATION_RAIL_WIDTH;
+    if (event.key === 'End') nextWidth = MAX_LOCATION_RAIL_WIDTH;
+    if (nextWidth === null) return;
+    event.preventDefault();
+    setLocationRailWidth(clampLocationRailWidth(nextWidth));
+  }, [locationRailWidth]);
 
   const selectEntry = useCallback((entry: TreeEntry) => {
     setSelectedEntry(entry);
@@ -793,13 +875,16 @@ export function Files() {
       {/* ── Two-panel body ── */}
       <div
         ref={bodyRef}
-        className={`${styles.body} ${isResizingTree ? styles.resizing : ''}`}
+        className={`${styles.body} ${
+          isResizingTree || isResizingLocation ? styles.resizing : ''
+        }`}
         data-testid="files-workspace"
       >
         <aside
           className={styles.locationRail}
           data-testid="files-location-rail"
           aria-label={t('files.locations')}
+          style={{ width: locationRailWidth, flexBasis: locationRailWidth }}
         >
           <div className={styles.locationHeader}>{t('files.locations')}</div>
           <button
@@ -828,6 +913,25 @@ export function Files() {
             ))}
           </div>
         </aside>
+
+        <div
+          className={`${styles.splitter} ${styles.locationSplitter}`}
+          data-testid="files-location-splitter"
+          role="separator"
+          aria-label={t('files.resizeLocations')}
+          aria-orientation="vertical"
+          aria-valuemin={MIN_LOCATION_RAIL_WIDTH}
+          aria-valuemax={MAX_LOCATION_RAIL_WIDTH}
+          aria-valuenow={locationRailWidth}
+          tabIndex={0}
+          onPointerDown={handleLocationSplitterPointerDown}
+          onPointerMove={handleLocationSplitterPointerMove}
+          onPointerUp={stopLocationResize}
+          onPointerCancel={stopLocationResize}
+          onKeyDown={handleLocationSplitterKeyDown}
+        >
+          <span className={styles.splitterGrip} aria-hidden="true" />
+        </div>
 
         {/* Tree panel */}
         <section

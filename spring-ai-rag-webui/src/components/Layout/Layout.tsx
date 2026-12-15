@@ -10,7 +10,8 @@ import {
   X,
 } from 'lucide-react';
 import { ErrorBoundary } from '../ErrorBoundary';
-import { ThemeToggle } from '../ThemeToggle';
+import { HeaderControls } from '../HeaderUtilities/HeaderControls';
+import { HeaderUtilitiesContext } from '../HeaderUtilities/headerUtilitiesContext';
 import { UpdateAvailableBanner } from '../UpdateAvailableBanner/UpdateAvailableBanner';
 import { IconButton } from '../ui/IconButton';
 import { Tooltip } from '../ui/Tooltip';
@@ -233,26 +234,24 @@ export function Layout() {
   };
 
   const isCollapsedDesktop = !isMobile && sidebarCollapsed;
-  const tenantReadOnlySummary = identity
-    ? t('tenant.readOnly', {
-      tenantId: identity.tenantId ?? 'default',
-      mode: identity.tenantMode ?? 'SINGLE',
-      status: identity.tenantStatus ?? 'ACTIVE',
-      role: effectiveRole ?? 'TENANT_USER',
-      restrictedCollectionCount:
-        identity.allowedCollectionKeys?.length ?? 0,
-    })
-    : '';
-  const tenantReadOnlyDetail = identity
-    ? t('tenant.readOnlyDetail', {
-      tenantId: identity.tenantId ?? 'default',
-      mode: identity.tenantMode ?? 'SINGLE',
-      status: identity.tenantStatus ?? 'ACTIVE',
-      role: effectiveRole ?? 'TENANT_USER',
-      restrictedCollectionCount:
-        identity.allowedCollectionKeys?.length ?? 0,
-    })
-    : '';
+
+  // WP9：租户/角色只读元数据与主题控件移到页面顶栏右侧；由 Layout 统一装配，
+  // 页面组件只负责摆放，不必各自读取鉴权状态。
+  const tenantArgs = identity
+    ? {
+        tenantId: identity.tenantId ?? 'default',
+        mode: identity.tenantMode ?? 'SINGLE',
+        status: identity.tenantStatus ?? 'ACTIVE',
+        role: effectiveRole ?? 'TENANT_USER',
+        restrictedCollectionCount: identity.allowedCollectionKeys?.length ?? 0,
+      }
+    : null;
+  const headerUtilities = (
+    <HeaderControls
+      summary={tenantArgs ? t('tenant.readOnly', tenantArgs) : ''}
+      detail={tenantArgs ? t('tenant.readOnlyDetail', tenantArgs) : ''}
+    />
+  );
 
   return (
     <div className={`${styles.layout} ${isResizingSidebar ? styles.resizing : ''}`}>
@@ -331,19 +330,6 @@ export function Layout() {
             );
           })}
         </nav>
-        <div className={styles.themeToggle}>
-          <ThemeToggle compact={isCollapsedDesktop} />
-        </div>
-        {identity && !isCollapsedDesktop && (
-          // WP9：只读展示当前凭据绑定的租户与角色，弱化为轻量元数据条；悬停查看完整模式/状态详情。
-          <div
-            className={styles.tenantInfo}
-            data-testid="tenant-info"
-            title={tenantReadOnlyDetail}
-          >
-            {tenantReadOnlySummary}
-          </div>
-        )}
         {!identity && !isCollapsedDesktop && sso?.status === 'authenticated' && <SsoSessionPanel />}
         <div className={styles.consoleActions}>
           <button
@@ -397,11 +383,13 @@ export function Layout() {
           </Tooltip>
         )}
         <UpdateAvailableBanner />
-        <main ref={mainRef} className={styles.main}>
-          <ErrorBoundary resetKey={location.pathname}>
-            <Outlet />
-          </ErrorBoundary>
-        </main>
+        <HeaderUtilitiesContext.Provider value={headerUtilities}>
+          <main ref={mainRef} className={styles.main}>
+            <ErrorBoundary resetKey={location.pathname}>
+              <Outlet />
+            </ErrorBoundary>
+          </main>
+        </HeaderUtilitiesContext.Provider>
       </div>
     </div>
   );

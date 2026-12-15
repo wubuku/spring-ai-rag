@@ -62,15 +62,6 @@
   color: var(--nav-text);
 }
 
-.themeToggle {
-  padding: var(--space-8) var(--space-16);
-  border-top: 1px solid var(--nav-border);
-}
-
-.sidebarCollapsed .themeToggle {
-  padding: var(--space-12) var(--space-8);
-}
-
 .nav {
   flex: 1;
   min-height: 0;
@@ -142,18 +133,6 @@
 .icon {
   flex: 0 0 auto;
   color: currentColor;
-}
-
-/* WP9：租户只读元数据条，保持克制与低视觉权重；悬停展示完整详情。 */
-.tenantInfo {
-  padding: var(--space-8) var(--space-16);
-  text-align: start;
-  font-size: var(--typography-size-12);
-  line-height: var(--typography-line-height-tight);
-  color: var(--nav-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .consoleActions {
