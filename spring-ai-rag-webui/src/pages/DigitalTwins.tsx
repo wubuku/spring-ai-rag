@@ -264,22 +264,22 @@ export function DigitalTwins() {
         size="large"
         actions={
           <>
-            <button
+            <Button
+              variant="secondary"
               type="button"
-              className={styles.secondaryBtn}
               disabled={createM.isPending}
               onClick={() => setWizardOpen(false)}
             >
               {t('common.cancel')}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="primary"
               type="submit"
               form="digital-twin-wizard-form"
-              className={styles.primaryBtn}
               disabled={createM.isPending || !displayName.trim()}
             >
               {createM.isPending ? t('common.loading') : t('digitalTwins.wizardSubmit')}
-            </button>
+            </Button>
           </>
         }
       >
@@ -590,14 +590,14 @@ function DigitalTwinWorkbench({ profileKey }: { profileKey: string }) {
         title={profile?.displayName ?? profileKey}
         description={profile?.description ?? t('digitalTwins.workbenchSubtitle')}
         actions={
-          <button
+            <Button
+              variant="secondary"
             type="button"
-            className={styles.secondaryBtn}
             onClick={() => navigate('/digital-twins')}
           >
             <ArrowLeft size={16} aria-hidden="true" />
             {t('digitalTwins.backToList')}
-          </button>
+            </Button>
         }
       />
 
@@ -635,15 +635,15 @@ function DigitalTwinWorkbench({ profileKey }: { profileKey: string }) {
                 />
               </label>
               <div className={styles.btnRow}>
-                <button
+                <Button
+                  variant="primary"
                   type="button"
-                  className={styles.primaryBtn}
                   disabled={!uploadFile || uploadM.isPending}
                   onClick={() => uploadM.mutate()}
                 >
                   <Upload size={16} aria-hidden="true" />
                   {uploadM.isPending ? t('common.loading') : t('digitalTwins.uploadSubmit')}
-                </button>
+                </Button>
               </div>
               {uploadM.isError && (
                 <QueryErrorBanner>
@@ -713,14 +713,14 @@ function DigitalTwinWorkbench({ profileKey }: { profileKey: string }) {
                   </label>
                 </div>
                 <div className={styles.btnRow}>
-                  <button
+                  <Button
+                    variant="primary"
                     type="button"
-                    className={styles.primaryBtn}
                     disabled={!pinDocId.trim() || pinM.isPending}
                     onClick={() => pinM.mutate()}
                   >
                     {pinM.isPending ? t('common.loading') : t('digitalTwins.pinSubmit')}
-                  </button>
+                  </Button>
                 </div>
                 {pinM.isError && (
                   <QueryErrorBanner>
@@ -739,14 +739,15 @@ function DigitalTwinWorkbench({ profileKey }: { profileKey: string }) {
                         <span>
                           {item.pinRole} #{item.documentId}
                         </span>
-                        <button
+                        <Button
+                          variant="secondary"
+                          size="sm"
                           type="button"
-                          className={styles.secondaryBtn}
                           disabled={unpinM.isPending}
                           onClick={() => setUnpinTarget(item.documentId)}
                         >
                           {t('common.delete')}
-                        </button>
+                        </Button>
                       </div>
                     ))}
                   </div>
@@ -771,15 +772,15 @@ function DigitalTwinWorkbench({ profileKey }: { profileKey: string }) {
                   />
                 </label>
                 <div className={styles.btnRow}>
-                  <button
+                  <Button
+                    variant="primary"
                     type="button"
-                    className={styles.primaryBtn}
                     disabled={!question.trim() || chatM.isPending}
                     onClick={() => chatM.mutate()}
                   >
                     <Send size={16} aria-hidden="true" />
                     {chatM.isPending ? t('common.loading') : t('digitalTwins.playgroundSend')}
-                  </button>
+                  </Button>
                 </div>
                 {chatM.isError && (
                   <QueryErrorBanner>
@@ -798,33 +799,33 @@ function DigitalTwinWorkbench({ profileKey }: { profileKey: string }) {
               <section className={styles.section}>
                 <h2 className={styles.sectionTitle}>{t('digitalTwins.openaiPublishTitle')}</h2>
                 <div className={styles.btnRow}>
-                  <button
+                  <Button
+                    variant="primary"
                     type="button"
-                    className={styles.primaryBtn}
                     disabled={mintKeyM.isPending}
                     onClick={() => mintKeyM.mutate()}
                   >
                     <KeyRound size={16} aria-hidden="true" />
                     {mintKeyM.isPending ? t('common.loading') : t('digitalTwins.mintScopedKey')}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="secondary"
                     type="button"
-                    className={styles.secondaryBtn}
                     onClick={() =>
                       void handleCopy(buildOpenAiAdvisorSnippet(baseUrl, profileKey))
                     }
                   >
                     <Copy size={14} aria-hidden="true" />
                     {t('digitalTwins.copyOpenAi')}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="secondary"
                     type="button"
-                    className={styles.secondaryBtn}
                     onClick={() => void handleCopy(buildMcpMemorySnippet(baseUrl))}
                   >
                     <Copy size={14} aria-hidden="true" />
                     {t('digitalTwins.copyMcp')}
-                  </button>
+                  </Button>
                 </div>
                 {mintKeyM.isError && (
                   <QueryErrorBanner>
@@ -835,14 +836,14 @@ function DigitalTwinWorkbench({ profileKey }: { profileKey: string }) {
                   <div className={styles.secretBanner}>
                     <strong>{t('digitalTwins.issuedKeyOnce')}</strong>
                     <pre className={styles.codeBlock}>{issuedKey}</pre>
-                    <button
+                    <Button
+                      variant="secondary"
                       type="button"
-                      className={styles.secondaryBtn}
                       onClick={() => void handleCopy(issuedKey)}
                     >
                       <Copy size={14} aria-hidden="true" />
                       {t('common.copy')}
-                    </button>
+                    </Button>
                   </div>
                 )}
                 <pre className={styles.codeBlock}>
