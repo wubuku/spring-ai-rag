@@ -179,7 +179,6 @@
 }
 
 .table thead th {
-  background: var(--color-surface);
   color: var(--color-text-muted);
   font-weight: 600;
 }

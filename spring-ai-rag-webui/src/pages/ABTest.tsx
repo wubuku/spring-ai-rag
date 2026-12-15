@@ -39,10 +39,19 @@ export function ABTest() {
   const selectedId = experimentId && /^\d+$/.test(experimentId)
     ? Number(experimentId)
     : null;
+  const [showCreate, setShowCreate] = useState(false);
 
   return (
     <div>
-      <PageHeader title={t('abtest.title')} description={t('abtest.subtitle')} />
+      <PageHeader
+        title={t('abtest.title')}
+        description={t('abtest.subtitle')}
+        actions={selectedId === null ? (
+          <Button variant="primary" onClick={() => setShowCreate(true)}>
+            {t('abtest.createExperiment')}
+          </Button>
+        ) : undefined}
+      />
       {selectedId === null && (
         <ExperimentList onSelect={id => navigate(`/abtest/${id}`)} />
       )}
@@ -52,6 +61,7 @@ export function ABTest() {
           onBack={() => navigate('/abtest')}
         />
       )}
+      {showCreate && <CreateExperimentModal onClose={() => setShowCreate(false)} />}
     </div>
   );
 }
@@ -60,7 +70,6 @@ export function ABTest() {
 
 function ExperimentList({ onSelect }: { onSelect: (id: number) => void }) {
   const { t } = useTranslation();
-  const [showCreate, setShowCreate] = useState(false);
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: ['abtest', 'experiments'],
     queryFn: () => abtestApi.listExperiments({ size: 100 }),
@@ -68,12 +77,6 @@ function ExperimentList({ onSelect }: { onSelect: (id: number) => void }) {
 
   return (
     <div>
-      <div className={styles.toolbar}>
-        <Button variant="primary" onClick={() => setShowCreate(true)}>
-          {t('abtest.createExperiment')}
-        </Button>
-      </div>
-
       {isPending ? (
         <div className={styles.loading}>{t('common.loading')}</div>
       ) : isError ? (
@@ -82,7 +85,9 @@ function ExperimentList({ onSelect }: { onSelect: (id: number) => void }) {
           {t('abtest.experimentsLoadFailed')}
         </QueryErrorBanner>
       ) : !data?.data?.items?.length ? (
-        <EmptyState>{t('abtest.noExperiments')}</EmptyState>
+        <div className={styles.emptyPanel}>
+          <EmptyState>{t('abtest.noExperiments')}</EmptyState>
+        </div>
       ) : (
         <div className={`${styles.table} ${dataGridClassNames.table}`}>
           <div className={`${styles.tableHead} ${dataGridClassNames.header}`}>
@@ -132,9 +137,6 @@ function ExperimentList({ onSelect }: { onSelect: (id: number) => void }) {
         </div>
       )}
 
-      {showCreate && (
-        <CreateExperimentModal onClose={() => setShowCreate(false)} />
-      )}
     </div>
   );
 }

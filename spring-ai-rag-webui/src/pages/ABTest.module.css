@@ -4,6 +4,12 @@
   gap: 0.75rem;
 }
 
+.emptyPanel {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-6);
+  background: var(--color-surface);
+}
+
 .btnBack {
   display: inline-flex;
   align-items: center;
