@@ -41,7 +41,7 @@
 15. **数据访问并发**：禁止显式悲观锁、`SKIP LOCKED` 和 PostgreSQL advisory lock；使用条件写入/CAS、版本号、唯一约束、lease 与有界重试。运行 `scripts/verify-no-pessimistic-locks.sh`。
 16. **大块特性交付**：使用专用分支并持续合并已推送的 `origin/main`；默认在当前工作区开发，只有用户明确安排多人或多任务并行时才创建隔离 worktree。合并后按固定顺序完整复验，最终把特性分支合回并推送 `main`。见 [delivery-workflow-zh-CN.md](docs/delivery-workflow-zh-CN.md) §8。
 17. **复杂功能交付**：修改代码前完成自包含规划和规划 `3/3`；实现后先过基本集成硬门槛，再做实现 `3/3`。测试证据不能由 review 或用户首次手测替代。见 [规划、实施与验收工作流](docs/delivery-workflow-zh-CN.md)。
-18. **外部 Client 边界**：把外部项目需求改写为本仓自包含的通用能力、契约和测试；跟踪代码与文档不得依赖外部项目名称、私有协议或背景知识。见 [delivery-workflow-zh-CN.md](docs/delivery-workflow-zh-CN.md) §2。
+18. **概念完整性与防腐层（ACL）红线 / 外部 Client 边界**：`spring-ai-rag` 核心模块（`api / core / starter / documents / webui`）必须保持领域无关与编排器无关，严禁将外部业务应用、DDDML 领域模型或上游编排系统（如 ESA / BOS）的专有概念、实体名、私有协议或背景知识渗入本仓生产代码、契约与通用测试；所有外部集成必须通过外部防腐层（ACL）适配本仓自包含的版本化通用契约。见 [delivery-workflow-zh-CN.md](docs/delivery-workflow-zh-CN.md) §2。
 19. **不要用破坏性 git 操作**：本仓库可能有他人的未提交 WIP。`git reset --hard` 会**删掉已暂存但未提交的文件**（Batch 900 实测踩过，`git add` 过也照样丢）；**不要 `git stash`**。要切分支重做，就 `git checkout -b` 先把当前改动提交在分支上。
 20. **删除符号链接用 `unlink`，不要 `rm`**：`rm` 会跟随链接，指向仓库根的链接会**把整个仓库删掉**。可恢复删除的保护会拦下并报错，但这属于险情不是方案（Batch 901）。同理，任何"指向仓库自身"的链接都不能留在工作区里。
 21. **依赖版本只有一个声明位置**：第三方版本只写在根 `pom.xml` 的 `dependencyManagement`（或交给 Spring Boot / Spring AI BOM），模块 pom 不写 `<version>`；`hibernate-vector` 这类不在 BOM 内的依赖必须跟随对应 property（如 `${hibernate.version}`）。`scripts/verify-dependency-versions.mjs` 会拒绝模块里的手写版本与跨模块版本分叉。前端不做强制覆盖，lockfile 多版本现状与理由见 [supply-chain-security-zh-CN.md](docs/supply-chain-security-zh-CN.md)。
