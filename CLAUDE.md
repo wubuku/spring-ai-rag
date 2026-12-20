@@ -45,6 +45,7 @@ mvn spring-boot:run -pl spring-ai-rag-core -DskipTests
    ```  
    流程：preflight 密钥 → create 唯一 token → embed → search → chat/ask 必须命中 token → stream。  
    `.env` 映射：`SPRING_AI_MINIMAX_*` + `RAG_EMBEDDING_*`。密钥勿写入文档。
+6. **概念完整性与防腐层（ACL）红线**：核心模块（`api/core/starter/documents/webui`）保持领域与编排器无关，严禁将外部业务应用或上游编排器（如 ESA/BOS）专有概念渗入本仓代码、契约与通用测试；所有外部集成必须通过外部 ACL 适配本仓版本化契约。详见 [AGENTS.md](AGENTS.md) §2 #18。
 
 ## 文档从哪读
 
