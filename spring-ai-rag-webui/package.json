@@ -55,7 +55,7 @@
   "dependencies": {
     "@tanstack/react-query": "^5.96.2",
     "@tanstack/react-query-devtools": "^5.96.2",
-    "axios": "^1.14.0",
+    "axios": "^1.23.0",
     "axios-retry": "^4.5.0",
     "i18next": "^26.0.3",
     "lucide-react": "^0.468.0",
